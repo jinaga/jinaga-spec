@@ -5,11 +5,14 @@ import CheckFeeds
 
 The mutants and screens of T19, kept apart from `CheckFeeds.lean`'s feed
 mutants: cut G under purge conditions and its guard's mutants, purge on
-save, trigger fetching with its three purges and purge records, and who
-may read a record (T19b). `check-feeds purge` and `check-feeds mutants` run
-them (`CheckFeedsMain.lean`); `check-feeds trigger seeds n` and
-`check-feeds reach seeds n` are the random screens of trigger fetching and
-of the record read's permissions, not run by `scripts/verify.sh`.
+save, trigger fetching with its three purges and purge records, who may
+read a record (T19b, stopped), and guarded reads with purge on save
+(T19b). `check-feeds purge` and `check-feeds mutants` run them
+(`CheckFeedsMain.lean`); `check-feeds trigger seeds n` and `check-feeds
+reach seeds n` are the random screens of trigger fetching and of the
+record read's permissions, not run by `scripts/verify.sh`, and
+`check-feeds guarded seeds n` the guarded screens, of which
+`scripts/verify.sh` runs 20 seeds.
 -/
 open JinagaSpec Build
 
@@ -926,7 +929,8 @@ def guardedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) :
       let sp := fun (s : Specification) (e : Env) (skip : Option FactId) =>
         let t := s.purgeForm pcs
         rs.all fun r => skip == some r || purgeSpares t (t.purgeTags pcs) pcs g e r
-      let hyps := sp T env none && (A.roots ++ B.roots).all fun r => sp S (S.bindGivens [r]) (some r)
+      let hypsS := (A.roots ++ B.roots).all fun r => sp S (S.bindGivens [r]) (some r)
+      let hyps := sp T env none && hypsS
       let st := g.sparesTriggers pcs
       let storeIs := fun (P : Graph) => idsOf A.R == idsOf P && idsOf B.R == idsOf P
       let readsT := fun (x : PairState) => sameSet (T.read x.Q env) (T.read x.R env)
@@ -935,10 +939,13 @@ def guardedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) :
       let live := fun (x : PairState) => x.roots.filter (deliver F x.R env).contains
       if st then stats := tally stats "store is purgeRoots, any order" !(storeIs (g.purgeRoots pcs))
       else stats := tally stats "mutant: store is purgeRoots without sparesTriggers" !(storeIs (g.purgeRoots pcs))
+      let conv := [A, B].all fun x => readsT x && readsS x (live x)
+      if st && sp T env none && !hypsS then
+        stats := tally stats "mutant: pair convergence without purgeSpares for S at the other roots" !conv
       unless st && hyps do continue
       let hit := A.ever.any fun φ => !(g.purgeRoots pcs).any (·.id == φ)
       stats := tally stats "runs with hypotheses where a purged fact was sent" !hit
-      stats := tally stats "pair convergence" !([A, B].all fun x => readsT x && readsS x (live x))
+      stats := tally stats "pair convergence" !conv
       stats := tally stats "mutant: S converges given every root T read" !([A, B].all fun x => readsS x x.roots)
       stats := tally stats "mutant: replica's store is the replicator's, cut to what was sent" !([A, B].all fun x =>
         idsOf x.Q == idsOf (x.R.filter fun f => (g.ancestorsOf (x.ever ++ T.given.filterMap (fun l => env l.name) ++ x.roots)).contains f.id))
@@ -949,14 +956,26 @@ def guardedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) :
           ts.all (deliver F x.R env).contains)
   return stats
 
+/-- A store's guarded orders (`T`), the notes of an order's lines (`S`),
+and the history: order 4 with line 6 and its note 7, a fetch, then line 6
+removed (8). -/
+def otherRootHistory : Specification × Specification × List Step :=
+  (spec [("s", "R")] [unknown "k" "K" [path [rl "r" "R"] "s"],
+      unknown "o" "A" [path [rl "k" "K"] "k", notExists [unknown "ox" "X" [path [rl "a" "A"] "o"]]]] (fact "o"),
+   spec [("o", "A")] [unknown "l" "L" [path [rl "a" "A"] "o"], unknown "n" "N" [path [rl "l" "L"] "l"]] (fact "n"),
+   [some [⟨0, "R", []⟩, ⟨3, "K", [("r", 0)]⟩, ⟨4, "A", [("k", 3)]⟩, ⟨6, "L", [("a", 4)]⟩, ⟨7, "N", [("l", 6)]⟩], none,
+    some [⟨8, "Y", [("l", 6)]⟩]])
+
 /-- The statements of T19b fail on no run; each mutant fails on some. -/
 def guardedOnScreen (seeds perSeed : Nat) : IO UInt32 := do
   let stats ← guardedScreen seeds perSeed
   let mut bad := false
   for (k, (n, f)) in stats.toList.mergeSort (fun a b => a.1 ≤ b.1) do
     IO.println s!"  {k}: fails on {f} of {n}"
-    let mutant := k.startsWith "mutant" || k.startsWith "runs with"
-    if mutant == (f == 0) && !k.startsWith "runs with" then bad := true
+    let mutant := k.startsWith "mutant"
+    -- The hypothesis on `S` at the other roots is refuted on a named history (`otherRootHistory`); random
+    -- runs refute it rarely (5 of 66 over 400 seeds).
+    if (mutant && f == 0 && !k.endsWith "other roots") || (!mutant && !k.startsWith "runs with" && f > 0) then bad := true
     if k.startsWith "runs with" && f == n then bad := true
   if bad then throw <| IO.userError "a guarded statement failed, or a mutant passed"
   return 0
@@ -980,6 +999,17 @@ def guardedOnCases : IO UInt32 := do
     for (n, h) in purgeHistories c do
       if c.feed.graph.sparesTriggers c.pcs && idsOf (h.foldl (savePurged c.pcs) []) != all then
         throw <| IO.userError s!"{c.feed.name} ({n}): sparesTriggers holds, but the store is not purgeRoots"
+  -- `S` needs `purgeSpares` at the other roots: a line of the order is removed, its note purged, and `S`,
+  -- which does not guard the line, never sends the removal (seed 130 of `check-feeds guarded`, cut down).
+  let (T, S, h) := otherRootHistory
+  let pcs := [cancelA, removeL]
+  let env := T.bindGivens [0]
+  let x := pairRun pcs T S env h
+  let sS := S.purgeForm pcs
+  IO.println s!"  another root's purge: the replicator reads {S.read x.R (S.bindGivens [4])}, the replica {S.read x.Q (S.bindGivens [4])}"
+  unless T.isGuardedRead pcs && !purgeSpares sS (sS.purgeTags pcs) pcs (h.filterMap id).flatten (S.bindGivens [4]) 6 &&
+      !sameSet (S.read x.R (S.bindGivens [4])) (S.read x.Q (S.bindGivens [4])) do
+    throw <| IO.userError "the history no longer shows S needs purgeSpares at the other roots"
   let some c := purgeCaseNamed "purge-triggers-not-spared" | throw <| IO.userError "no vector purge-triggers-not-spared"
   let stores := (purgeHistories c).map fun (_, h) => idsOf (h.foldl (savePurged c.pcs) [])
   IO.println s!"  purge-triggers-not-spared, three arrival orders: {stores}"

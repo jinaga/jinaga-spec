@@ -66,6 +66,20 @@ last checked; check the issue before acting on one.
   who may read a record (`docs/tiers.md`, T19b: reach taken before the
   purge, records that keep removed ids, or holding the id); the proposed
   change to jinaga-spec#20 is drafted, not posted.
+  **Purge records dropped; T19b is guarded reads** (decided by the user
+  2026-12-15): no per-purged-fact ids, no per-reader replicator state,
+  holding a hash is never permission, and the replicator never uses fact
+  types, roles or arity. Every replica purges each root on save
+  (`savePurged`); reads are guarded (`Specification.isGuardedRead`: no
+  given of a root type, each match of a root type in the read and its child
+  specifications carries its purge conditions, no other condition reaches
+  a root type); purge conditions are of #20's shape (`isShaped`) and
+  topped (`isTopped`); the graph keeps `sparesTriggers`. The checks are
+  proved to decide their hypotheses and ported; trigger delivery, the
+  store, pair convergence (a guarded top-level read with a secondary read
+  given each root it returns) and the bounded oracle are screened, not
+  proved (`check-feeds guarded`; `docs/tiers.md`, T19b). jinaga.js's
+  compliance check admits five unguarded purge vectors (not filed).
 - **A grant travels with what it grants** (design (d), decided by the user
   2026-12-12, jinaga-spec#165 T18). A match's *grants* are the other
   matches of its level that join a given it and the matches it needs do not
@@ -708,6 +722,7 @@ last checked; check the issue before acting on one.
   (as for `/load`); a policy-load check needs roles, a per-request one
   does not. Decided: T19 lands as it stands and purge records become T19b
   (`docs/tiers.md`, T19, "Trigger fetching"). Nothing in the spec changed.
+  T19b dropped the records for guarded reads and purge on save (above).
 - jinaga-spec#165 T18, withholding (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t18-withholding`, after T17. Stated:
   `Withholds s Fs` (`Withhold.lean`), of the placed form

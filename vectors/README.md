@@ -1342,6 +1342,7 @@ root, and what cut G under the purge conditions does with them
   "givens": { "s": 0 },
   "graph": [ { "id": 0, "type": "Store", "predecessors": [] }, ... ],
   "root": 1,                       // the root the purge removes the descendants of
+  "givenUp": "",                   // outside T19b's guarantee: what is given up, and why ("" inside it)
   "expected": {
     "purgeForm": { ... },          // Specification.purgeForm: each match's purge conditions first, renamed apart
     "purgeTags": ["c"],            // Specification.purgeTags of the purge form
@@ -1353,7 +1354,14 @@ root, and what cut G under the purge conditions does with them
     "spares": true,                // purgeSpares: the purge keeps every permitted fact
     "triggers": [2],               // Graph.triggers of the root
     "kept": [0, 1, 2],             // the ids Graph.purge keeps
-    "deliveredFromPurge": [1, 2]   // what the feeds deliver from the purged graph
+    "deliveredFromPurge": [1, 2],  // what the feeds deliver from the purged graph
+    "guardedRead": true,           // Specification.isGuardedRead (T19b)
+    "shaped": [true],              // PurgeCondition.isShaped, per purge condition
+    "topped": [true],              // PurgeCondition.isTopped, per purge condition
+    "deliversTriggers": true,      // the feeds deliver every trigger of each root they deliver
+    "roots": [1],                  // Graph.roots: the facts with a trigger
+    "sparesTriggers": true,        // Graph.sparesTriggers
+    "purgedRoots": [0, 1, 2]       // the ids Graph.purgeRoots keeps: purge on save of the whole graph
   }
 }
 ```
@@ -1373,8 +1381,18 @@ and a cancelled one). A port must deliver the purged fact there too: these
 vectors fix the feeds, not a refusal. `ports/typescript/run-purge-vectors.ts`
 (`npm run purge`) checks these.
 
-Purge on save and trigger fetching (a replica reading each held root's
-purge condition) are screened on these graphs' histories in
-`check-feeds purge`, not written as vectors (`docs/tiers.md`, T19,
-"Trigger fetching"). Replicator and replica history vectors come with
-purge records, T19b.
+A port also requires that a guarded read's feeds deliver the triggers of
+every root they deliver (`deliversTriggers`, screened in T19b), and that
+every vector whose read is not guarded carries a `givenUp`. Vectors whose
+`givenUp` is not empty lie outside T19b's guarantee: a read that is not
+guarded (`purge-unguarded-root`, `purge-unguarded-root-in-child`,
+`purge-in-negative`, `purge-root-as-given`, and the two
+`purge-guard-root-in-*`, which carry the purge condition on every order
+but write it inside a condition and so withhold its trigger), a guarded
+read whose graph breaks `purgeSpares`, a purge condition not topped or not
+of #20's shape, and a graph that breaks `sparesTriggers`
+(`purge-triggers-not-spared`).
+
+Purge on save and the guarded pair are screened on these graphs' histories
+and on random graphs in `check-feeds purge` and `check-feeds guarded`, not
+written as history vectors (`docs/tiers.md`, T19b).

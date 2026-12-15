@@ -94,10 +94,8 @@ theorem PurgeCondition.isShaped_iff {pc : PurgeCondition} : pc.isShaped = true �
 theorem namesUp_iff {ms : List Match} {x : Name} : namesUp ms x = true ↔ NamesUp ms x := by
   simp only [namesUp, NamesUp, List.any_eq_true]
   refine exists_congr fun m => and_congr_right fun _ => ⟨fun ⟨c, hc, h⟩ => ?_, fun ⟨p, hp, h1, h2, h3⟩ => ⟨_, hp, ?_⟩⟩
-  · cases c with
-    | path p => simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', List.isEmpty_eq_false_iff,
-        List.isEmpty_iff] at h; exact ⟨p, hc, h.1.1, h.1.2, h.2⟩
-    | existential => simp at h
+  · cases c <;> simp at h
+    exact ⟨_, hc, h.1.1, h.1.2, h.2⟩
   · simp [h1, h2, h3]
 
 theorem toppedFrom_iff : ∀ {ms : List Match}, toppedFrom ms = true ↔
