@@ -20,7 +20,10 @@ last checked; check the issue before acting on one.
      receives details of entities it is not permitted to receive. Enforced
      through cut G and the two grant refusals (T18b); that cut G passes the
      check P follows from is checked, not proved.
-  3. *Purge.* Purged facts are not in feeds (T19, its own branch).
+  3. *Purge.* Purged facts are not in feeds (T19): proved of cut G under
+     purge conditions (`feedsUnder_purge`, from `withholdPChecks` under the
+     purge tags and `purgeSpares`); the replicator's policy does not carry
+     purge conditions yet, so production's feeds are unchanged.
   4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
      what a withholding rule permits is a load matter, measured and
      documented, not refused.
@@ -210,9 +213,10 @@ last checked; check the issue before acting on one.
 - **A root's purge condition guards the root's other conditions** (decided
   by the maintainer on review of jinaga-spec#165 T18, 2026-12-11). A hold of
   an order is sent only for an order that is not cancelled, and the trigger
-  itself is always sent (`withhold-purge-sibling-condition`). T19 brings
-  jinaga-spec#20's purge definitions in to state it, on its own branch from
-  T18's head.
+  itself is always sent (`withhold-purge-sibling-condition`). T19 states
+  it (`Purge.lean`, `guardTrips`): each match's purge conditions are walked
+  first and guard its other conditions. Rejected: the guard both ways and
+  the trigger withheld (both break monotone cover).
 - **Nested negative filters are a later stage** (decided 2026-12-11).
   Deleted, restored, deleted again (`withhold-deleted-again`) is a known gap
   of `Withholds`: `Passes` looks one level deep, so every cut sends the
@@ -633,6 +637,17 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T19, purge conditions (2026-12-15), on
+  `claude/zealous-rubin-dxp9dk-t19-purge-guard`, after T18c. jinaga-spec#20's
+  purge definitions (`Purge.lean`), the guard in the cut (`guardTrips`,
+  `GrantCtx.purges`), cut G under purge conditions (`feedsUnder`) with
+  cover, monotone cover, page, canonical and nodup, statement P under
+  purge tags, and `purge_withheld` / `feedsUnder_purge`. `WithholdsP` drops
+  the unused `witnessed` hypothesis. Vectors `vectors/purge/`, port
+  `purge.ts`. jinaga.js guards by the written order (`purge-sibling-hold-first`,
+  not filed). Open: passing a policy's purge conditions to the replicator's
+  cuts, the rule side under them, hosted deferral and tier linkage of
+  `feedsUnder`. See `docs/tiers.md`, T19.
 - jinaga-spec#165 T18, withholding (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t18-withholding`, after T17. Stated:
   `Withholds s Fs` (`Withhold.lean`), of the placed form

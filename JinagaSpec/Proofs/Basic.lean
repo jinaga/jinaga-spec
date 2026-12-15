@@ -263,4 +263,14 @@ theorem eq_of_nodup_flatMap {α β : Type} {f : α → List β} {y : β} {L : Li
     (ha : a ∈ L) (hb : b ∈ L) (hya : y ∈ f a) (hyb : y ∈ f b) : a = b :=
   Classical.byContradiction fun hne => flatMap_apart h ha hb hne y hya hyb
 
+/-- Each member's image, under a nodup `flatMap`, is nodup. -/
+theorem nodup_flatMap_of_mem {α β : Type} {f : α → List β} : ∀ {l : List α}, (l.flatMap f).Nodup →
+    ∀ {a : α}, a ∈ l → (f a).Nodup
+  | [], _, _, h => absurd h List.not_mem_nil
+  | _ :: _, h, _, ha => by
+    rw [List.flatMap_cons] at h
+    rcases List.mem_cons.1 ha with rfl | ha
+    · exact (List.nodup_append.1 h).1
+    · exact nodup_flatMap_of_mem (List.nodup_append.1 h).2.1 ha
+
 end JinagaSpec

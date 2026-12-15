@@ -13,18 +13,9 @@ order.
 
 namespace JinagaSpec
 
-theorem all_partition {α : Type} (p f : α → Bool) (l : List α) :
-    (l.filter p ++ l.filter (!p ·)).all f = l.all f := by
-  rw [Bool.eq_iff_iff]; simp only [List.all_eq_true, List.mem_append, List.mem_filter]
-  exact ⟨fun h x hx => by cases hp : p x <;> simp_all, fun h x hx => by rcases hx with ⟨hx, -⟩ | ⟨hx, -⟩ <;> exact h x hx⟩
-
-theorem mem_partition {α : Type} {p : α → Bool} {l : List α} {x : α} :
-    x ∈ l.filter p ++ l.filter (!p ·) ↔ x ∈ l := by
-  simp only [List.mem_append, List.mem_filter]; cases p x <;> simp
-
 theorem forall_partition {α : Type} {p : α → Bool} {l : List α} {Q : α → Prop} :
     (∀ x ∈ l.filter p ++ l.filter (!p ·), Q x) ↔ ∀ x ∈ l, Q x :=
-  forall_congr' fun _ => imp_congr_left mem_partition
+  forall_congr' fun _ => imp_congr_left (List.filter_append_perm p l).mem_iff
 
 mutual
   theorem purgeFirst_eval (g : Graph) (pcs : List PurgeCondition) :
@@ -34,7 +25,7 @@ mutual
       rw [purgeFirstMatches, evalMatches, evalMatches]
       refine flatMap_congr fun f _ => ?_
       dsimp only
-      rw [allHold_eq_all, all_partition, ← allHold_eq_all, purgeFirst_allHold g pcs _ u.name cs, purgeFirst_eval g pcs _ ms]
+      rw [allHold_eq_all, (List.filter_append_perm _ _).all_eq, ← allHold_eq_all, purgeFirst_allHold g pcs _ u.name cs, purgeFirst_eval g pcs _ ms]
 
   theorem purgeFirst_allHold (g : Graph) (pcs : List PurgeCondition) :
       ∀ (σ : Env) (v : Name) (cs : List Condition), allHold g σ v (purgeFirstConditions pcs cs) = allHold g σ v cs
@@ -125,29 +116,12 @@ mutual
         WellNamedCondition, WellNamedCondition, purgeFirst_wellNamed pcs _ ms]
 end
 
-theorem purgeFirst_path (pcs : List PurgeCondition) :
-    ∀ (cs : List Condition) (c : Condition), c ∈ purgeFirstConditions pcs cs → c.isPath = true → ∃ c ∈ cs, c.isPath = true
-  | [], _, h, _ => by simp [purgeFirstConditions] at h
-  | .path pc :: _, _, _, _ => ⟨.path pc, .head _, rfl⟩
-  | .existential _ _ :: cs, c, h, hp => by
-    rw [purgeFirstConditions] at h
-    rcases List.mem_cons.1 h with rfl | h
-    · simp [Condition.isPath] at hp
-    · obtain ⟨c', hc', hp'⟩ := purgeFirst_path pcs cs c h hp; exact ⟨c', .tail _ hc', hp'⟩
-
-theorem purgeFirst_path' (pcs : List PurgeCondition) :
-    ∀ (cs : List Condition) (c : Condition), c ∈ cs → c.isPath = true → c ∈ purgeFirstConditions pcs cs ∧ c.isPath = true
-  | [], _, h, _ => nomatch h
-  | .path pc :: cs, c, h, hp => by
-    rw [purgeFirstConditions]
-    rcases List.mem_cons.1 h with rfl | h
-    · exact ⟨.head _, hp⟩
-    · exact ⟨.tail _ (purgeFirst_path' pcs cs c h hp).1, hp⟩
-  | .existential _ _ :: cs, c, h, hp => by
-    rw [purgeFirstConditions]
-    rcases List.mem_cons.1 h with rfl | h
-    · simp [Condition.isPath] at hp
-    · exact ⟨.tail _ (purgeFirst_path' pcs cs c h hp).1, hp⟩
+theorem purgeFirst_filterPath (pcs : List PurgeCondition) :
+    ∀ cs : List Condition, (purgeFirstConditions pcs cs).filter (·.isPath) = cs.filter (·.isPath)
+  | [] => by rw [purgeFirstConditions]
+  | .path _ :: cs => by rw [purgeFirstConditions, List.filter_cons, List.filter_cons, purgeFirst_filterPath pcs cs]
+  | .existential _ _ :: cs => by
+    rw [purgeFirstConditions, List.filter_cons, List.filter_cons, purgeFirst_filterPath pcs cs]; rfl
 
 mutual
   theorem purgeFirst_rooted (pcs : List PurgeCondition) :
@@ -156,9 +130,9 @@ mutual
     | .mk u cs :: ms => by
       rw [purgeFirstMatches, RootedMatches, RootedMatches, rootedConditions_iff, forall_partition,
         ← rootedConditions_iff, purgeFirst_rootedC pcs, purgeFirst_rooted pcs ms]
-      refine and_congr_left fun _ => ⟨fun ⟨c, hc, hp⟩ => ?_, fun ⟨c, hc, hp⟩ => ?_⟩
-      · exact purgeFirst_path pcs cs c (mem_partition.1 hc) hp
-      · exact ⟨_, mem_partition.2 (purgeFirst_path' pcs cs c hc hp).1, (purgeFirst_path' pcs cs c hc hp).2⟩
+      refine and_congr_left fun _ => ?_
+      simpa [List.mem_filter, (List.filter_append_perm _ _).mem_iff] using
+        congrArg (∃ c, c ∈ ·) (purgeFirst_filterPath pcs cs)
 
   theorem purgeFirst_rootedC (pcs : List PurgeCondition) :
       ∀ cs : List Condition, RootedConditions (purgeFirstConditions pcs cs) ↔ RootedConditions cs

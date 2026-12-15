@@ -42,8 +42,9 @@ the restoration's own levels.
 
 **Withholding, as decided** (`WithholdsP`): each feed delivers only
 permitted facts, and delivers the same from any part of the graph that keeps
-what is permitted and every fact a witness level binds (`witnessed`), so a
-purge of what is neither changes no feed.
+what is permitted, so a purge of what is not permitted changes no feed. (T18
+also kept every fact a witness level binds, `witnessed`; T19 dropped that
+hypothesis, which the proof never read, and the definition with it.)
 -/
 namespace JinagaSpec
 

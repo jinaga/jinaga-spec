@@ -34,27 +34,6 @@ theorem negativesOf_guard (pg : List Name) (ms : List Match) :
 
 /-! ## The labels of a unit's conditions are told apart -/
 
-/-- Of a list whose images are disjoint, two elements whose images meet are equal. -/
-theorem eq_of_nodup_flatMap' {α β : Type} {f : α → List β} :
-    ∀ {L : List α}, (L.flatMap f).Nodup → ∀ {a b : α} {x : β}, a ∈ L → b ∈ L → x ∈ f a → x ∈ f b → a = b
-  | [], _, _, _, _, ha, _, _, _ => nomatch ha
-  | c :: L, h, a, b, x, ha, hb, hxa, hxb => by
-    rw [List.flatMap_cons, List.nodup_append] at h
-    rcases List.mem_cons.1 ha with e | ha' <;> rcases List.mem_cons.1 hb with e' | hb'
-    · rw [e, e']
-    · exact absurd rfl (h.2.2 _ (e ▸ hxa) _ (List.mem_flatMap.2 ⟨b, hb', hxb⟩))
-    · exact absurd rfl (h.2.2 _ (e' ▸ hxb) _ (List.mem_flatMap.2 ⟨a, ha', hxa⟩))
-    · exact eq_of_nodup_flatMap' h.2.1 ha' hb' hxa hxb
-
-theorem nodup_of_flatMap {α β : Type} {f : α → List β} :
-    ∀ {L : List α}, (L.flatMap f).Nodup → ∀ {a : α}, a ∈ L → (f a).Nodup
-  | [], _, _, ha => nomatch ha
-  | c :: L, h, a, ha => by
-    rw [List.flatMap_cons, List.nodup_append] at h
-    rcases List.mem_cons.1 ha with rfl | ha
-    · exact h.1
-    · exact nodup_of_flatMap h.2.1 ha
-
 /-- A match's label, then the labels of its negative conditions. -/
 def unitScope (x : Match) : List Name := x.unknown.name :: x.negatives.flatMap declaredMatches
 
@@ -93,14 +72,14 @@ theorem trips_eq {ms : List Match} (hnd : (declaredMatches ms).Nodup) {t q : Tri
     rcases h with rfl | h
     · exact .head _
     · exact .tail _ (List.mem_flatMap.2 ⟨_, hns, h⟩)
-  rw [eq_of_nodup_flatMap' (f := fun p => unitScope p.1) hn hp hp' (hin hns hxt) (hin hns' hxq)]
+  rw [eq_of_nodup_flatMap (f := fun p => unitScope p.1) hn hp hp' (hin hns hxt) (hin hns' hxq)]
 
 /-- No condition of a unit declares the label of a match a condition is on. -/
 theorem trips_apart {ms : List Match} (hnd : (declaredMatches ms).Nodup) {t q : Trip}
     (ht : t ∈ unitTrips ms) (hq : q ∈ unitTrips ms) : t.1.1 ∉ declaredMatches q.2 := fun h => by
   have e := trips_eq hnd ht hq (.inl rfl) (.inr h)
   obtain ⟨p, hp, ns, hns, rfl⟩ := mem_unitTrips.1 hq
-  have hs := nodup_of_flatMap (scope_nodup hnd) (pairs_fst ms ▸ List.mem_map_of_mem hp : p.1 ∈ flatten ms)
+  have hs := nodup_flatMap_of_mem (scope_nodup hnd) (pairs_fst ms ▸ List.mem_map_of_mem hp : p.1 ∈ flatten ms)
   rw [unitScope, List.nodup_cons] at hs
   exact hs.1 (List.mem_flatMap.2 ⟨ns, hns, by simpa [e] using h⟩)
 
@@ -175,47 +154,39 @@ theorem guard_closed
   simp only [guardTrips, List.mem_map] at ht' hq'
   obtain ⟨t, ht, rfl⟩ := ht'
   obtain ⟨q, hq, rfl⟩ := hq'
-  -- what `t` holds of a match `y` it depends on
-  have hdep : ∀ y ∈ t.1.2, (∀ c ∈ purgeTagsOf pg T, c.2 ≠ y) → ∀ r ∈ T, r.1.1 = y →
-      ∀ z ∈ guardExpand (purgeTagsOf pg T) r.1.2, z ∈ guardExpand (purgeTagsOf pg T) t.1.2 := fun y hy _ r hr e =>
-    guardExpand_mono (hC t ht r hr (e ▸ hy))
   by_cases hqp : isPurgeLevel pg q.2 = true
   · simp only [hqp, ↓reduceIte] at hin ⊢
     intro z hz
     refine hB t ht z ?_
     -- the tag is held through `q`'s match
+    have key : purgeTag q.2 ∈ guardExpand (purgeTagsOf pg T) t.1.2 → q.1.1 ∈ t.1.2 := fun h => by
+      obtain ⟨y, hy, hn, e | e⟩ := mem_guardExpand.1 h
+      · exact absurd e (hn _ (hT q hq hqp))
+      · exact hK4 q hq hqp e ▸ hy
     have hm : q.1.1 ∈ t.1.2 ∨ q.1 = t.1 := by
-      by_cases htp : isPurgeLevel pg t.2 = true
-      · simp only [htp, ↓reduceIte] at hin
-        obtain ⟨y, hy, hn, e | e⟩ := mem_guardExpand.1 hin
-        · exact absurd e (hn _ (hT q hq hqp))
-        · exact .inl (hK4 q hq hqp e ▸ hy)
-      · simp only [htp, Bool.false_eq_true, ↓reduceIte, List.mem_append, mem_guardHeld] at hin
-        rcases hin with hin | hin
-        · obtain ⟨y, hy, hn, e | e⟩ := mem_guardExpand.1 hin
-          · exact absurd e (hn _ (hT q hq hqp))
-          · exact .inl (hK4 q hq hqp e ▸ hy)
-        · exact .inr (hE q hq t ht _ (.inl rfl) (.inl (hK4 q hq hqp hin)))
+      split at hin
+      · exact .inl (key hin)
+      · rcases List.mem_append.1 hin with h | h
+        · exact .inl (key h)
+        · exact .inr (hE q hq t ht _ (.inl rfl) (.inl (hK4 q hq hqp (mem_guardHeld.1 h))))
     rcases hm with hm | hm
     · exact guardExpand_mono (hC t ht q hq hm) z hz
     · exact hm ▸ hz
   · simp only [hqp, Bool.false_eq_true, ↓reduceIte, List.mem_append, mem_guardHeld] at hin ⊢
     -- `q`'s match is not a tag, so `t` depends on it
+    have hnt := hK3 q hq
     have hy : q.1.1 ∈ t.1.2 ∧ ∀ c ∈ purgeTagsOf pg T, c.2 ≠ q.1.1 := by
-      have hnt := hK3 q hq
       have hx : q.1.1 ∈ guardExpand (purgeTagsOf pg T) t.1.2 := by
         split at hin
         · exact hin
-        · rcases List.mem_append.1 hin with h | h
-          · exact h
-          · exact absurd rfl (hnt _ (mem_guardHeld.1 h))
+        · exact (List.mem_append.1 hin).resolve_right fun h => hnt _ (mem_guardHeld.1 h) rfl
       obtain ⟨y, hy, hn, e | e⟩ := mem_guardExpand.1 hx
       · exact ⟨e ▸ hy, e ▸ hn⟩
       · exact absurd rfl (hnt _ e)
     intro z hz
     refine hB t ht z ?_
     rcases hz with hz | hz
-    · exact hdep _ hy.1 hy.2 q hq rfl z hz
+    · exact guardExpand_mono (hC t ht q hq hy.1) z hz
     · exact mem_guardExpand.2 ⟨q.1.1, hy.1, hy.2, .inr hz⟩
 end
 

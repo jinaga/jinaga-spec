@@ -1325,3 +1325,42 @@ reader and Eve are served, and a document wakes both) and
 refused 403 alike, with no challenge).
 `ports/typescript/run-feed-stream-vectors.ts` (`npm run feed-stream`) runs
 them.
+
+## `purge/<name>.json`
+
+A read, the purge conditions of its model (jinaga-spec#20), a graph and a
+root, and what cut G under the purge conditions does with them
+(`Specification.feedsUnder`, `JinagaSpec/Purge.lean`, jinaga-spec#165 T19,
+`docs/tiers.md`), from the cases in `JinagaSpec/PurgeCases.lean`.
+
+```jsonc
+{
+  "name": "purge-sibling-guarded",
+  "description": "...", "source": "...",
+  "specification": { ... }, "text": "...",
+  "purgeConditions": [ { "specification": { ... }, "text": "..." } ],
+  "givens": { "s": 0 },
+  "graph": [ { "id": 0, "type": "Store", "predecessors": [] }, ... ],
+  "root": 1,                       // the root the purge removes the descendants of
+  "expected": {
+    "purgeForm": { ... },          // Specification.purgeForm: each match's purge conditions first, renamed apart
+    "purgeTags": ["c"],            // Specification.purgeTags of the purge form
+    "feeds": [ { ... } ],          // Specification.feedsUnder, in order
+    "delivered": [1, 2],           // what the feeds deliver on the graph
+    "permitted": [0, 1, 2],        // Specification.permitted of the purge form, under the purge tags
+    "withholdPChecks": true,       // the check P follows from, under the purge tags
+    "withholdsP": true,            // withholdsPOn, at the part the purge keeps
+    "spares": true,                // purgeSpares: the purge keeps every permitted fact
+    "triggers": [2],               // Graph.triggers of the root
+    "kept": [0, 1, 2],             // the ids Graph.purge keeps
+    "deliveredFromPurge": [1, 2]   // what the feeds deliver from the purged graph
+  }
+}
+```
+
+Fact id lists are sorted, without repeats. A port passes a vector when each
+field is equal (`feeds` and `purgeForm` structurally, in order); where
+`spares` holds, `deliveredFromPurge` must equal `delivered`
+(`purge_withheld`). `purge-unguarded-root` is the negative vector of
+`purgeSpares`. `ports/typescript/run-purge-vectors.ts` (`npm run purge`)
+checks these.

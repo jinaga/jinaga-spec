@@ -28,6 +28,7 @@ tier accepts.
 | T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved (T17 has since proved each, deferral in the forms that hold). Admits team alerts. |
 | T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`); the order statement (`ownFeeds_reorders`, `ownReadKeys_reorders`, from `cutFeeds_reorders`); the rule side (`Rule.ownShares_read_reorders`, from `Rule.sharesBy_read_reorders`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). Lost: a match needing an excluded one only through a negative condition is sent, hosted or not (`own-defer-hosted-deleted-folder`). The maintainer decided that withholding the details of an excluded entity is a requirement, so the own cut stays a candidate, not fit to switch; its generic proofs remain. |
 | T18 | **Withholding** (`Withholds`, `JinagaSpec/Withhold.lean`; `Proofs/Withhold.lean`, `Proofs/WithholdContexts.lean`) | Not a new check on reads: a property of a cut's feeds. A feed delivers, from any part of a graph that keeps what the read's placed form reaches through entities it does not exclude (`Specification.reached`: rows guarded by every negative condition of their level, and witness contexts), what it delivers from the graph. | Proved (below): withholding from contexts that back each feed (`withholds_of_backed`), and the sound check `withholdChecks` (`withholds_of_checks`, `Specification.feeds_withholds`), the rule side as a corollary (`Rule.feedsBy_withholds`). The dependent cut of the placed form passes the check on every vector and 15,000 random reads (60,000 graphs); the written cut, and jinaga.js, send a match beside an excluded one (`withhold-product-revoked-membership`); the own cut fails on `own-defer-hosted-deleted-folder`. Production leaks, approved by the statement and open until G is production (T18b): a partner's or item's own negative condition opens a path around an excluded row's guard (two `withhold-*` vectors; fix A closed two more). Known gaps, decided: `withhold-deleted-again` (a later stage), `withhold-purge-sibling-condition` (T19). Open: that every dependent feed passes the check. |
+| T19 | **Purge conditions** (`feedsUnder`, `JinagaSpec/Purge.lean`; `Proofs/Purge.lean`, `Proofs/DependentGuard.lean`) | Not a new check: cut G with a root's purge conditions (jinaga-spec#20) walked first and guarding the root's other conditions (`guardTrips`); its trigger is always sent. | Proved (below): cover, monotone cover, the page, canonical feeds and labels once of `feedsUnder`, production's cut with no purge conditions (`feedsUnder_nil`); purged facts are not in feeds (`purge_withheld`, `feedsUnder_purge`, under `purgeSpares`). Rejected: the guard both ways and the trigger withheld (monotone cover fails). The replicator does not carry purge conditions yet. |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -4500,12 +4501,181 @@ checked, since the parser refuses it first.
   T18c production passes the check on every bound read of the four corpora
   screened (above).
 * Order for cut G is false, under rule C too (T18b, above).
-* The two requirement gaps above: T19 (purge conditions), and a later stage
-  (nested filters).
+* The two requirement gaps above: T19 (purge conditions, below), and a later
+  stage (nested filters).
 * That `withholdChecks s.withholdForm s.feedForm.feeds` holds of every read,
   so that `Withholds` holds of `Specification.feeds` and `Rule.feeds`
   without the check: stopped, pending the statement.
-* #20's guard is not implemented.
+* #20's guard: stated and proved under purge conditions in T19 (below).
+
+## T19: purge conditions guard their root's other conditions
+
+jinaga-spec#20 lets a model declare *purge conditions*: a specification with
+one given, the *root*, and no existential condition. Once it has a result
+for a root, the root's strict descendants may be purged, all but the facts
+it binds, the *triggers*, and their ancestors. T18 left one gap open
+(`withhold-purge-sibling-condition`): a read that keeps a root unless it is
+cancelled and unless it is held permits the hold of a cancelled order, so
+cut G sends it, and a peer that purged the order is sent a fact it removed.
+
+### The maintainer's decision
+
+A root's purge condition guards the root's other conditions, one way only,
+and its trigger is always sent (`docs/status.md`). Guarding both ways was
+rejected first: when an order is both cancelled and held, neither excluding
+feed is sent, and a replica that holds the order reads it forever, which
+breaks monotone cover. Withholding the trigger breaks monotone cover and the
+page in the same way.
+
+### Definitions (`JinagaSpec/Purge.lean`, `Feeds.lean`, `Grant.lean`)
+
+* `PurgeCondition`, `isPurgeCondition` (one given, path conditions only),
+  `PurgeCondition.isInstance` (a negative condition on a match is the purge
+  condition, compared as jinaga.js's `purgeCompliance.ts` compares them:
+  the same matches position by position, the given named by the match),
+  `Match.purgeNegatives`, `Match.isGuarded` (jinaga.js's compliance check
+  for one match).
+* `Specification.purgeOrdered`: each match's purge conditions written
+  first, at every depth, so the cut has their states to hold for the other
+  conditions. `Specification.purgeForm` renames it apart.
+* `GrantCtx.purges`, the labels of the purge conditions' first matches
+  (`Specification.purgeTags`, `purgeCtx`). In `Cut.unit`, `guardTrips`
+  makes each other condition on a purge condition's match hold the purge
+  condition's state, and leaves the purge condition's own excluding feed
+  unguarded. With `purges = []` it is the identity (`guardTrips_nil`).
+* `Specification.feedsUnder pcs s`, cut G of the purge form under its
+  purge tags. `feedsUnder_nil`: with no purge conditions it is
+  `Specification.feeds`, so production is unchanged.
+* `Graph.triggers`, `Graph.purgeKeeps`, `Graph.purge` (#20's purge of one
+  root), and `purgeSpares`, the theorem's hypothesis.
+* Statement P under purge conditions: `permitted`, `WithholdsP`,
+  `withholdsPOn` and `withholdPChecks` take the purge tags `pg` (default
+  `[]`). A context of a guarded condition is permitted only where the purge
+  conditions on its host pass (`GrantCtx.purgeGuards`), as the cut guards
+  it, and the check's plain contexts carry the same guards.
+* `WithholdsP` no longer asks the part to keep what witness levels bind
+  (`witnessed`, deleted). The proof never read that hypothesis, so the
+  statement is stronger: a feed delivers the same from any part that keeps
+  what is permitted.
+
+### What is proved (`Proofs/DependentGuard.lean`, `Proofs/Purge.lean`)
+
+* The cut theorems hold of every `Cut.unit` with the guard, for any purge
+  tags: the page needs each condition's held labels closed under what they
+  hold, which the guard keeps (`guard_closed`, `guarded_closed`, from the
+  unit's labels being declared once: `trips_eq`, `trips_apart`). Every
+  generic cut theorem, quantified over `dep : Cutting`, was re-proved for
+  the new `Cut.unit`; no statement changed.
+* Walking purge conditions first reads what the read reads
+  (`purgeOrdered_reads`) and keeps the hypotheses on the read
+  (`purgeOrdered_wellFormed`, `purgeOrdered_rooted`).
+* Of `feedsUnder`, with every descendant `WellFormed` and `RootedMatches`:
+  cover (`feedsUnder_cover`), monotone cover (`feedsUnder_monotone`), the
+  page (`feedsUnder_local`), canonical feeds (`feedsUnder_canonical`, with
+  the givens named once), labels bound once (`feedsUnder_nodup`).
+* Statement P under purge conditions: `withholdsP_of_checks` holds for any
+  `pg` (`mem_permitted_of_rep` generalized).
+* **Purged facts are not in feeds** (`purge_withheld`): feeds that satisfy
+  `WithholdsP t Fs pg` deliver nothing the purge of `r` removes, and each
+  delivers the same from the purged graph as from the graph, wherever the
+  purge spares what `t` permits (`purgeSpares`). `feedsUnder_purge` is the
+  corollary for `feedsUnder`, from `withholdPChecks` under the purge tags.
+
+### The hypotheses and their checks
+
+| Hypothesis | Check | Proof it decides | Port | Negative vector |
+|---|---|---|---|---|
+| every descendant `WellFormed`, `RootedMatches` (cover, monotone, page, nodup) | `isWellFormedDeep`, `isRootedDeep` (existing) | existing | existing | existing |
+| `WithholdsP` under `pg` | `withholdPChecks t Fs pg` (generalized) | `withholdsP_of_checks` | `grant.ts` | `withhold-*` (existing); the mutants below |
+| the purge spares what the read permits | `purgeSpares t pg pcs g env r` | `purgeSpares_iff` | `purge.ts` | `purge-unguarded-root` (`check-feeds purge` asserts the hypothesis is needed there) |
+
+`purgeSpares` is about one graph and one root. The structural condition
+jinaga.js already enforces, every match of a purged type guarded
+(`Match.isGuarded`, `purgeCompliance.ts`), is not proved to imply it; on
+the vectors it agrees (the unguarded read is the one that fails).
+
+### Mutants (`CheckFeeds.lean`, `check-feeds purge`)
+
+| Mutant | Caught by |
+|---|---|
+| no guard | P and the purge statement, on `purge-sibling-guarded`, `-hold-first`, `purge-with-grants` |
+| purge conditions walked where written | `purge-sibling-hold-first`, `purge-with-grants` |
+| the guard in both directions | P, monotone cover, the page and the purge statement, on `purge-sibling-guarded`, `-hold-first`, `purge-with-grants` |
+| the trigger withheld | monotone cover and the page, on four of the five vectors |
+
+`check-feeds purge` also asserts that the last two fail monotone cover on
+`purge-sibling-guarded`, the reason they were rejected.
+
+### Vectors and port
+
+`vectors/purge/` (5, from `JinagaSpec/PurgeCases.lean`): the read, its
+purge conditions, a graph and a root; the purge form, tags, feeds, what
+they deliver, what the form permits, the check, `WithholdsP` at the purge's
+part, `purgeSpares`, the triggers, what the purge keeps and what the feeds
+deliver from it. `ports/typescript/purge.ts` ports `Purge.lean` line for
+line, `feed-builder.ts` the guard (`guardTrips`) and `grant.ts` the purge
+guards; `run-purge-vectors.ts` (`npm run purge`) passes all 5, and the feed
+runner still passes all 80 with the port.
+
+### jinaga.js
+
+jinaga.js's `buildFeeds` reads no purge condition (they are in its
+`RuleSet`, and `purgeCompliance.ts` only checks that a read carries them),
+so it cuts as written. `probe.mts purge` (added to the
+`jinaga-conformance` skill) reads its feeds on each vector's graph:
+
+* `purge-sibling-hold-first`: it delivers the hold of the cancelled order
+  (fact 3), which the purge removes and the purge form does not permit, and
+  withholds the cancellation (fact 2), the trigger, while the order is held.
+* `purge-with-grants`: it delivers the flag of the deleted document (fact
+  5), and withholds the deletion (fact 4), the trigger, while the document
+  is flagged.
+* With the purge condition written first (`purge-sibling-guarded`,
+  `purge-trigger-spared`) it delivers what the spec's feeds deliver.
+
+So jinaga.js guards by the written order: the condition written first
+guards the one written after it. With the purge condition first that is the
+maintainer's guard; with it last, the hold is sent and the trigger held back,
+which is the mutant "the trigger withheld" together with "no guard". Recorded in
+`docs/findings.md`; not filed.
+
+### Cost
+
+No read is refused for T19, and production's feeds do not change
+(`feedsUnder_nil`): the replicator model (`Policy`, `Proof.feeds`,
+`Rule.cut`) does not yet carry purge conditions. Measured (scratch,
+`MeasT19.lean`): each bound read's negative conditions that are path-only
+and name only their match taken as purge conditions on its type, and the
+read kept where every match of those types is guarded:
+
+| Corpus | Reads | Bound | Bound, failing P's check | With a purge condition | Every match of a purged type guarded | A purge condition beside another negative | Feeds changed | Under purges: failing the check | a feed not joined | a feed `/feeds` refuses |
+|---|---|---|---|---|---|---|---|---|---|---|
+| established | 30 | 21 | 0 | 19 | 18 | 0 | 0 | 0 | 0 | 0 |
+| probe C | 494 | 440 | 0 | 144 | 72 | 15 | 8 | 0 | 0 | 0 |
+| family probe | 182 | 116 | 0 | 46 | 1 | 1 | 1 | 0 | 0 | 0 |
+
+The bound counts are T18c's (production's check is unchanged). Where a
+guarded read's feeds change, every feed under the purge conditions passes
+`withholdPChecks` under the purge tags, is joined, and passes the feed
+endpoint's check, so P and `feedsUnder_purge` apply to it, and `/feeds`
+would serve it. A condition taken from one match applies to every match of its
+type, and the family generator reuses a few types across many matches, so
+few of its reads have every such match guarded.
+
+No screen became redundant: the new theorems are about `feedsUnder`, which
+no random screen checked, and the hand vectors' assertions are what catch
+the mutants.
+
+### What remains open
+
+* The replicator does not take purge conditions: `Specification.feeds` is
+  `feedsUnder []`. Passing a policy's purge conditions to the read's and
+  the rules' cuts is the next step; the rule side (`Rule.shares_read`) is
+  not re-proved under purge conditions.
+* Not proved of `feedsUnder`: hosted deferral and tier linkage (`Hosted`
+  and `TierBy` are not shown to survive `purgeOrdered`), and theorem 5.
+* That `Match.isGuarded` at every match implies `purgeSpares`.
+* P outright, as for production: `feedsUnder_purge` takes the check.
 
 ## The expression record
 

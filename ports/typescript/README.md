@@ -484,3 +484,22 @@ given with conditions, which Lean's specification has no place for, rather
 than drop them. What jinaga.js's
 `computeFeedHash` gives on the same vectors is the conformance probe's
 `feedhash` check (`.claude/skills/jinaga-conformance`).
+
+## Purge vectors
+
+```
+npm run purge
+```
+
+`purge.ts` ports `JinagaSpec/Purge.lean` (jinaga-spec#20, jinaga-spec#165
+T19, `docs/tiers.md`) line for line: `isInstance`, `purgeNegatives`,
+`isGuarded`, `purgeTags`, `purgeOrdered`, `purgeForm`, `feedsUnder`,
+`triggers`, `purgeKeeps`, `purge` and `purgeSpares`. The guard is
+`guardTrips` in `feed-builder.ts`, and statement P's purge guards are
+`purgeGuards` in `grant.ts`, which take the purge tags as `pg`.
+`run-purge-vectors.ts` compares each field of each vector under
+`vectors/purge/`, and checks that the feeds deliver the same from the purged
+graph wherever `spares` holds. It reads no jinaga.js, whose `buildFeeds`
+takes no purge condition; `probe.mts purge` in the `jinaga-conformance`
+skill compares jinaga.js's feeds on the same vectors.
+

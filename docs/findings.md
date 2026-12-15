@@ -8656,6 +8656,50 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   on the established vectors, so they are recorded as the spec's decisions,
   not as divergences.
 
+### Purge conditions guard their root's other conditions (jinaga-spec#165, T19, 2026-12-15)
+
+* **Decided and proved: a root's purge condition guards the root's other
+  conditions, one way, and its trigger is always sent.** The cut takes
+  the purge conditions by their labels (`GrantCtx.purges`) and walks each
+  match's purge conditions first (`Specification.purgeOrdered`); each other
+  excluding feed on the match holds the purge condition's state
+  (`guardTrips`). `Specification.feedsUnder` has cover, monotone cover, the
+  page, canonical feeds and labels once (`feedsUnder_cover`, `_monotone`,
+  `_local`, `_canonical`, `_nodup`), and with no purge conditions it is
+  production's cut (`feedsUnder_nil`). Purged facts are not in feeds:
+  `purge_withheld` from `WithholdsP` under the purge tags and the hypothesis
+  `purgeSpares` (decided by `purgeSpares_iff`, negative vector
+  `purge-unguarded-root`), and `feedsUnder_purge` from the check.
+* **Rejected: the guard in both directions.** On `purge-sibling-guarded`,
+  an order cancelled and held is sent neither feed, so a replica that held
+  the order reads it forever: monotone cover, the page, P and the purge
+  statement fail (`check-feeds` mutant). **Rejected: withholding the
+  trigger** (monotone cover and the page fail on four of the five purge
+  vectors). **Rejected: guarding as written** (no reorder): the hold-first
+  writing sends the hold of a cancelled order (`purge-sibling-hold-first`,
+  `purge-with-grants`).
+* **`WithholdsP` is stronger.** T18 asked the part to keep what witness
+  levels bind (`witnessed`) as well as what is permitted; the proof never
+  read that, so the hypothesis and the definition are gone.
+* **jinaga.js guards by the written order** (confirmed with
+  `probe.mts purge`, added to the `jinaga-conformance` skill, at jinaga.js
+  df939e5). Its `buildFeeds` reads no purge condition; the condition
+  written first guards the one written after. On
+  `purge-sibling-hold-first` its feeds, read on the vector's graph by the
+  port's semantics, deliver `[1, 3]` where the spec's deliver `[1, 2]`: the
+  hold of the cancelled order (3), which the purge removes and the purge
+  form does not permit, and not the cancellation (2), the trigger, while the
+  order is held. On `purge-with-grants` they deliver `[2, 3, 5, 6, 7]`
+  against `[2, 3, 4, 6, 7]`: the flag of the deleted document, and not the
+  deletion. A replica that purged the order is resent its hold, and one that
+  has not purged never learns of the cancellation while the hold stands.
+  Theorems: `feedsUnder_purge` (the hold is withheld), `feedsUnder_monotone`
+  (the trigger must be sent). Not filed.
+* **Not proved**: hosted deferral and tier linkage of `feedsUnder`; that
+  `Match.isGuarded` at every match (jinaga.js's compliance check) implies
+  `purgeSpares`; the replicator's policy does not yet carry purge
+  conditions, so production's feeds are unchanged.
+
 ## Where the proof effort went
 
 | file | what it proves |
