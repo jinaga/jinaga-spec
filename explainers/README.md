@@ -11,16 +11,9 @@ GitHub Pages from this folder.
 
 ## Publishing
 
-`pages.yml` is the workflow that validates, builds and deploys the site. It
-lives here until someone with the `workflow` scope moves it:
-
-```bash
-git mv explainers/pages.yml .github/workflows/pages.yml
-```
-
-Then set Pages > Source to "GitHub Actions" in the repository settings.
-After that, every pull request that touches `explainers/` builds the site,
-and a push to `main` deploys it.
+`.github/workflows/pages.yml` validates and builds the site on every pull
+request that touches `explainers/`, and deploys it on a push to `main`. Set
+Pages > Source to "GitHub Actions" in the repository settings once.
 
 ## Build
 
