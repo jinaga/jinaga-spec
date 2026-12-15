@@ -76,49 +76,49 @@ def Specification.purgeCtx (pcs : List PurgeCondition) (s : Specification) : Gra
 
 /-! ## Each match's purge conditions first -/
 
-/-- The condition is a negative condition that `pg` names a purge condition. -/
-def Condition.isPurgeIn (pg : List Name) : Condition → Bool
-  | .existential false ns => isPurgeLevel pg ns
+/-- The condition, written on the match whose unknown is `u`, is one of the
+purge conditions `pcs`. -/
+def Condition.isPurgeOn (pcs : List PurgeCondition) (u : Label) : Condition → Bool
+  | .existential false ns => pcs.any (·.isInstance u ns)
   | _ => false
 
 mutual
-  /-- Each match with its purge conditions written first, the rest in their
-  order, at every depth. -/
-  def purgeFirstMatches (pg : List Name) : List Match → List Match
+  /-- Each match with its purge conditions first, at every depth. -/
+  def purgeFirstMatches (pcs : List PurgeCondition) : List Match → List Match
     | [] => []
     | .mk u cs :: ms =>
-      .mk u ((purgeFirstConditions pg cs).filter (·.isPurgeIn pg) ++ (purgeFirstConditions pg cs).filter (!·.isPurgeIn pg)) ::
-        purgeFirstMatches pg ms
+      .mk u ((purgeFirstConditions pcs cs).filter (·.isPurgeOn pcs u) ++
+        (purgeFirstConditions pcs cs).filter (!·.isPurgeOn pcs u)) :: purgeFirstMatches pcs ms
 
-  def purgeFirstConditions (pg : List Name) : List Condition → List Condition
+  def purgeFirstConditions (pcs : List PurgeCondition) : List Condition → List Condition
     | [] => []
-    | .path pc :: cs => .path pc :: purgeFirstConditions pg cs
-    | .existential e ms :: cs => .existential e (purgeFirstMatches pg ms) :: purgeFirstConditions pg cs
+    | .path pc :: cs => .path pc :: purgeFirstConditions pcs cs
+    | .existential e ms :: cs => .existential e (purgeFirstMatches pcs ms) :: purgeFirstConditions pcs cs
 end
 
 mutual
-  def purgeFirstProjection (pg : List Name) : Projection → Projection
+  def purgeFirstProjection (pcs : List PurgeCondition) : Projection → Projection
     | .fact l => .fact l
-    | .composite cs => .composite (purgeFirstComponents pg cs)
+    | .composite cs => .composite (purgeFirstComponents pcs cs)
 
-  def purgeFirstComponents (pg : List Name) : List Component → List Component
+  def purgeFirstComponents (pcs : List PurgeCondition) : List Component → List Component
     | [] => []
-    | .specification n ms p :: cs => .specification n (purgeFirstMatches pg ms) (purgeFirstProjection pg p) :: purgeFirstComponents pg cs
-    | c :: cs => c :: purgeFirstComponents pg cs
+    | .specification n ms p :: cs => .specification n (purgeFirstMatches pcs ms) (purgeFirstProjection pcs p) :: purgeFirstComponents pcs cs
+    | c :: cs => c :: purgeFirstComponents pcs cs
 end
 
-/-- **The form with each match's purge conditions walked first**, so that a
-cut has their states to hold for the match's other conditions
-(`guardTrips`). It reads what `s` reads. -/
-def Specification.purgeOrdered (pg : List Name) (s : Specification) : Specification :=
-  { s with matchList := purgeFirstMatches pg s.matchList, projection := purgeFirstProjection pg s.projection }
+/-- **The specification with each match's purge conditions written first**,
+so that a cut has their states to hold for the match's other conditions
+(`guardTrips`). It reads what `s` reads (`purgeOrdered_reads`). -/
+def Specification.purgeOrdered (pcs : List PurgeCondition) (s : Specification) : Specification :=
+  { s with matchList := purgeFirstMatches pcs s.matchList, projection := purgeFirstProjection pcs s.projection }
 
 /-- **Cut G under the purge conditions `pcs`** (T19): renamed apart, each
 match's purge conditions first, each guarding the other conditions on its
 match. -/
 def Specification.feedsUnder (pcs : List PurgeCondition) (s : Specification) : List Specification :=
-  let w := withDistinctLabels s
-  buildFeedsBy (.grant (w.purgeCtx pcs)) (w.purgeOrdered (w.purgeTags pcs))
+  let w := withDistinctLabels (s.purgeOrdered pcs)
+  buildFeedsBy (.grant (w.purgeCtx pcs)) w
 
 /-! ## Triggers and the purge -/
 
