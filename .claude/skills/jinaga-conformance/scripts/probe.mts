@@ -38,6 +38,13 @@
 //                 intersected feeds hold a fact that is not a given, the
 //                 reader, or in a tuple the vector's `feeds` serve the reader.
 //                 jinaga-server's router is not run
+//   purge         a purge vector's specification (vectors/purge/), cut by
+//                 jinaga.js's buildFeeds, which reads no purge condition, and
+//                 its feeds read on the vector's graph by the port
+//                 (grant.ts's deliverAll, the reference semantics, not
+//                 jinaga.js's MemoryStore); reports each fact they deliver
+//                 that the purge form does not permit (`permitted`), and each
+//                 trigger the vector's feeds send that they do not
 //
 // Exits 1 if any specification reports a problem: for `wellformed` on a
 // directory of ill-formed vectors, that is the expected result.
@@ -53,7 +60,7 @@ const jsDir = resolve(process.env.JINAGA_JS ?? join(root, "../jinaga.js"));
 const serverDir = resolve(process.env.JINAGA_SERVER ?? join(root, "../jinaga-server"));
 const [check, target] = process.argv.slice(2);
 if (!check || !target) {
-  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|rule|read|intersect|feedhash> <dir|vector.json|spec.jinaga>");
+  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|rule|read|intersect|feedhash|purge> <dir|vector.json|spec.jinaga>");
   process.exit(2);
 }
 
@@ -66,7 +73,7 @@ const parse = (text: string) => {
   return spec;
 };
 
-type Item = { name: string; spec: any; text?: string; feeds?: any[]; rules?: any[]; steps?: any[]; feed?: any };
+type Item = { name: string; spec: any; text?: string; feeds?: any[]; rules?: any[]; steps?: any[]; feed?: any; vector?: any };
 function load(path: string): Item[] {
   if (statSync(path).isDirectory())
     return readdirSync(path).filter(f => f.endsWith(".json")).sort().flatMap(f => load(join(path, f)));
@@ -75,7 +82,7 @@ function load(path: string): Item[] {
   const v = JSON.parse(raw);
   if (v.feed) return [{ name: path, spec: v.feed, feed: v }];
   return v.specification ? [{ name: path, spec: v.specification, feeds: v.expected?.feeds,
-    rules: v.policy?.rules ?? v.rules, steps: v.steps }] : [];
+    rules: v.policy?.rules ?? v.rules, steps: v.steps, vector: v }] : [];
 }
 
 const describe = (s: any) => js.describeSpecification(s, 0).trim();
@@ -110,6 +117,9 @@ const feedHash = (spec: any, start: any) => {
   try { return computeFeedHash(spec, start); }
   catch (e: any) { return `throws "${e.message}"`; }
 };
+
+let deliverAll: any;
+if (check === "purge") ({ deliverAll } = await import(pathToFileURL(join(root, "ports/typescript/grant.ts")).href));
 
 let port: any, portFeeds: any;
 if (check === "canonical") {
@@ -158,7 +168,7 @@ async function replay(rules: any[] | undefined, steps: any[] | undefined,
 const userOf = (step: any) => step.read.user === null ? null : ref("Jinaga.User", step.read.user);
 
 const items = load(resolve(target));
-for (const { name, spec, text, feeds, rules, steps, feed } of items) {
+for (const { name, spec, text, feeds, rules, steps, feed, vector } of items) {
   try {
     switch (check) {
       case "wellformed": {
@@ -274,6 +284,18 @@ for (const { name, spec, text, feeds, rules, steps, feed } of items) {
           if (served.size > 0)
             report(name, `step ${i}: the spec refuses the read, and jinaga.js's intersected feeds hold ${[...served].sort().join(", ")}, which the spec's feeds do not serve the reader`);
         });
+        break;
+      }
+      case "purge": {
+        if (!vector?.purgeConditions) break;
+        const env = new Map<string, number>(Object.entries(vector.givens) as [string, number][]);
+        const theirs = new Set<number>(deliverAll(js.buildFeeds(spec), vector.graph, env));
+        const ours = new Set<number>(vector.expected.delivered);
+        console.log(`${name}: jinaga.js's feeds deliver ${JSON.stringify([...theirs].sort((a, b) => a - b))}, the vector's ${JSON.stringify([...ours])}`);
+        const leaked = [...theirs].filter(x => !vector.expected.permitted.includes(x));
+        if (leaked.length) report(name, `jinaga.js's feeds deliver ${JSON.stringify(leaked)}, which the purge form does not permit`);
+        const held = vector.expected.triggers.filter((x: number) => ours.has(x) && !theirs.has(x));
+        if (held.length) report(name, `jinaga.js's feeds withhold the triggers ${JSON.stringify(held)}, which the vector's feeds send`);
         break;
       }
       default:

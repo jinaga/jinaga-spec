@@ -2050,6 +2050,40 @@ def checkFeedIdentityCases : IO Unit := do
         throw <| IO.userError s!"feed identity mutant \"{label}\" decides {c.name} otherwise"
       IO.println s!"  feed identity mutant \"{label}\" decides every vector as the key does"
 
+/-- A purge vector (jinaga-spec#165 T19): cut G under the purge conditions,
+what it delivers, what the read permits under them, the checks, and what the
+purge of the root keeps. -/
+def purgeVector (c : PurgeCase) : Json :=
+  let s := c.feed.spec
+  let env := c.feed.env
+  let g := c.feed.graph
+  let t := s.purgeForm c.pcs
+  let pg := t.purgeTags c.pcs
+  let fs := s.feedsUnder c.pcs
+  let ids := fun (l : List FactId) => Json.arr ((l.eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray
+  Json.mkObj [
+    ("name", c.feed.name),
+    ("description", c.feed.description),
+    ("source", c.feed.source),
+    ("specification", specificationToJson s),
+    ("text", describeSpecification s),
+    ("purgeConditions", Json.arr (c.pcs.map inverseToJson).toArray),
+    ("givens", Json.mkObj (c.feed.givens.map fun (n, id) => (n, Json.num id))),
+    ("graph", Json.arr (g.map factToJson).toArray),
+    ("root", Json.num c.root),
+    ("expected", Json.mkObj [
+      ("purgeForm", inverseToJson t),
+      ("purgeTags", Json.arr (pg.map Json.str).toArray),
+      ("feeds", Json.arr (fs.map inverseToJson).toArray),
+      ("delivered", ids (deliver fs g env)),
+      ("permitted", ids (t.permitted g env pg)),
+      ("withholdPChecks", Json.bool (withholdPChecks t fs pg)),
+      ("withholdsP", Json.bool (withholdsPOn t fs g env (g.purgeKeeps c.pcs c.root) pg)),
+      ("spares", Json.bool (purgeSpares t pg c.pcs g env c.root)),
+      ("triggers", ids (g.triggers c.pcs c.root)),
+      ("kept", ids ((g.purge c.pcs c.root).map (·.id))),
+      ("deliveredFromPurge", ids (deliver fs (g.purge c.pcs c.root) env))])]
+
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"
   let splitDir := root / "split"
@@ -2057,6 +2091,10 @@ def main (args : List String) : IO Unit := do
   let inverseDir := root / "inverse"
   let cascadeDir := root / "cascade"
   let feedsDir := root / "feeds"
+  let purgeDir := root / "purge"
+  IO.FS.createDirAll purgeDir
+  for c in purgeCases do
+    IO.FS.writeFile (purgeDir / s!"{c.feed.name}.json") ((purgeVector c).pretty ++ "\n")
   let distinctDir := root / "distinct-labels"
   IO.FS.createDirAll distinctDir
   for name in distinctLabelsCoverage do

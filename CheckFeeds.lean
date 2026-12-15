@@ -1,6 +1,7 @@
 import JinagaSpec
 import CheckGen
 import JinagaSpec.FeedCases
+import JinagaSpec.PurgeCases
 
 /-!
 # Mutants of feeds and of the normal form
@@ -1610,6 +1611,81 @@ def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
   IO.println s!"{specs} specifications; cuts of the placed form failing withholdChecks: {checks.toList}"
   return if placed.contains "dependentFeeds" then 1 else 0
 
+/-! ## Purge conditions (jinaga-spec#165 T19)
+
+Cut G under purge conditions (`Specification.feedsUnder`) is screened on the
+purge vectors (`purgeCases`) for P under the purge conditions, monotone
+cover, the page and the purge statement (`purge_withheld`). Each wrong guard
+fails one of them on a named vector. -/
+
+/-- Each purge condition of the form `t` that `pg` names, with the other
+negative conditions of the match it is written on. -/
+def purgeSiblings (t : Specification) (pg : List Name) : List (List Match × List (List Match)) :=
+  (deepMatches (t.matchList ++ (t.projection.paths.map (·.1)).flatten)).flatMap fun x =>
+    (x.negatives.filter (isPurgeLevel pg)).map fun ns => (ns, x.negatives.filter (!isPurgeLevel pg ·))
+
+/-- A purge condition's excluding feed with filters added before its level:
+its own (`own`), so its trigger is never sent, or its match's other
+conditions (`siblings`), the guard in both directions. -/
+def guardPurgeFeed (t : Specification) (pg : List Name) (own siblings : Bool) (f : Specification) : Specification :=
+  match (purgeSiblings t pg).find? fun (ns, _) => (names f.matchList).contains (purgeTag ns) with
+  | none => f
+  | some (ns, sibs) =>
+    let k := f.matchList.length - (level ns).length
+    let extra := (if own then [ns] else []) ++ (if siblings then sibs else [])
+    { f with matchList := extra.foldl (fun Q n => addLast (.existential false n) Q) (f.matchList.take k) ++ f.matchList.drop k }
+
+/-- The wrong guards: none, the purge conditions walked where written, the
+guard in both directions, and the trigger withheld. -/
+def purgeMutants : List (String × (PurgeCase → List Specification)) :=
+  let under := fun (c : PurgeCase) (own siblings : Bool) =>
+    let t := c.feed.spec.purgeForm c.pcs
+    (c.feed.spec.feedsUnder c.pcs).map (guardPurgeFeed t (t.purgeTags c.pcs) own siblings)
+  [("purge: no guard", fun c => let t := c.feed.spec.purgeForm c.pcs; buildFeedsBy (.grant t.grantCtx) t),
+   ("purge: purge conditions walked where written", fun c =>
+      let w := withDistinctLabels c.feed.spec; buildFeedsBy (.grant (w.purgeCtx c.pcs)) w),
+   ("purge: the guard in both directions", fun c => under c false true),
+   ("purge: the trigger withheld", fun c => under c true false)]
+
+/-- The statements that fail of the feeds `fs` on a purge case: P under the
+purge conditions, monotone cover, the page, and, where the purge spares what
+the read permits, the purge statement. -/
+def purgeCaseFails (fs : List Specification) (c : PurgeCase) : List String :=
+  let s := c.feed.spec
+  let t := s.purgeForm c.pcs
+  let pg := t.purgeTags c.pcs
+  let g := c.feed.graph
+  let env := c.feed.env
+  let delivered := fun G => fs.flatMap fun f => (f.tuples G env).flatten
+  let keep := g.purgeKeeps c.pcs c.root
+  [("P", !withholdsPOn t fs g env (fun _ => false) pg),
+   ("monotone", !monotoneHolds s g env delivered),
+   ("page", (pageExtras s g env (delivered g)).any (!pageHolds fs s g env (delivered g) ·)),
+   ("purge", c.spares && !((deliver fs g env).all keep && withholdsOn fs g env keep))]
+    |>.filterMap fun (n, b) => if b then some n else none
+
+def purgeOnCases : IO UInt32 := do
+  for c in purgeCases do
+    let t := c.feed.spec.purgeForm c.pcs
+    let pg := t.purgeTags c.pcs
+    let fs := c.feed.spec.feedsUnder c.pcs
+    let fails := purgeCaseFails fs c
+    unless fails.isEmpty do throw <| IO.userError s!"feedsUnder fails {fails} on {c.feed.name}"
+    unless withholdPChecks t fs pg do throw <| IO.userError s!"withholdPChecks refuses feedsUnder on {c.feed.name}"
+    unless purgeSpares t pg c.pcs c.feed.graph c.feed.env c.root == c.spares do
+      throw <| IO.userError s!"purgeSpares is not {c.spares} on {c.feed.name}"
+    -- the purge statement without `purgeSpares`: false where the purge does not spare what is permitted
+    unless c.spares || !(deliver fs c.feed.graph c.feed.env).all (c.feed.graph.purgeKeeps c.pcs c.root) do
+      throw <| IO.userError s!"{c.feed.name} no longer shows the purge theorem needs purgeSpares"
+  -- Monotone cover rules out the guard in both directions and a guard that withholds the trigger:
+  -- a replica that held the order before the cancellation and the hold is sent neither.
+  for (label, mu) in purgeMutants.drop 2 do
+    for c in purgeCases.filter (·.feed.name == "purge-sibling-guarded") do
+      unless (purgeCaseFails (mu c) c).contains "monotone" do
+        throw <| IO.userError s!"the mutant \"{label}\" no longer breaks monotone cover on {c.feed.name}"
+  reportMutants "purge" <| purgeMutants.map fun (label, mu) =>
+    (label, (purgeCases.filter fun c => !(purgeCaseFails (mu c) c).isEmpty).map (·.feed.name))
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | "mutants" :: _ =>
@@ -1618,6 +1694,7 @@ def main (args : List String) : IO UInt32 := do
     let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
       (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
     let withhold ← withholdOnCases (feedCases.map fun c => { c with spec := withDistinctLabels c.spec })
-    return max (max normal (← mutantsOnCases)) withhold
+    return max (max (max normal (← mutantsOnCases)) withhold) (← purgeOnCases)
   | ["withhold", seeds, n] => withholdScreen seeds.toNat! n.toNat!
+  | ["purge"] => purgeOnCases
   | _ => IO.println "usage: check-feeds mutants"; return 2
