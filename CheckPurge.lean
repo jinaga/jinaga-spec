@@ -957,6 +957,15 @@ def shapeHistory : Graph :=
   [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩, ⟨3, "Hold", [("order", 1)]⟩,
     ⟨4, "Revoked", [("cancelled", 2)]⟩]
 
+/-- An order with a line and the line's note; the line removed (4), the
+order cancelled (5): two roots, the line below the order. -/
+def nestedHistory : Graph :=
+  [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Line", [("order", 1)]⟩, ⟨3, "Note", [("line", 2)]⟩,
+    ⟨4, "Removed", [("line", 2)]⟩, ⟨5, "Cancelled", [("order", 1)]⟩]
+
+def nestedPcs : List PurgeCondition :=
+  [cancelPurge, spec [("l", "Line")] [unknown "x" "Removed" [path [rl "line" "Line"] "l"]] (.composite [])]
+
 /-- A store's guarded orders (`T`), the notes of an order's lines (`S`),
 and the history: order 4 with line 6 and its note 7, a fetch, then line 6
 removed (8). -/
@@ -1024,6 +1033,14 @@ def guardedOnCases : IO UInt32 := do
   unless T.isGuardedRead pcs && !purgeSpares sS (sS.purgeTags pcs) pcs (h.filterMap id).flatten (S.bindGivens [4]) 6 &&
       !sameSet (S.read x.R (S.bindGivens [4])) (S.read x.Q (S.bindGivens [4])) do
     throw <| IO.userError "the history no longer shows S needs purgeSpares at the other roots"
+  -- A nested root purged with its parent is inside `sparesTriggers`: an order cancelled and its line removed.
+  let nested := nestedHistory
+  let all := idsOf (nested.purgeRoots nestedPcs)
+  let orders := [[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 5, 4], [0, 1, 5, 2, 3, 4], [0, 1, 2, 4, 3, 5]].map fun o =>
+    idsOf (o.foldl (fun g i => savePurged nestedPcs g (nested.filter ((nested.ancestorsOf [i]).contains ·.id))) [])
+  IO.println s!"  an order and its line both purged: four arrival orders {orders}, purgeRoots {all}"
+  unless nested.sparesTriggers nestedPcs && orders.all (· == all) do
+    throw <| IO.userError "the nested roots are no longer inside sparesTriggers, or depend on the order"
   let some c := purgeCaseNamed "purge-triggers-not-spared" | throw <| IO.userError "no vector purge-triggers-not-spared"
   let stores := (purgeHistories c).map fun (_, h) => idsOf (h.foldl (savePurged c.pcs) [])
   IO.println s!"  purge-triggers-not-spared, three arrival orders: {stores}"

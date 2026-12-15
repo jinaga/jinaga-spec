@@ -143,7 +143,8 @@ theorem Specification.isGuardedRead_iff {pcs : List PurgeCondition} {s : Specifi
     Bool.not_eq_true', Match.isGuardedBy_iff, ← isRootType_iff, Bool.not_eq_true]
 
 theorem Graph.sparesTriggers_iff {g : Graph} {pcs : List PurgeCondition} : g.sparesTriggers pcs = true ↔
-    ∀ r ∈ g.roots pcs, ∀ id ∈ g.ancestorsOf (g.triggers pcs r), ∀ r' ∈ g.roots pcs, g.purgeKeeps pcs r' id = true := by
-  simp [Graph.sparesTriggers]
+    ∀ r ∈ g.roots pcs, ∀ r' ∈ g.roots pcs, g.purgeKeeps pcs r' r = true →
+      ∀ id ∈ g.ancestorsOf (g.triggers pcs r), g.purgeKeeps pcs r' id = true := by
+  simp [Graph.sparesTriggers, Decidable.imp_iff_not_or]
 
 end JinagaSpec

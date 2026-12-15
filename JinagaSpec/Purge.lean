@@ -159,7 +159,7 @@ given the roots it returned, reads what the replicator reads once both
 purge on save, where the purge spares what each read permits
 (`purgeSpares`). That the replicator's store does not depend on the order
 facts arrive in needs purge conditions of #20's shape (`isShaped`) and a
-graph where no purge removes another root's trigger
+graph where no purge removes the trigger of a root it keeps
 (`Graph.sparesTriggers`); both are hypotheses of convergence too. Purge
 conditions are also checked to be topped (`isTopped`), but the only
 evidence for it is a history that breaks `sparesTriggers` as well, so
@@ -285,11 +285,14 @@ what a guarded read's feeds are screened to do on every graph
 def deliversTriggers (pcs : List PurgeCondition) (Fs : List Specification) (g : Graph) (env : Env) : Bool :=
   (deliver Fs g env).all fun r => (g.triggers pcs r).all (deliver Fs g env).contains
 
-/-- **No purge removes a trigger**: every root's purge keeps every other
-root's triggers and their ancestors. A hypothesis on the graph, decided
-(`sparesTriggers_iff`); where it fails, the store a purge on save leaves
-depends on the order the facts arrive in (`check-feeds purge`). -/
+/-- **No purge removes the trigger of a root it keeps**: a root's purge
+removes another root's triggers, or their ancestors, only if it removes
+that root too. A hypothesis on the graph, decided (`sparesTriggers_iff`);
+where it fails, the store a purge on save leaves depends on the order the
+facts arrive in (`check-feeds purge`). A nested root purged with its
+parent (a line removed, and its order cancelled) is inside it. -/
 def Graph.sparesTriggers (g : Graph) (pcs : List PurgeCondition) : Bool :=
-  (g.roots pcs).all fun r => (g.ancestorsOf (g.triggers pcs r)).all fun id => (g.roots pcs).all (g.purgeKeeps pcs · id)
+  (g.roots pcs).all fun r => (g.roots pcs).all fun r' =>
+    !g.purgeKeeps pcs r' r || (g.ancestorsOf (g.triggers pcs r)).all (g.purgeKeeps pcs r')
 
 end JinagaSpec

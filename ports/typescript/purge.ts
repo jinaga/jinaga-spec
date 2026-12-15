@@ -156,9 +156,9 @@ export const deliversTriggers = (pcs: PurgeCondition[], fs: Specification[], g: 
     return [...d].every(r => triggers(g, pcs, r).every(t => d.has(t)));
 };
 
-/** No root's purge removes another root's trigger or an ancestor of one (`Graph.sparesTriggers`). */
+/** No root's purge removes the trigger of a root it keeps, or an ancestor of one (`Graph.sparesTriggers`). */
 export const sparesTriggers = (g: Graph, pcs: PurgeCondition[]): boolean => {
     const rs = roots(g, pcs);
     const keeps = rs.map(r => purgeKeeps(g, pcs, r));
-    return rs.every(r => [...ancestorsOf(g, triggers(g, pcs, r))].every(id => keeps.every(k => k(id))));
+    return rs.every(r => keeps.every(k => !k(r) || [...ancestorsOf(g, triggers(g, pcs, r))].every(id => k(id))));
 };
