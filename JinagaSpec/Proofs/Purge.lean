@@ -86,4 +86,65 @@ theorem feedsUnder_purge {pcs : List PurgeCondition} {s : Specification}
       ∀ f ∈ s.feedsUnder pcs, ∀ φ, φ ∈ deliver [f] (g.purge pcs r) env ↔ φ ∈ deliver [f] g env :=
   purge_withheld (withholdsP_of_checks h) hs
 
+/-! ## The checks of T19b decide their hypotheses -/
+
+theorem PurgeCondition.isShaped_iff {pc : PurgeCondition} : pc.isShaped = true ↔ pc.Shaped := by
+  simp [PurgeCondition.isShaped, PurgeCondition.Shaped]
+
+theorem namesUp_iff {ms : List Match} {x : Name} : namesUp ms x = true ↔ NamesUp ms x := by
+  simp only [namesUp, NamesUp, List.any_eq_true]
+  refine exists_congr fun m => and_congr_right fun _ => ⟨fun ⟨c, hc, h⟩ => ?_, fun ⟨p, hp, h1, h2, h3⟩ => ⟨_, hp, ?_⟩⟩
+  · cases c with
+    | path p => simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', List.isEmpty_eq_false_iff,
+        List.isEmpty_iff] at h; exact ⟨p, hc, h.1.1, h.1.2, h.2⟩
+    | existential => simp at h
+  · simp [h1, h2, h3]
+
+theorem toppedFrom_iff : ∀ {ms : List Match}, toppedFrom ms = true ↔
+    ∀ pre m post, ms = pre ++ m :: post → post ≠ [] → NamesUp post m.unknown.name
+  | [] => by simp [toppedFrom]
+  | [m] => by
+    simp only [toppedFrom, true_iff]
+    intro pre m' post h hp
+    rcases pre with _ | ⟨_, _ | _⟩ <;> simp_all
+  | m :: m' :: rest => by
+    rw [show toppedFrom (m :: m' :: rest) = (namesUp (m' :: rest) m.unknown.name && toppedFrom (m' :: rest)) from rfl,
+      Bool.and_eq_true, namesUp_iff, toppedFrom_iff]
+    constructor
+    · rintro ⟨h1, h2⟩ pre x post he hp
+      rcases pre with _ | ⟨y, pre⟩
+      · simp only [List.nil_append, List.cons.injEq] at he; obtain ⟨rfl, rfl⟩ := he; exact h1
+      · simp only [List.cons_append, List.cons.injEq] at he; exact h2 pre x post he.2 hp
+    · intro h
+      exact ⟨h [] m (m' :: rest) rfl (List.cons_ne_nil _ _), fun pre x post he hp => h (m :: pre) x post (by rw [he]; rfl) hp⟩
+
+theorem PurgeCondition.isTopped_iff {pc : PurgeCondition} : pc.isTopped = true ↔ pc.Topped := by
+  simp only [PurgeCondition.isTopped, PurgeCondition.Topped, Bool.and_eq_true, Bool.not_eq_true',
+    List.isEmpty_eq_false_iff, List.all_eq_true, namesUp_iff, toppedFrom_iff, and_assoc]
+
+theorem isRootType_iff {pcs : List PurgeCondition} {t : Name} : isRootType pcs t = true ↔ RootType pcs t := by
+  simp [isRootType, RootType]
+
+theorem Match.isGuardedBy_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedBy pcs = true ↔ m.GuardedBy pcs := by
+  simp only [Match.isGuardedBy, Match.GuardedBy, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
+    Bool.not_eq_true', List.any_eq_false, List.any_eq_true, beq_iff_eq, isRootType_iff]
+  refine and_congr (forall₂_congr fun pc _ => ?_) Iff.rfl
+  constructor
+  · rintro (h | h) hl
+    · obtain ⟨l, hl, he⟩ := hl; exact absurd (h l hl) (by simp [he])
+    · exact h
+  · intro h
+    by_cases hl : ∃ l ∈ pc.given, l.type = m.unknown.type
+    · exact .inr (h hl)
+    · exact .inl fun l hl' he => hl ⟨l, hl', by simpa using he⟩
+
+theorem Specification.isGuardedRead_iff {pcs : List PurgeCondition} {s : Specification} :
+    s.isGuardedRead pcs = true ↔ s.GuardedRead pcs := by
+  simp only [Specification.isGuardedRead, Specification.GuardedRead, Bool.and_eq_true, List.all_eq_true,
+    Bool.not_eq_true', Match.isGuardedBy_iff, ← isRootType_iff, Bool.not_eq_true]
+
+theorem Graph.sparesTriggers_iff {g : Graph} {pcs : List PurgeCondition} : g.sparesTriggers pcs = true ↔
+    ∀ r ∈ g.roots pcs, ∀ id ∈ g.ancestorsOf (g.triggers pcs r), ∀ r' ∈ g.roots pcs, g.purgeKeeps pcs r' id = true := by
+  simp [Graph.sparesTriggers]
+
 end JinagaSpec

@@ -2071,6 +2071,7 @@ def purgeVector (c : PurgeCase) : Json :=
     ("givens", Json.mkObj (c.feed.givens.map fun (n, id) => (n, Json.num id))),
     ("graph", Json.arr (g.map factToJson).toArray),
     ("root", Json.num c.root),
+    ("givenUp", c.givenUp),
     ("expected", Json.mkObj [
       ("purgeForm", inverseToJson t),
       ("purgeTags", Json.arr (pg.map Json.str).toArray),
@@ -2082,7 +2083,14 @@ def purgeVector (c : PurgeCase) : Json :=
       ("spares", Json.bool (purgeSpares t pg c.pcs g env c.root)),
       ("triggers", ids (g.triggers c.pcs c.root)),
       ("kept", ids ((g.purge c.pcs c.root).map (·.id))),
-      ("deliveredFromPurge", ids (deliver fs (g.purge c.pcs c.root) env))])]
+      ("deliveredFromPurge", ids (deliver fs (g.purge c.pcs c.root) env)),
+      ("guardedRead", Json.bool (s.isGuardedRead c.pcs)),
+      ("shaped", Json.arr (c.pcs.map fun pc => Json.bool pc.isShaped).toArray),
+      ("topped", Json.arr (c.pcs.map fun pc => Json.bool pc.isTopped).toArray),
+      ("deliversTriggers", Json.bool (deliversTriggers c.pcs fs g env)),
+      ("roots", ids (g.roots c.pcs)),
+      ("sparesTriggers", Json.bool (g.sparesTriggers c.pcs)),
+      ("purgedRoots", ids ((g.purgeRoots c.pcs).map (·.id)))])]
 
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"

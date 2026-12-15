@@ -52,11 +52,18 @@
    "predecessors": [{"role": "store", "id": 0}, {"role": "split", "id": 1}],
    "id": 5}],
  "givens": {"s": 0},
+ "givenUp":
+ "a descendant reached around its root: order 5 points at the cancelled order 1 by a role the read never walks",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,
   "triggers": [2],
+  "topped": [true],
+  "sparesTriggers": true,
   "spares": false,
+  "shaped": [true],
+  "roots": [1],
+  "purgedRoots": [0, 1, 2],
   "purgeTags": ["c"],
   "purgeForm":
   {"text":
@@ -91,6 +98,7 @@
     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
   "permitted": [0, 1, 2, 5],
   "kept": [0, 1, 2],
+  "guardedRead": true,
   "feeds":
   [{"text":
     "(s: Store) {\n    o: Order [\n        o->store: Store = s\n    ]\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
@@ -167,6 +175,7 @@
              "labelRight": "o"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
+  "deliversTriggers": true,
   "deliveredFromPurge": [1, 2],
   "delivered": [1, 2, 5]},
  "description":

@@ -51,11 +51,17 @@
   {"type": "Order", "predecessors": [{"role": "store", "id": 0}], "id": 3},
   {"type": "Hold", "predecessors": [{"role": "order", "id": 3}], "id": 4}],
  "givens": {"s": 0},
+ "givenUp": "",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,
   "triggers": [2],
+  "topped": [true],
+  "sparesTriggers": true,
   "spares": true,
+  "shaped": [true],
+  "roots": [1],
+  "purgedRoots": [0, 1, 2, 3, 4],
   "purgeTags": ["c"],
   "purgeForm":
   {"text":
@@ -90,6 +96,7 @@
     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
   "permitted": [0, 1, 2, 3, 4],
   "kept": [0, 1, 2, 3, 4],
+  "guardedRead": true,
   "feeds":
   [{"text":
     "(s: Store) {\n    o: Order [\n        o->store: Store = s\n    ]\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
@@ -166,6 +173,7 @@
              "labelRight": "o"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
+  "deliversTriggers": true,
   "deliveredFromPurge": [1, 2, 3, 4],
   "delivered": [1, 2, 3, 4]},
  "description":

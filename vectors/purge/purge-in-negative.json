@@ -60,11 +60,18 @@
   {"type": "Cancelled", "predecessors": [{"role": "order", "id": 1}], "id": 2},
   {"type": "Hold", "predecessors": [{"role": "order", "id": 1}], "id": 3}],
  "givens": {"s": 0},
+ "givenUp":
+ "not a guarded read: the order is written inside a negative condition",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,
   "triggers": [2],
+  "topped": [true],
+  "sparesTriggers": true,
   "spares": false,
+  "shaped": [true],
+  "roots": [1],
+  "purgedRoots": [0, 1, 2, 5],
   "purgeTags": ["c"],
   "purgeForm":
   {"text":
@@ -108,6 +115,7 @@
     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
   "permitted": [0, 1, 2, 3, 5],
   "kept": [0, 1, 2, 5],
+  "guardedRead": false,
   "feeds":
   [{"text":
     "(s: Store) {\n    k: Clerk [\n        k->store: Store = s\n    ]\n    o: Order [\n        o->clerk: Clerk = k\n    ]\n}\n",
@@ -196,6 +204,7 @@
          "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
          "labelRight": "o"}]}],
      "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
+  "deliversTriggers": true,
   "deliveredFromPurge": [1, 2, 5],
   "delivered": [1, 2, 3, 5]},
  "description":

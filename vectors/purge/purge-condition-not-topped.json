@@ -1,0 +1,157 @@
+{"text":
+ "(s: Store) {\n    cu: Customer [\n        cu->store: Store = s\n        !E {\n            a: Note [\n                a->customer: Customer = cu\n            ]\n            d: Flag [\n                d->customer: Customer = cu\n            ]\n        }\n    ]\n} => cu\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "cu"},
+  "matches":
+  [{"unknown": {"type": "Customer", "name": "cu"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Note", "name": "a"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+          "labelRight": "cu"}]},
+       {"unknown": {"type": "Flag", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+          "labelRight": "cu"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#165",
+ "root": 1,
+ "purgeConditions":
+ [{"text":
+   "(cu: Customer) {\n    a: Note [\n        a->customer: Customer = cu\n    ]\n    d: Flag [\n        d->customer: Customer = cu\n    ]\n}\n",
+   "specification":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Note", "name": "a"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+        "labelRight": "cu"}]},
+     {"unknown": {"type": "Flag", "name": "d"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+        "labelRight": "cu"}]}],
+    "given":
+    [{"label": {"type": "Customer", "name": "cu"}, "conditions": []}]}}],
+ "name": "purge-condition-not-topped",
+ "graph":
+ [{"type": "Store", "predecessors": [], "id": 0},
+  {"type": "Customer", "predecessors": [{"role": "store", "id": 0}], "id": 1},
+  {"type": "Note", "predecessors": [{"role": "customer", "id": 1}], "id": 2},
+  {"type": "Flag", "predecessors": [{"role": "customer", "id": 1}], "id": 3},
+  {"type": "Order", "predecessors": [{"role": "customer", "id": 1}], "id": 4}],
+ "givens": {"s": 0},
+ "givenUp": "the purge condition is not topped",
+ "expected":
+ {"withholdsP": true,
+  "withholdPChecks": true,
+  "triggers": [2, 3],
+  "topped": [false],
+  "sparesTriggers": true,
+  "spares": true,
+  "shaped": [true],
+  "roots": [1],
+  "purgedRoots": [0, 1, 2, 3],
+  "purgeTags": ["a"],
+  "purgeForm":
+  {"text":
+   "(s: Store) {\n    cu: Customer [\n        !E {\n            a: Note [\n                a->customer: Customer = cu\n            ]\n            d: Flag [\n                d->customer: Customer = cu\n            ]\n        }\n        cu->store: Store = s\n    ]\n} => cu\n",
+   "specification":
+   {"projection": {"type": "fact", "label": "cu"},
+    "matches":
+    [{"unknown": {"type": "Customer", "name": "cu"},
+      "conditions":
+      [{"type": "existential",
+        "matches":
+        [{"unknown": {"type": "Note", "name": "a"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+            "labelRight": "cu"}]},
+         {"unknown": {"type": "Flag", "name": "d"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+            "labelRight": "cu"}]}],
+        "exists": false},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+        "labelRight": "s"}]}],
+    "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
+  "permitted": [0, 1, 2, 3],
+  "kept": [0, 1, 2, 3],
+  "guardedRead": true,
+  "feeds":
+  [{"text":
+    "(s: Store) {\n    cu: Customer [\n        cu->store: Store = s\n    ]\n    a: Note [\n        a->customer: Customer = cu\n    ]\n    d: Flag [\n        d->customer: Customer = cu\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Customer", "name": "cu"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+         "labelRight": "s"}]},
+      {"unknown": {"type": "Note", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+         "labelRight": "cu"}]},
+      {"unknown": {"type": "Flag", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+         "labelRight": "cu"}]}],
+     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
+   {"text":
+    "(s: Store) {\n    cu: Customer [\n        cu->store: Store = s\n        !E {\n            a: Note [\n                a->customer: Customer = cu\n            ]\n            d: Flag [\n                d->customer: Customer = cu\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Customer", "name": "cu"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+         "labelRight": "s"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Note", "name": "a"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+             "labelRight": "cu"}]},
+          {"unknown": {"type": "Flag", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+             "labelRight": "cu"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
+  "deliversTriggers": true,
+  "deliveredFromPurge": [1, 2, 3],
+  "delivered": [1, 2, 3]},
+ "description":
+ "Negative vector of `PurgeCondition.isTopped` (jinaga-spec#165 T19b): a customer is purged once it has a note and a flag, two matches joined only through the given. A result's facts are not all below one of them, so a store that receives the flag after another purge removed the note finds no result, and what purge on save keeps depends on the order facts arrive in (`check-feeds purge`, `a purge condition not topped`)."}

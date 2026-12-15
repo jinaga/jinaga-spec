@@ -127,19 +127,6 @@ order under the purge of each root as jinaga-spec#20 defines it. -/
 /-- The purge vector named `n`. -/
 def purgeCaseNamed (n : String) : Option PurgeCase := purgeCases.find? (·.feed.name == n)
 
-/-- The roots `g` holds that a trigger it holds purges. -/
-def heldRoots (pcs : List PurgeCondition) (g : Graph) : List FactId :=
-  (g.map (·.id)).filter fun r => !(g.triggers pcs r).isEmpty
-
-/-- The store without each fact a trigger it holds purges: every held
-root's purge (`Graph.purge`), each decided on `g`. -/
-def purgeHeld (pcs : List PurgeCondition) (g : Graph) : Graph :=
-  g.part fun id => (heldRoots pcs g).all fun r => g.purgeKeeps pcs r id
-
-/-- Purge on save: the batch's new facts added, then the purge of every
-held root, so an arriving fact a held trigger purges is dropped. -/
-def savePurged (pcs : List PurgeCondition) (g : Graph) (B : List Fact) : Graph := purgeHeld pcs (g ++ g.newIn B)
-
 /-- A save that keeps, of the store with the batch's new facts, what
 `keep` keeps for each root `roots` names. -/
 def saveBy (roots : Graph → Graph → List FactId) (keep : Graph → FactId → FactId → Bool) (g : Graph) (B : List Fact) : Graph :=
@@ -148,11 +135,11 @@ def saveBy (roots : Graph → Graph → List FactId) (keep : Graph → FactId �
 
 /-- The mutants of purge on save. -/
 def saveMutants : List (String × (List PurgeCondition → Graph → List Fact → Graph)) :=
-  let held := fun pcs (_ g' : Graph) => heldRoots pcs g'
+  let held := fun pcs (_ g' : Graph) => g'.roots pcs
   [("no purge", fun _ g B => g ++ g.newIn B),
    -- jinaga.js's `PurgeManager.triggerPurge`: only a root a saved fact triggers is purged.
    ("purge only the roots a saved fact triggers", fun pcs => saveBy
-      (fun g g' => (heldRoots pcs g').filter fun r => (g'.drop g.length).any fun b => (g'.triggers pcs r).contains b.id)
+      (fun g g' => (g'.roots pcs).filter fun r => (g'.drop g.length).any fun b => (g'.triggers pcs r).contains b.id)
       (·.purgeKeeps pcs)),
    ("purge the trigger and its ancestors too", fun pcs => saveBy (held pcs)
       fun g' r id => id == r || !(g'.ancestorsOf [id]).contains r),
@@ -180,7 +167,7 @@ def saveFails (save : List PurgeCondition → Graph → List Fact → Graph) (c 
   let env := c.feed.env
   let sends := fun fs => (deliver fs S env).all (g.purgeKeeps c.pcs c.root)
   let triggers := fun fs => (g.triggers c.pcs c.root).all fun t => !(deliver fs g env).contains t || (deliver fs S env).contains t
-  [("invariant", (purgeHeld c.pcs S).length != S.length),
+  [("invariant", (S.purgeRoots c.pcs).length != S.length),
    ("closed", !isClosed [] S),
    ("purged fact sent", !sends (c.feed.spec.feedsUnder c.pcs) || !sends c.feed.spec.feeds),
    ("trigger withheld", !triggers (c.feed.spec.feedsUnder c.pcs))]
@@ -322,8 +309,8 @@ the purge that spares every trigger and its ancestors from every root. -/
 def perRoot : Saver := fun pcs H B _ => { g := savePurged pcs H.g B }
 
 def purgeGlobal (pcs : List PurgeCondition) (g : Graph) : Graph :=
-  let T := g.ancestorsOf ((heldRoots pcs g).flatMap (g.triggers pcs))
-  g.part fun id => T.contains id || (heldRoots pcs g).all fun r => id == r || !(g.ancestorsOf [id]).contains r
+  let T := g.ancestorsOf ((g.roots pcs).flatMap (g.triggers pcs))
+  g.part fun id => T.contains id || (g.roots pcs).all fun r => id == r || !(g.ancestorsOf [id]).contains r
 
 def global : Saver := fun pcs H B _ => { g := purgeGlobal pcs (H.g ++ H.g.newIn B) }
 
@@ -334,7 +321,7 @@ their ancestors, and every fact some recorded root's purge removes dropped.
 exceptions); the mutant that drops the trigger passes none. -/
 def saveRecordedBy (spare : List FactId → List FactId) : Saver := fun pcs H B recs =>
   let g := H.g ++ H.g.newIn B
-  let all := (H.recs ++ recs ++ (heldRoots pcs g).map fun r => (r, g.ancestorsOf (g.triggers pcs r))).eraseDups
+  let all := (H.recs ++ recs ++ (g.roots pcs).map fun r => (r, g.ancestorsOf (g.triggers pcs r))).eraseDups
   let K := fun r => spare ((all.filter (·.1 == r)).flatMap (·.2))
   { g := g.part fun id => all.all fun (r, _) => id == r || !(g.ancestorsOf [id]).contains r || (K r).contains id, recs := all }
 
@@ -475,23 +462,6 @@ def notePurge : PurgeCondition :=
   spec [("cu", "Customer")] [unknown "a" "Note" [path [rl "customer" "Customer"] "cu"],
     unknown "d" "Flag" [path [rl "customer" "Customer"] "cu"]] (.composite [])
 
-/-- **Every result of the purge condition lies below one of its facts**:
-its given and each unknown is the last unknown's fact or an ancestor of it,
-through path conditions that walk only to predecessors
-(`[u->roles = v]`). A batch closed under predecessors that brings a
-result's last fact brings the whole result, so a store finds the result
-however the facts arrive. Decided from the purge condition's text. -/
-def isTopped (pc : PurgeCondition) : Bool :=
-  match pc.matchList.getLast? with
-  | none => false
-  | some last =>
-    let up := fun (m : Match) => m.conditions.filterMap fun
-      | .path p => if p.rolesRight.isEmpty && !p.rolesLeft.isEmpty then some p.labelRight else none
-      | _ => none
-    let reach := (List.range (pc.matchList.length + 1)).foldl (fun xs _ =>
-      (xs ++ (pc.matchList.filter (xs.contains ·.unknown.name)).flatMap up).eraseDups) [last.unknown.name]
-    (pc.given.map (·.name) ++ pc.matchList.map (·.unknown.name)).all reach.contains
-
 /-- **Arrival order.** Each entry is one set of facts in two schedules.
 The first three show #20's purge of each root on the store depending on the
 order, where sparing every trigger (`global`) and the records do not: one
@@ -522,7 +492,7 @@ def arrivalOrders : List (String × List PurgeCondition × List (List Fact) × L
    ("a purge condition not topped", [cancelPurge, notePurge], [[cu, r, a, c, d]], [[cu, r, a, c], [d]])]
 
 def triggerFetchOnCases : IO UInt32 := do
-  unless [cancelPurge, deletePurge, closePurge].all isTopped && !isTopped notePurge do
+  unless [cancelPurge, deletePurge, closePurge].all (·.isTopped) && !notePurge.isTopped do
     throw <| IO.userError "isTopped no longer separates the purge conditions"
   let named := earlierCounterexamples ++ [triggerPurgedByAnother, ancestorOfAnotherTrigger, lineBelowAnotherTrigger]
   let failsOn := fun (d : Design) =>
@@ -550,7 +520,7 @@ def triggerFetchOnCases : IO UInt32 := do
     let rc := (ids saveRecorded h1, ids saveRecorded h2)
     IO.println s!"  {n}: #20 per root {pr}, every trigger spared {gl}, with records {rc}"
     unless pr.1 != pr.2 do throw <| IO.userError s!"{n}: #20's purge of each root no longer depends on the order"
-    unless (rc.1 == rc.2) == pcs.all isTopped && (gl.1 == gl.2) == pcs.all isTopped do
+    unless (rc.1 == rc.2) == pcs.all (·.isTopped) && (gl.1 == gl.2) == pcs.all (·.isTopped) do
       throw <| IO.userError s!"{n}: order independence of the records or of global no longer follows isTopped"
   -- Order independence with records on every vector history, triggers first and last included.
   for c in purgeCases do

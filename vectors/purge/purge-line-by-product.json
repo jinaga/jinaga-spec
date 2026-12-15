@@ -35,11 +35,18 @@
    "predecessors": [{"role": "order", "id": 1}, {"role": "product", "id": 0}],
    "id": 3}],
  "givens": {"p": 0},
+ "givenUp":
+ "a descendant reached around its root: the line is reached through its product, no feed of the read sends the cancellation, and a replica that held the line keeps it",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,
   "triggers": [2],
+  "topped": [true],
+  "sparesTriggers": true,
   "spares": false,
+  "shaped": [true],
+  "roots": [1],
+  "purgedRoots": [0, 1, 2, 4],
   "purgeTags": [],
   "purgeForm":
   {"text":
@@ -56,6 +63,7 @@
     "given": [{"label": {"type": "Product", "name": "p"}, "conditions": []}]}},
   "permitted": [0, 1, 3, 4],
   "kept": [0, 1, 2, 4],
+  "guardedRead": true,
   "feeds":
   [{"text":
     "(p: Product) {\n    l: Line [\n        l->product: Product = p\n    ]\n}\n",
@@ -70,6 +78,7 @@
          "labelRight": "p"}]}],
      "given":
      [{"label": {"type": "Product", "name": "p"}, "conditions": []}]}}],
+  "deliversTriggers": true,
   "deliveredFromPurge": [],
   "delivered": [3]},
  "description":
