@@ -663,6 +663,21 @@ def feedCases : List FeedCase := [
     givens := [("g", 0), ("u", 1)]
     graph := [⟨0, "Group", []⟩, ⟨1, "User", []⟩, ⟨2, "Team", [("group", 0)]⟩,
       ⟨3, "Document", [("team", 2)]⟩, ⟨4, "Deleted", [("document", 3)]⟩, ⟨6, "Note", [("user", 1), ("team", 2)]⟩] },
+  { name := "grant-revoked-exemption"
+    description := "A project's documents, given the user's membership in the project, unless the project is frozen and the document has no exemption from the freeze that is not revoked (jinaga-spec#165, T18c, `rand5.17` of probe C, minimized). The membership joins the user, which the document does not reach: a grant of the document. Document 3's only exemption is revoked, so the freeze hides it; document 7's exemption stands. The exemption's restoring feed holds the membership, the document, the freeze and the exemption, filtered by the revocation. The revocation is a guard of the context that permits the exemption, so its witness is evaluated in a context that binds the membership, the document, the freeze and the exemption with no guard: a plain context of what the read permits (`Specification.permittedContextsBy`). Before T18c the check took the plain contexts of the read as written, which hold no grant, and failed here, though P holds. The comment on document 7, 9, is read by nothing."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("p", "Project"), ("u", "User")]
+      [unknown "m" "Member" [path [r "project" "Project"] "p", path [r "user" "User"] "u"],
+       unknown "d" "Document" [path [r "project" "Project"] "p",
+         notExists [unknown "f" "Freeze" [path [r "project" "Project"] "p",
+           notExists [unknown "x" "Exemption" [path [r "document" "Document"] "d",
+             notExists [unknown "v" "Revocation" [path [r "exemption" "Exemption"] "x"]]]]]]]]
+      (fact "d")
+    givens := [("p", 0), ("u", 1)]
+    graph := [⟨0, "Project", []⟩, ⟨1, "User", []⟩, ⟨2, "Member", [("project", 0), ("user", 1)]⟩,
+      ⟨3, "Document", [("project", 0)]⟩, ⟨4, "Freeze", [("project", 0)]⟩, ⟨5, "Exemption", [("document", 3)]⟩,
+      ⟨6, "Revocation", [("exemption", 5)]⟩, ⟨7, "Document", [("project", 0)]⟩, ⟨8, "Exemption", [("document", 7)]⟩,
+      ⟨9, "Comment", [("document", 7)]⟩] },
   { name := "grant-sprint-board"
     description := "A project's tasks unless done, while the sprint is not frozen, given a plan for the project in the sprint (jinaga-spec#165, T18, cut G). There is no plan, so the read has no result. The plan joins the sprint, which the task does not reach, so it is a grant of the task, and the freeze's gate joins the sprint too. The dependent cut sends the task and its completion, with the sprint's freeze, [1, 2, 3, 4], to a client with no plan; cut G carries the plan in the completion's excluding feed and sends only the sprint and its freeze, [1, 4]: a grant travels with what it grants. The freeze is a condition on a given the client names; the plan needs its gate, so it is no grant of it, and the read permits it."
     source := "jinaga/jinaga-spec#165"

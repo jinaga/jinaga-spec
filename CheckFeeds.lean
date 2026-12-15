@@ -1391,7 +1391,7 @@ def formFailsCheck : List (String × List String) :=
      "repeated-condition-counted-twice", "bridged-product-through-a-positive-condition", "own-paths-team-alerts",
      "withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item", "grant-sprint-board",
      "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first", "grant-reinstated-membership",
-     "grant-kept-match", "grant-through-a-child-gate"]),
+     "grant-kept-match", "grant-through-a-child-gate", "grant-revoked-exemption"]),
    ("dependentFeeds", []),
    ("ownFeeds", ["own-defer-through-a-sibling-condition", "own-defer-hosted-deleted-folder", "documents-unless-linked",
      "own-paths-team-alerts"])]
@@ -1467,6 +1467,25 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
     !withholdPChecks c.spec.withholdForm c.spec.feedForm.feeds).map (·.name)
   unless pFails.isEmpty do
     throw <| IO.userError s!"production fails withholdPChecks on {pFails}"
+  -- T18c: a guard of a context below a grant has its witness evaluated in a plain context of
+  -- what the read permits, which holds the grant (`Specification.permittedContextsBy`). The
+  -- over-broad extension backs every restoring feed without a context: it passes the exemption's
+  -- restoring feed of `grant-revoked-exemption` filtered by a comment the read does not read,
+  -- whose delivery changes when the comment is purged.
+  let backAllRestoring := fun (t : Specification) (Fs : List Specification) =>
+    let rn := (t.grantLevels.flatMap restorationLevels).flatMap declaredMatches
+    withholdPChecks t (Fs.filter fun f => !f.matchList.any (rn.contains ·.unknown.name)) &&
+      Fs.all fun f => feedOK (t.given.map (·.name)) f.matchList
+  let c ← find "grant-revoked-exemption"
+  let t := c.spec.withholdForm
+  let comment := fun (m : Match) => match m with
+    | .mk u cs => if u.type == "Document" then
+        Match.mk u (cs ++ [notExists [unknown "c9" "Comment" [path [role "document" "Document"] u.name]]]) else m
+  let byComment := c.spec.feedForm.feeds.map fun f =>
+    if f.matchList.any (·.unknown.type == "Exemption") then { f with matchList := f.matchList.map comment } else f
+  unless withholdPChecks t c.spec.feedForm.feeds && backAllRestoring t c.spec.feedForm.feeds && backAllRestoring t byComment &&
+      !withholdPChecks t byComment && !withholdsPOn t byComment c.graph c.env (fun _ => false) do
+    throw <| IO.userError "grant-revoked-exemption: the check does not back the exemption's restoring feed, or the mutant that backs every restoring feed survives"
   -- On `grant-kept-match` without the revocation and the deletion, the hiding's feed sends the
   -- live membership (3), which what the comment needs binds.
   for c in cases.filter (·.name == "grant-kept-match") do
@@ -1478,7 +1497,7 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   let dep := fun (c : FeedCase) => dependentFeeds c.spec.withholdForm
   let gChanged := (cases.filter fun c =>
     c.spec.feedForm.feeds.map describeSpecification != (dep c).map describeSpecification).map (·.name)
-  unless gChanged == ["grant-through-a-child-gate", "grant-sprint-board", "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first",
+  unless gChanged == ["grant-through-a-child-gate", "grant-revoked-exemption", "grant-sprint-board", "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first",
       "grant-reinstated-membership", "grant-kept-match", "dependent-unestablished-writing"] do
     throw <| IO.userError s!"cut G changes the feeds of {gChanged}"
   -- What the dependent cut sent, against production, where the dependent cut sent what the read

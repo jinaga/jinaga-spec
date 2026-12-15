@@ -8499,13 +8499,11 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
     `withhold-revoked-grant-on-the-match` P holds, as at T18: the access is
     inside a condition, not a grant of the level; the refusal
     (`isGrantsOutside`) closes it.
-  - *The check for P fails on one bound read* (open). On probe C,
-    `withholdPChecks` fails on `rand5.17`, a bound read: a grant of the host
-    sits in the prefix of a restoration whose match has a positive and a
-    negative condition, and the restoring feed is not backed. The dependent
-    cut fails the check too, and `withholdsPOn` finds no failure on 3,000
-    random graphs. Every bound feed case, established read and random grant
-    read passes. Smallest form in `docs/tiers.md`, T18b.
+  - *The check for P failed on one bound read* (closed at T18c). On probe
+    C, `withholdPChecks` failed on `rand5.17`, a bound read: a grant of the
+    host sits in the prefix of a restoration, and the restoring feed's
+    filter was not backed. The check was too narrow, not P: see the T18c
+    entry below.
   - *`isGrantsBefore` stopped at the child specifications* (found in review,
     fixed). The walk cuts restorations at every depth with `hostOf` too; a
     restore with its own negative condition beside a membership written
@@ -8535,6 +8533,29 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
     its `buildFeeds` cuts as written and its first feed,
     `(c: Company) { p, d, y: Deleted }`, sends the project, the document and
     its deletion to any reader, [2, 5, 6], as the written cut does. Not filed.
+* **The check for P took its witness contexts from the read as written
+  (jinaga-spec#165 T18c, `docs/tiers.md`).** `withholdPChecks` evaluates a
+  guard's witness in a context with fewer guards. For a restoration's own
+  negative condition that is the context of the host, what it permits, the
+  witness level and the restoration with no guard. The check drew it from
+  the read's plain contexts (`Specification.contexts`), which hold no
+  grant, so below a grant it found none and the restoring feed's filter was
+  not backed: `rand5.17` of probe C, minimized to `grant-revoked-exemption`
+  (a member's documents, unless the project is frozen and the document's
+  exemption is revoked). It needs no positive condition: any negative
+  condition on a restoring match below a host with a grant fails the same
+  way. P held: the witness that blocks the restoring feed is bound,
+  with the grant, by the witness context of the restoration, and P
+  held on all 728 graphs enumerated for the vector's read and on 1,000
+  random graphs of each of six variants. The check now
+  draws its candidates from the plain contexts of what the read permits
+  (`Specification.permittedContextsBy true`, `grantContextsIn`'s plain
+  mode, as `contextsIn` has one); the read's own plain contexts are no
+  longer needed. `withholdsP_of_checks` needed no change: its proof holds
+  for any candidate list. Every bound read of the four corpora passes;
+  no refusal changed. Mutant: backing every restoring feed without a
+  context passes that read's restoring feed filtered by a comment the read
+  does not read, which `withholdsPOn` refuses on the vector's graph.
 * **T18's screened cut G did not converge; T18b carries grants in the walk's
   states (jinaga-spec#165 T18b, `docs/tiers.md`).** T18's G filtered a
   grant by its negative conditions' levels. A membership revoked and

@@ -71,34 +71,40 @@ def GrantCtx.hostNeeds (k : GrantCtx) (L : List Match) (m : Match) : List Match 
 (`GrantCtx.hostNeeds`), in the level's order, then the level of one of its
 negative conditions and, or not, a context below one of that condition's
 own; guarded by the negative conditions of what the host permits with it,
-and those of the contexts below. -/
-def grantContextsIn (k : GrantCtx) (before : List Match) : List Match → List PContext
+and those of the contexts below. With `plain`, also each *plain* context,
+`contextsIn`'s with what the host permits added to its prefix: where the
+witness of a guard is evaluated (`withholdPChecks`), not what is permitted. -/
+def grantContextsIn (plain : Bool) (k : GrantCtx) (before : List Match) : List Match → List PContext
   | [] => []
   | m :: rest =>
     let nd := k.hostNeeds (before ++ m :: rest) m
     let pre := (before ++ m :: rest).filter fun x => x.unknown.name == m.unknown.name || nd.any (·.unknown.name == x.unknown.name)
-    let below : List (List Match × List (List Match)) := (negativesOf [m]).attach.flatMap fun ⟨ns, _⟩ =>
-      (level ns, []) :: (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
-        ((level ns', negativesOf ns') :: contextsIn false [] ns').map fun (c, gs) => (level ns ++ c, gs)
-    below.map (fun (c, gs) => (level pre, c, negativesOf nd ++ gs)) ++ grantContextsIn k (before ++ [m]) rest
+    let below : List (List Match × List (List Match)) := (if plain then [([], [])] else []) ++
+      (negativesOf [m]).attach.flatMap fun ⟨ns, _⟩ =>
+        (level ns, []) :: (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
+          ((level ns', negativesOf ns') :: contextsIn plain [] ns').map fun (c, gs) => (level ns ++ c, gs)
+    below.map (fun (c, gs) => (level pre, c, negativesOf nd ++ gs)) ++ grantContextsIn plain k (before ++ [m]) rest
 
 /-- The contexts of a level: its row, guarded by every negative condition of
-it, and its witness contexts with grants. -/
-def grantLevelContexts (k : GrantCtx) (ms : List Match) : List PContext :=
-  (level ms, [], negativesOf ms) :: grantContextsIn k [] ms
+it, and its witness contexts with grants, its plain ones with `plain`. -/
+def grantLevelContexts (plain : Bool) (k : GrantCtx) (ms : List Match) : List PContext :=
+  (level ms, [], negativesOf ms) :: grantContextsIn plain k [] ms
 
 /-- The contexts of the child specifications of `p`, at every depth, inside
 the enclosing matches `E` (`childContexts` with the grants). -/
-def childGrantContexts (k : GrantCtx) (E : List Match) : Projection → List PContext
+def childGrantContexts (plain : Bool) (k : GrantCtx) (E : List Match) : Projection → List PContext
   | p => p.children.attach.flatMap fun ⟨c, _⟩ =>
-    (grantLevelContexts k c.1).map (fun (pre, w, gs) => (level E ++ pre, w, negativesOf E ++ gs)) ++
-      childGrantContexts k (E ++ c.1) c.2
+    (grantLevelContexts plain k c.1).map (fun (pre, w, gs) => (level E ++ pre, w, negativesOf E ++ gs)) ++
+      childGrantContexts plain k (E ++ c.1) c.2
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
+/-- The contexts of what `s` permits, its plain ones with `plain`. -/
+def Specification.permittedContextsBy (plain : Bool) (s : Specification) : List PContext :=
+  grantLevelContexts plain s.grantCtx s.matchList ++ childGrantContexts plain s.grantCtx s.matchList s.projection
+
 /-- Every context of what `s` permits. -/
-def Specification.permittedContexts (s : Specification) : List PContext :=
-  grantLevelContexts s.grantCtx s.matchList ++ childGrantContexts s.grantCtx s.matchList s.projection
+abbrev Specification.permittedContexts : Specification → List PContext := Specification.permittedContextsBy false
 
 /-- **What the read permits**: every given, every fact a context binds where
 each of its guards passes, and the ancestors of each, on `g`. -/
@@ -143,10 +149,10 @@ def Specification.permittedReps (t : Specification) : List (List Match × List (
   t.permittedContexts.map fun (pre, w, gs) => (pre ++ w, gs)
 
 /-- The contexts in which a guard's witness may be evaluated: each context
-of what `t` permits, whole and its prefix alone, and each context of `t`
-(`Specification.contexts`). -/
+of what `t` permits, its plain ones included (`permittedContextsBy`), its
+prefix and witness level as one. -/
 def Specification.permittedCtxs (t : Specification) : List (List Match × List (List Match)) :=
-  t.permittedReps ++ (t.permittedContexts.map fun (p : PContext) => (p.1, p.2.2)) ++ t.contexts
+  (t.permittedContextsBy true).map fun (pre, w, gs) => (pre ++ w, gs)
 
 /-- The contexts of `ctxs` that keep a witness context in `ctxs` for each
 guard, `n` times over: after as many rounds as there are contexts, those left

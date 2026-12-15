@@ -80,10 +80,12 @@ not from a proof about the cut. What a read permits binds, with each host,
 the matches it needs, its grants wherever they are written, and,
 transitively, what each of those needs and its grants (`GrantCtx.hostNeeds`,
 which reads no cut): *a grant travels with what it grants*, applied down the
-chain. Cut G, production since T18b, passes the check on every feed case
-that passes `isGrantsBefore` and on every random bound read screened
-(`CheckFeeds.lean`), and fails it on one bound probe C read (`rand5.17`,
-`docs/tiers.md`, T18b): checked, not proved. -/
+chain. The proof holds for any list of candidate witness contexts: it
+generalizes `closedPart` away and uses only the check's own conjuncts
+(`contextOK`, `witnessClosed`, `backedBy`); the check takes the plain
+contexts of what the read permits (`Specification.permittedContextsBy`,
+T18c). Cut G, production since T18b, passes the check on every bound read
+screened (`CheckFeeds.lean`, `docs/tiers.md`, T18c): checked, not proved. -/
 
 theorem mem_permitted_of_rep {t : Specification} {g : Graph} {env : Env} {p : List Match × List (List Match)}
     (hp : p ∈ t.permittedReps) {ρ : Env} (hρ : ρ ∈ evalMatches g env p.1) (hps : ∀ ns ∈ p.2, Passes g ρ ns)

@@ -17,7 +17,7 @@ import { beforeIn, children, flatten, grantCtx, grants, level, needed, negatives
 import type { GrantCtx } from "./feed-builder.ts";
 import { evalMatches } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
-import { ancestorsOf, backedBy, contexts, contextOK, contextsIn, feedOK, passes, witnessClosed, witnessClosedAt, withholdForm, withholdsOn } from "./withhold.ts";
+import { ancestorsOf, backedBy, contextOK, contextsIn, feedOK, passes, witnessClosed, witnessClosedAt, withholdForm, withholdsOn } from "./withhold.ts";
 import type { Context } from "./withhold.ts";
 
 /* ---------------- What a read permits ---------------- */
@@ -38,41 +38,44 @@ const hostNeeds = (k: GrantCtx, L: Match[], m: Match): Match[] => {
     return L.filter(x => x.unknown.name !== m.unknown.name && ns.includes(x.unknown.name));
 };
 
-/** The witness contexts of the level after `before`, each host with what it permits with it (`grantContextsIn`). */
-function grantContextsIn(k: GrantCtx, before: Match[], ms: Match[]): PContext[] {
+/** The witness contexts of the level after `before`, each host with what it permits with it, its plain ones with `plain` (`grantContextsIn`). */
+function grantContextsIn(plain: boolean, k: GrantCtx, before: Match[], ms: Match[]): PContext[] {
     if (ms.length === 0) return [];
     const [m, ...rest] = ms;
     const L = [...before, ...ms];
     const nd = hostNeeds(k, L, m);
     const pre = L.filter(x => x.unknown.name === m.unknown.name || nd.some(y => y.unknown.name === x.unknown.name));
-    const below = negativesOf([m]).flatMap(ns => [
+    const below = [...(plain ? [{ matches: [] as Match[], guards: [] as Match[][] }] : []), ...negativesOf([m]).flatMap(ns => [
         { matches: level(ns), guards: [] as Match[][] },
-        ...negativesOf(ns).flatMap(ns2 => [{ matches: level(ns2), guards: negativesOf(ns2) }, ...contextsIn(false, [], ns2)]
+        ...negativesOf(ns).flatMap(ns2 => [{ matches: level(ns2), guards: negativesOf(ns2) }, ...contextsIn(plain, [], ns2)]
             .map(c => ({ matches: [...level(ns), ...c.matches], guards: c.guards }))),
-    ]);
+    ])];
     return [
         ...below.map(c => ({ prefix: level(pre), witness: c.matches, guards: [...negativesOf(nd), ...c.guards] })),
-        ...grantContextsIn(k, [...before, m], rest),
+        ...grantContextsIn(plain, k, [...before, m], rest),
     ];
 }
 
 /** A level's row, then its witness contexts with grants (`grantLevelContexts`). */
-const grantLevelContexts = (k: GrantCtx, ms: Match[]): PContext[] =>
-    [{ prefix: level(ms), witness: [], guards: negativesOf(ms) }, ...grantContextsIn(k, [], ms)];
+const grantLevelContexts = (plain: boolean, k: GrantCtx, ms: Match[]): PContext[] =>
+    [{ prefix: level(ms), witness: [], guards: negativesOf(ms) }, ...grantContextsIn(plain, k, [], ms)];
 
 /** The contexts of the child specifications of `p` inside `E` (`childGrantContexts`). */
-const childGrantContexts = (k: GrantCtx, E: Match[], p: Specification["projection"]): PContext[] =>
+const childGrantContexts = (plain: boolean, k: GrantCtx, E: Match[], p: Specification["projection"]): PContext[] =>
     children(p).flatMap(c => [
-        ...grantLevelContexts(k, c.matches).map(x => ({ prefix: [...level(E), ...x.prefix], witness: x.witness,
+        ...grantLevelContexts(plain, k, c.matches).map(x => ({ prefix: [...level(E), ...x.prefix], witness: x.witness,
             guards: [...negativesOf(E), ...x.guards] })),
-        ...childGrantContexts(k, [...E, ...c.matches], c.projection),
+        ...childGrantContexts(plain, k, [...E, ...c.matches], c.projection),
     ]);
 
-/** Every context of what `s` permits (`Specification.permittedContexts`). */
-const permittedContexts = (s: Specification): PContext[] => {
+/** The contexts of what `s` permits, its plain ones with `plain` (`Specification.permittedContextsBy`). */
+const permittedContextsBy = (plain: boolean, s: Specification): PContext[] => {
     const k = grantCtx(s);
-    return [...grantLevelContexts(k, s.matches), ...childGrantContexts(k, s.matches, s.projection)];
+    return [...grantLevelContexts(plain, k, s.matches), ...childGrantContexts(plain, k, s.matches, s.projection)];
 };
+
+/** Every context of what `s` permits (`Specification.permittedContexts`). */
+const permittedContexts = (s: Specification): PContext[] => permittedContextsBy(false, s);
 
 const bound = (σ: Env, ms: Match[]): number[] => ms.flatMap(m => σ.has(m.unknown.name) ? [σ.get(m.unknown.name)!] : []);
 
@@ -106,7 +109,8 @@ const closedPart = (reps: Context[], n: number, ctxs: Context[]): Context[] =>
 export function withholdPChecks(t: Specification, feeds: Specification[]): boolean {
     const G0 = t.given.map(l => l.label.name), pcs = permittedContexts(t);
     const reps = pcs.map(c => ({ matches: [...c.prefix, ...c.witness], guards: c.guards }));
-    const cand = [...reps, ...pcs.map(c => ({ matches: c.prefix, guards: c.guards })), ...contexts(t)].filter(c => contextOK(G0, c));
+    const cand = permittedContextsBy(true, t).map(c => ({ matches: [...c.prefix, ...c.witness], guards: c.guards }))
+        .filter(c => contextOK(G0, c));
     const ctxs = closedPart(reps, cand.length, cand);
     return reps.every(p => contextOK(G0, p)) && ctxs.every(p => contextOK(G0, p)) && witnessClosed(reps, ctxs) &&
         feeds.every(f => backedBy(reps, ctxs, f.matches) && feedOK(G0, f.matches));
