@@ -49,6 +49,12 @@ last checked; check the issue before acting on one.
   its purge spares, kept after the facts; a record read permitted by
   `/load`'s reach (holding a hash is not permission); `isTopped` checked on
   purge conditions. It starts with a proposed change to jinaga-spec#20.
+  T19b also checks each purge condition's shape where the policy loads it:
+  #20's one given, with no conditions on it, and no existential conditions.
+  `PurgeCondition` is any specification today, and `triggers` (Lean and
+  port) evaluates whatever it is given, so a negative existential could
+  make a trigger disappear as facts arrive. No T19 theorem reads the
+  shape, so the check lands with the stage whose theorems need it.
   Why: with trigger fetching, no store of facts alone gives convergence,
   arrival-order independence and #20's purge (argued; the two concrete
   savers fail asserted histories), and the record design passes every

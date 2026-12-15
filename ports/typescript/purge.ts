@@ -76,7 +76,10 @@ export const purgeKeeps = (g: Graph, pcs: PurgeCondition[], r: number) => {
 };
 
 /** The graph without the strict descendants of `r`, but every trigger and its ancestors (`Graph.purge`). */
-export const purge = (g: Graph, pcs: PurgeCondition[], r: number): Graph => g.filter(f => purgeKeeps(g, pcs, r)(f.id));
+export const purge = (g: Graph, pcs: PurgeCondition[], r: number): Graph => {
+    const keeps = purgeKeeps(g, pcs, r);
+    return g.filter(f => keeps(f.id));
+};
 
 /** The purge of `r` spares what the form `t` permits (`purgeSpares`). */
 export const purgeSpares = (t: Specification, pg: string[], pcs: PurgeCondition[], g: Graph, env: Env, r: number): boolean =>

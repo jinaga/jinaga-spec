@@ -139,6 +139,13 @@ if (check === "purge-save" && process.env.PG) {
   ({ PurgeManager } = req("jinaga/dist/managers/PurgeManager.js"));
   const { Pool } = req("pg");
   const { PostgresStore } = await import(pathToFileURL(join(serverDir, "src/postgres/postgres-store.ts")).href);
+  // setup.sql names schema public, so each schedule drops and recreates it.
+  // That destroys whatever the database holds: run it only against a
+  // throwaway database, and say so with PG_RESET_PUBLIC=1.
+  if (process.env.PG_RESET_PUBLIC !== "1") {
+    console.error("purge-save with PG drops and recreates schema public in that database; point PG at a throwaway database and set PG_RESET_PUBLIC=1");
+    process.exit(2);
+  }
   const pool = new Pool({ connectionString: process.env.PG });
   const setup = readFileSync(join(serverDir, "setup.sql"), "utf8");
   newStore = async () => {
