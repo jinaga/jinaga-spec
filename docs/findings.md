@@ -8746,6 +8746,96 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   the model's roles (above); the replicator's policy does not yet carry
   purge conditions, so production's feeds are unchanged.
 
+### Purge on save (jinaga-spec#165, T19, explored 2026-12-15)
+
+The user's next idea: the replicator purges when it saves, and drops an
+arriving fact that a trigger it already holds would purge, so no store
+holds a purged fact and requirement 3 becomes a property of the store.
+Screened in `check-feeds purge` (`savePurged`, a candidate in the test
+file, not the spec) before stating anything; stopped at the stop condition,
+because convergence after the replica's own purge is false.
+
+* **jinaga.js and jinaga-server purge only when a trigger is saved, and
+  keep a purged fact that arrives later** (confirmed with
+  `probe.mts purge-save`, added to the `jinaga-conformance` skill: jinaga.js
+  df939e5 with its `MemoryStore`, and jinaga-server 43f2ceb with its
+  `PostgresStore` against Postgres 16 and the `PurgeManager` of its jinaga
+  6.18.0). `FactManager.save` runs `PurgeManager.triggerPurge` on the facts
+  it added: it runs each purge condition's inverse from each added fact,
+  and purges a root only when an added fact is one of its triggers
+  (`purgeDescendants`, sparing every trigger of the root's purge
+  conditions and their ancestors). A fact that is not a trigger is never
+  checked against the triggers the store holds. Replaying each purge
+  vector's graph one fact per save, the store matches the purge when the
+  triggers arrive last, and holds the purged fact when they arrive first or
+  in the graph's order, on 10 of the 11 vectors (the eleventh purges
+  nothing): the hold, the payment, the line, the second order, the
+  two-order hold, the flag. So both stores depend on arrival order, and a
+  replica sent a purged fact after the trigger keeps it. jinaga.js's
+  `IndexedDBStore.purgeDescendants` is not implemented (returns 0). The
+  spec's candidate drops each such fact (`saveMutants`, "purge only the
+  roots a saved fact triggers", caught by 21 histories). Not filed.
+* **Proved by screening, not by proof: purge on save keeps the store free
+  of purged facts, closed, and its feeds free of purged facts, for every
+  read.** On each purge vector's graph replayed in three orders (in order,
+  triggers last, triggers first) and on a late hold with a note, the store
+  holds no fact a held trigger purges, holds every predecessor, and neither
+  cut G under the purge conditions nor production's cut (`s.feeds`, with
+  no guard) sends a fact the vector's purge removes, the seven negative
+  vectors included. Mutants caught: no purge, jinaga.js's (above), a purge
+  that removes the trigger and its ancestors, and one that drops a late
+  fact but keeps its successor (`purge-sibling-guarded (late successor)`,
+  where the store is then not closed).
+* **False: convergence after the replica's own purge.** Statement tried: a
+  replica holding, with their predecessors, what the feeds delivered before
+  the trigger and what they deliver from the purged store, purged by the
+  triggers it holds, reads what the replicator reads. Counterexamples
+  (`convergenceCounterexamples`, asserted in `check-feeds purge`), each a
+  store, a read, then the trigger saved:
+  - smallest: `(o: Order) { h: Hold [h->order: Order = o] } => h` given
+    order 1, facts order 1 and hold 3, then cancellation 2. The replicator
+    purges the hold and reads nothing; the read's feeds never carry the
+    cancellation, so the replica keeps the hold and reads it;
+  - the line by its product (`purge-line-by-product`'s read): the line is
+    purged, the replica keeps it;
+  - `purge-untyped-descendant`'s read, every match guarded, with the
+    cancelled order 1 in another store and order 5 pointing at it by
+    `split`: the replicator purges order 5, the replica, which never sees
+    order 1's cancellation, keeps reading it. No check on the read's text
+    rules this out, for the reason the purge statement needed
+    `purgeSpares` (above);
+  - a paid order (`purge-positive-sibling`'s read): the purge removes the
+    payment, the cancellation's feed joins the payment, so the trigger is
+    withheld from then on and the replica keeps reading the order. The
+    screen's "trigger withheld" fails on that vector in every order.
+  The hypothesis convergence needs is that the read's feeds deliver the
+  triggers of every purged root above a fact they delivered before. It is
+  a property of the graph; no check on the read's text decides it, and no
+  invariant of the replicator's store implies it, since the fact is stale
+  on the replica. Purge on save moves the gap from requirement 3 to
+  requirement 1; it does not close it. The options, with their cost, are in
+  `docs/tiers.md`, T19, "Purge on save". Not chosen.
+* **False: the purge of each root, as jinaga-spec#20 defines it, does not
+  depend on arrival order** (`orderDependence`, asserted). Two roots, an
+  order with a cancellation as trigger and a batch with a closing; the
+  cancellation also points at the batch and at line 3 of the order, and
+  line 4 is the order's other line. Received in one batch the store keeps
+  `[1, 2, 3, 6]`; with line 4 received last, after the closing purged the
+  cancellation, it keeps `[1, 2, 3, 4, 6]`: the order holds no trigger any
+  more, so nothing purges line 4. A purge that spares every held root's
+  triggers and their ancestors (global protection, screened in scratch)
+  gives `[1, 2, 3, 5, 6]` both ways, but changes #20 (the cancellation
+  outlives its batch's purge), and is still order-dependent for a purge
+  condition whose two matches join only through the given (a customer's
+  note and flag: `[1, 2, 4, 5]` against `[1, 2, 3, 4, 5]`). Order
+  independence would need global protection and purge conditions whose
+  every result lies below one of its facts; neither was stated or proved.
+* **The guard earns nothing for requirement 3 under purge on save**
+  (screened): production's cut without the guard sends no purged fact from
+  a purged store, on every history above. It still matters to a replicator
+  that does not purge on save, which is jinaga.js and jinaga-server today.
+  Not removed: the choice among the options comes first.
+
 ## Where the proof effort went
 
 | file | what it proves |

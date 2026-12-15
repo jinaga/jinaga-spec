@@ -1699,6 +1699,171 @@ def purgeOnCases : IO UInt32 := do
       c.spares && !purgeSpares t (pgOf c) c.pcs c.feed.graph c.feed.env c.root).map (·.feed.name))
   return max cut stmt
 
+/-! ## Purge on save (jinaga-spec#165 T19, explored 2026-12-15)
+
+A candidate, screened here before any statement is proved: the replicator
+purges when it saves, deciding each purge on the store as saved, so a fact
+that a trigger it already holds would purge is dropped as it arrives
+(`savePurged`). Each history replays a purge vector's graph in an order:
+one fact per save in the graph's order, the triggers last, or the triggers
+(with their ancestors) first so that the rest arrive late. On every history
+the store holds no fact a trigger it holds purges, is closed, and, read by
+any feeds, cut G's under the purge conditions or production's without the
+guard, sends no fact the vector's purge removes, and still sends the
+triggers, but on `purge-positive-sibling`, whose cancellation's feed joins
+the payment the purge removes. The mutants each fail one of those on a
+named history.
+
+Two statements the stage would need are false here, and the screens below
+show their counterexamples (`docs/tiers.md`, T19, "Purge on save"):
+convergence after the replica's own purge, and independence of arrival
+order under the purge of each root as jinaga-spec#20 defines it. -/
+
+/-- The purge vector named `n`. -/
+def purgeCaseNamed (n : String) : Option PurgeCase := purgeCases.find? (·.feed.name == n)
+
+/-- The roots `g` holds that a trigger it holds purges. -/
+def heldRoots (pcs : List PurgeCondition) (g : Graph) : List FactId :=
+  (g.map (·.id)).filter fun r => !(g.triggers pcs r).isEmpty
+
+/-- The store without each fact a trigger it holds purges: every held
+root's purge (`Graph.purge`), each decided on `g`. -/
+def purgeHeld (pcs : List PurgeCondition) (g : Graph) : Graph :=
+  g.part fun id => (heldRoots pcs g).all fun r => g.purgeKeeps pcs r id
+
+/-- Purge on save: the batch's new facts added, then the purge of every
+held root, so an arriving fact a held trigger purges is dropped. -/
+def savePurged (pcs : List PurgeCondition) (g : Graph) (B : List Fact) : Graph := purgeHeld pcs (g ++ g.newIn B)
+
+/-- A save that keeps, of the store with the batch's new facts, what
+`keep` keeps for each root `roots` names. -/
+def saveBy (roots : Graph → Graph → List FactId) (keep : Graph → FactId → FactId → Bool) (g : Graph) (B : List Fact) : Graph :=
+  let g' := g ++ g.newIn B
+  g'.part fun id => (roots g g').all fun r => keep g' r id
+
+/-- The mutants of purge on save. -/
+def saveMutants : List (String × (List PurgeCondition → Graph → List Fact → Graph)) :=
+  let held := fun pcs (_ g' : Graph) => heldRoots pcs g'
+  [("no purge", fun _ g B => g ++ g.newIn B),
+   -- jinaga.js's `PurgeManager.triggerPurge`: only a root a saved fact triggers is purged.
+   ("purge only the roots a saved fact triggers", fun pcs => saveBy
+      (fun g g' => (heldRoots pcs g').filter fun r => (g'.drop g.length).any fun b => (g'.triggers pcs r).contains b.id)
+      (·.purgeKeeps pcs)),
+   ("purge the trigger and its ancestors too", fun pcs => saveBy (held pcs)
+      fun g' r id => id == r || !(g'.ancestorsOf [id]).contains r),
+   -- The successors of a dropped fact kept: only the root's own successors are purged.
+   ("drop a purged fact, keep its successors", fun pcs => saveBy (held pcs)
+      fun g' r id => id == r || !(g'.preds id).contains r || (g'.ancestorsOf (g'.triggers pcs r)).contains id)]
+
+/-- The histories of a purge vector: the graph one fact per save, in its
+order, with its triggers last, and with its triggers and their ancestors
+first. -/
+def purgeHistories (c : PurgeCase) : List (String × List (List Fact)) :=
+  let g := c.feed.graph
+  let early := g.ancestorsOf (g.triggers c.pcs c.root)
+  let (trig, rest) := g.partition fun f => (g.triggers c.pcs c.root).contains f.id
+  let (first, late) := g.partition fun f => early.contains f.id
+  [("in order", g.map ([·])), ("triggers last", (rest ++ trig).map ([·])), ("triggers first", (first ++ late).map ([·]))]
+
+/-- What fails of a store built by `save` on a history of a purge case: the
+store invariant (no held fact a held trigger purges), closure, the purged
+facts sent by cut G under the purge conditions or by production's feeds,
+and the triggers withheld. -/
+def saveFails (save : List PurgeCondition → Graph → List Fact → Graph) (c : PurgeCase) (h : List (List Fact)) : List String :=
+  let S := h.foldl (save c.pcs) []
+  let g := c.feed.graph
+  let env := c.feed.env
+  let sends := fun fs => (deliver fs S env).all (g.purgeKeeps c.pcs c.root)
+  let triggers := fun fs => (g.triggers c.pcs c.root).all fun t => !(deliver fs g env).contains t || (deliver fs S env).contains t
+  [("invariant", (purgeHeld c.pcs S).length != S.length),
+   ("closed", !isClosed [] S),
+   ("purged fact sent", !sends (c.feed.spec.feedsUnder c.pcs) || !sends c.feed.spec.feeds),
+   ("trigger withheld", !triggers (c.feed.spec.feedsUnder c.pcs))]
+    |>.filterMap fun (n, b) => if b then some n else none
+
+/-- A late fact with a successor: an order is cancelled, then its hold and
+the hold's note arrive. -/
+def lateSuccessor : Option (PurgeCase × List (List Fact)) :=
+  (purgeCaseNamed "purge-sibling-guarded").map fun c => (c, [[⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩],
+       [⟨3, "Hold", [("order", 1)]⟩, ⟨4, "Note", [("hold", 3)]⟩]])
+
+/-- **Convergence after the replica's own purge is false**: a replica that
+held what the feeds delivered before the trigger, with its predecessors,
+and then what they deliver from the purged store, purged by the triggers it
+holds, reads what the replicator no longer reads. The read's feeds never
+send the trigger: it reaches the purged fact by a role it does not walk back
+to the root. Each is the history of a negative vector of `purgeSpares`: the
+order as a given, the smallest (`purge-root-as-given`), the line by its product, the review's read (`purge-line-by-product`), and every
+match guarded, with the cancelled order in another store
+(`purge-untyped-descendant`), so no check of the read's text refuses it;
+and a paid order (`purge-positive-sibling`), whose cancellation's feed joins
+the payment the purge removes, so the trigger is never sent. -/
+def convergenceCounterexamples : List (String × Specification × List (String × FactId) × List Fact × Fact) :=
+  [("the order a given", spec [("o", "Order")] [unknown "h" "Hold" [path [role "order" "Order"] "o"]] (fact "h"), [("o", 1)],
+      [⟨1, "Order", []⟩, ⟨3, "Hold", [("order", 1)]⟩], ⟨2, "Cancelled", [("order", 1)]⟩),
+   ("line by product", spec [("p", "Product")] [unknown "l" "Line" [path [role "product" "Product"] "p"]] (fact "l"), [("p", 0)],
+      [⟨0, "Product", []⟩, ⟨4, "Store", []⟩, ⟨1, "Order", [("store", 4)]⟩, ⟨3, "Line", [("order", 1), ("product", 0)]⟩],
+      ⟨2, "Cancelled", [("order", 1)]⟩),
+   ("untyped descendant, every match guarded", ordersUnlessHeld true, [("s", 0)],
+      [⟨0, "Store", []⟩, ⟨9, "Store", []⟩, ⟨1, "Order", [("store", 9)]⟩, ⟨5, "Order", [("store", 0), ("split", 1)]⟩],
+      ⟨2, "Cancelled", [("order", 1)]⟩),
+   ("a positive sibling", spec [("s", "Store")] [unknown "o" "Order" [path [role "store" "Store"] "s",
+        exists' [unknown "p" "Paid" [path [role "order" "Order"] "o"]],
+        notExists [unknown "h" "Hold" [path [role "order" "Order"] "o"]],
+        notExists [unknown "c" "Cancelled" [path [role "order" "Order"] "o"]]]] (fact "o"), [("s", 0)],
+      [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨4, "Paid", [("order", 1)]⟩],
+      ⟨2, "Cancelled", [("order", 1)]⟩)]
+
+/-- The replicator's and the purged replica's reads after the history: the
+store before the trigger, saved, then the trigger, saved. -/
+def convergenceReads (s : Specification) (givens : List (String × FactId)) (before : List Fact) (trigger : Fact) :
+    List (List (Option FactId)) × List (List (Option FactId)) :=
+  let env := s.bindGivens (s.given.map fun l => (givens.lookup l.name).getD 0)
+  let fs := s.feedsUnder [cancelPurge]
+  let S0 := savePurged [cancelPurge] [] before
+  let S1 := savePurged [cancelPurge] S0 [trigger]
+  let held := fun (S : Graph) => S.filter fun f => (S.ancestorsOf (deliver fs S env ++ givens.map (·.2))).contains f.id
+  let R := savePurged [cancelPurge] (savePurged [cancelPurge] [] (held S0)) (held S1)
+  (s.read S1 env, s.read R env)
+
+/-- **The purge of each root depends on arrival order**: two roots, an order
+and a batch; the order's cancellation also points at the batch and at a
+line of the order. Received all at once, the batch's closing purges the
+cancellation and the cancellation purges the other line; the line received
+last, after the cancellation is gone, is kept. -/
+def orderDependence : List PurgeCondition × List (List Fact) × List (List Fact) :=
+  let closePurge := spec [("b", "Batch")] [unknown "k" "Closed" [path [role "batch" "Batch"] "b"]] (.composite [])
+  let o : Fact := ⟨1, "Order", []⟩
+  let b : Fact := ⟨2, "Batch", []⟩
+  let x : Fact := ⟨3, "Line", [("order", 1)]⟩
+  let y : Fact := ⟨4, "Line", [("order", 1)]⟩
+  let c : Fact := ⟨5, "Cancelled", [("order", 1), ("batch", 2), ("line", 3)]⟩
+  let k : Fact := ⟨6, "Closed", [("batch", 2)]⟩
+  ([cancelPurge, closePurge], [[o, b, x, y, c, k]], [[o, b, x, c, k], [o, y]])
+
+def purgeSaveOnCases : IO UInt32 := do
+  for c in purgeCases do
+    for (n, h) in purgeHistories c do
+      let fails := saveFails savePurged c h
+      -- The purge removes the payment the cancellation's feed joins (a positive sibling): the trigger is
+      -- withheld from then on, so a replica that held the paid order never learns it was cancelled.
+      unless fails == (if c.feed.name == "purge-positive-sibling" then ["trigger withheld"] else []) do
+        throw <| IO.userError s!"purge on save fails {fails} on {c.feed.name}, {n}"
+  let some (lc, lh) := lateSuccessor | throw <| IO.userError "no vector purge-sibling-guarded"
+  unless (saveFails savePurged lc lh).isEmpty do throw <| IO.userError "purge on save fails on the late successor"
+  for (n, s, givens, before, trigger) in convergenceCounterexamples do
+    let (replicator, replica) := convergenceReads s givens before trigger
+    IO.println s!"  {n}: the replicator reads {replicator}, the purged replica {replica}"
+    unless replicator != replica do
+      throw <| IO.userError s!"{n} no longer shows that a purged replica need not converge"
+  let (pcs, h1, h2) := orderDependence
+  let ids := fun (h : List (List Fact)) => ((h.foldl (savePurged pcs) []).map (·.id)).mergeSort (· ≤ ·)
+  IO.println s!"  the purge of each root, two arrival orders: {ids h1}, {ids h2}"
+  unless ids h1 != ids h2 do throw <| IO.userError "the purge of each root no longer depends on arrival order"
+  reportMutants "purge on save" <| saveMutants.map fun (label, save) =>
+    (label, ((lc, "late successor", lh) :: purgeCases.flatMap fun c => (purgeHistories c).map fun (n, h) => (c, n, h)).filterMap
+      fun (c, n, h) => if (saveFails save c h).all (saveFails savePurged c h).contains then none else some s!"{c.feed.name} ({n})")
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | "mutants" :: _ =>
@@ -1707,7 +1872,7 @@ def main (args : List String) : IO UInt32 := do
     let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
       (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
     let withhold ← withholdOnCases (feedCases.map fun c => { c with spec := withDistinctLabels c.spec })
-    return max (max (max normal (← mutantsOnCases)) withhold) (← purgeOnCases)
+    return max (max (max (max normal (← mutantsOnCases)) withhold) (← purgeOnCases)) (← purgeSaveOnCases)
   | ["withhold", seeds, n] => withholdScreen seeds.toNat! n.toNat!
-  | ["purge"] => purgeOnCases
+  | ["purge"] => return max (← purgeOnCases) (← purgeSaveOnCases)
   | _ => IO.println "usage: check-feeds mutants"; return 2

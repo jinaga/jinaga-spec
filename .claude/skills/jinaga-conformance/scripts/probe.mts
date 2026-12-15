@@ -45,6 +45,17 @@
 //                 jinaga.js's MemoryStore); reports each fact they deliver
 //                 that the purge form does not permit (`permitted`), and each
 //                 trigger the vector's feeds send that they do not
+//   purge-save    a purge vector's graph saved into a jinaga.js MemoryStore
+//                 through PurgeManager.triggerPurge, as FactManager runs it
+//                 after each save, one fact per save in three orders: the
+//                 graph's, the triggers last, and the triggers (with their
+//                 ancestors) first, so the rest arrive late. Reports each
+//                 order after which the store holds a fact the purge of the
+//                 vector's root removes (`expected.kept`), or lacks one it keeps.
+//                 With PG set to a Postgres connection string, the store is
+//                 jinaga-server's PostgresStore (schema from its setup.sql,
+//                 recreated per order) and the PurgeManager its jinaga
+//                 package's, as JinagaServer wires them
 //
 // Exits 1 if any specification reports a problem: for `wellformed` on a
 // directory of ill-formed vectors, that is the expected result.
@@ -60,7 +71,7 @@ const jsDir = resolve(process.env.JINAGA_JS ?? join(root, "../jinaga.js"));
 const serverDir = resolve(process.env.JINAGA_SERVER ?? join(root, "../jinaga-server"));
 const [check, target] = process.argv.slice(2);
 if (!check || !target) {
-  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|rule|read|intersect|feedhash|purge> <dir|vector.json|spec.jinaga>");
+  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|rule|read|intersect|feedhash|purge|purge-save> <dir|vector.json|spec.jinaga>");
   process.exit(2);
 }
 
@@ -120,6 +131,24 @@ const feedHash = (spec: any, start: any) => {
 
 let deliverAll: any;
 if (check === "purge") ({ deliverAll } = await import(pathToFileURL(join(root, "ports/typescript/grant.ts")).href));
+
+let PurgeManager: any, newStore: () => Promise<any> = async () => new js.MemoryStore();
+if (check === "purge-save" && process.env.PG) {
+  const { createRequire } = await import("node:module");
+  const req = createRequire(join(serverDir, "package.json"));
+  ({ PurgeManager } = req("jinaga/dist/managers/PurgeManager.js"));
+  const { Pool } = req("pg");
+  const { PostgresStore } = await import(pathToFileURL(join(serverDir, "src/postgres/postgres-store.ts")).href);
+  const pool = new Pool({ connectionString: process.env.PG });
+  const setup = readFileSync(join(serverDir, "setup.sql"), "utf8");
+  newStore = async () => {
+    await pool.query("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;");
+    await pool.query(setup);
+    return new PostgresStore(pool, "public");
+  };
+  process.on("beforeExit", () => pool.end());
+}
+else if (check === "purge-save") ({ PurgeManager } = await import(pathToFileURL(join(jsDir, "src/managers/PurgeManager.ts")).href));
 
 let port: any, portFeeds: any;
 if (check === "canonical") {
@@ -296,6 +325,41 @@ for (const { name, spec, text, feeds, rules, steps, feed, vector } of items) {
         if (leaked.length) report(name, `jinaga.js's feeds deliver ${JSON.stringify(leaked)}, which the purge form does not permit`);
         const held = vector.expected.triggers.filter((x: number) => ours.has(x) && !theirs.has(x));
         if (held.length) report(name, `jinaga.js's feeds withhold the triggers ${JSON.stringify(held)}, which the vector's feeds send`);
+        break;
+      }
+      case "purge-save": {
+        if (!vector?.purgeConditions) break;
+        const graph: any[] = vector.graph;
+        const types = new Map<number, string>(graph.map((f: any) => [f.id, f.type]));
+        const preds = new Map<number, number[]>(graph.map((f: any) => [f.id, f.predecessors.map((p: any) => p.id)]));
+        const ancestors = (ids: number[]) => {
+          const seen = new Set<number>();
+          const walk = (id: number) => { if (!seen.has(id)) { seen.add(id); (preds.get(id) ?? []).forEach(walk); } };
+          ids.forEach(walk);
+          return seen;
+        };
+        const triggers: number[] = vector.expected.triggers;
+        const early = ancestors(triggers);
+        const orders: [string, any[]][] = [
+          ["in order", graph],
+          ["triggers last", [...graph.filter(f => !triggers.includes(f.id)), ...graph.filter(f => triggers.includes(f.id))]],
+          ["triggers first", [...graph.filter(f => early.has(f.id)), ...graph.filter(f => !early.has(f.id))]]];
+        const pcs = vector.purgeConditions.map((pc: any) => pc.specification);
+        for (const [label, facts] of orders) {
+          const store = await newStore();
+          const purge = new PurgeManager(store, pcs);
+          for (const f of facts) {
+            const added = await store.save([envelope(f, types)]);
+            await purge.triggerPurge(added);
+          }
+          const held = new Set<number>((await store.whichExist(graph.map((f: any) => ref(f.type, f.id))))
+            .map((r: any) => Number(r.hash)));
+          const extra = [...held].filter(x => !vector.expected.kept.includes(x));
+          const missing = vector.expected.kept.filter((x: number) => !held.has(x));
+          console.log(`${name}, ${label}: ${process.env.PG ? "jinaga-server's PostgresStore" : "jinaga.js's MemoryStore"} holds ${JSON.stringify([...held].sort((a, b) => a - b))}, the purge keeps ${JSON.stringify(vector.expected.kept)}`);
+          if (extra.length) report(name, `${label}: the store holds ${JSON.stringify(extra)}, which the purge of ${vector.root} removes`);
+          if (missing.length) report(name, `${label}: the store lacks ${JSON.stringify(missing)}, which the purge of ${vector.root} keeps`);
+        }
         break;
       }
       default:

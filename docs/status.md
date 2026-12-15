@@ -27,8 +27,12 @@ last checked; check the issue before acting on one.
      `purgeSpares` is a hypothesis per graph and root that no check on the
      read's text implies (`purge-untyped-descendant`,
      `purge-two-valued-role`): a sound check needs the model's roles and a
-     hypothesis that the graph conforms. Open, for the user to decide
-     (2026-12-15): which input the check takes (`docs/tiers.md`, T19).
+     hypothesis that the graph conforms. Purge on save (explored
+     2026-12-15) makes requirement 3 a property of the store, but
+     convergence after the replica's own purge is then false
+     (`check-feeds purge`, four histories): the gap moves to requirement 1.
+     Open, for the user to decide: which option (`docs/tiers.md`, T19,
+     "Purge on save").
   4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
      what a withholding rule permits is a load matter, measured and
      documented, not refused.
@@ -657,7 +661,14 @@ last checked; check the issue before acting on one.
   hypothesis, a change to #20) await the user. Open as well: passing a
   policy's purge conditions to the replicator's cuts, the rule side under
   them, hosted deferral and tier linkage of `feedsUnder`. See
-  `docs/tiers.md`, T19.
+  `docs/tiers.md`, T19. Purge on save, explored next (2026-12-15), keeps
+  every store free of purged facts on every screened history, but
+  convergence after the replica's own purge is false and #20's purge
+  depends on arrival order (counterexamples in `check-feeds purge`);
+  jinaga.js and jinaga-server keep a purged fact that arrives after its
+  trigger (`probe.mts purge-save`, not filed). Stopped for the user's
+  choice among four options with their cost (`docs/tiers.md`, T19,
+  "Purge on save").
 - jinaga-spec#165 T18, withholding (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t18-withholding`, after T17. Stated:
   `Withholds s Fs` (`Withhold.lean`), of the placed form
