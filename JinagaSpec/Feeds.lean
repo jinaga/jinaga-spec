@@ -306,13 +306,62 @@ structure Cut where
   host : Match
   baseOf : Match → List Match
 
+/-! ## A root's purge conditions guard its other conditions (jinaga-spec#165 T19)
+
+A *purge condition* (jinaga-spec#20, `Purge.lean`) removes the descendants
+of a root once a trigger exists, all but the triggers and their ancestors.
+A match that carries one as a negative condition is a guarded root. The
+user decided that its purge condition guards its other conditions: the
+excluding feed of each other condition on the root holds the state of the
+purge condition, so a hold of an order is sent only for an order that is
+not cancelled, and the purge condition's own excluding feed is never
+guarded, so the trigger is always sent. The guard runs one way, from a
+purge condition to its siblings: guarding the purge condition by them too
+would leave neither witness sent once both exist, and break convergence.
+
+A cut says which conditions are purge conditions by the label of the first
+match of each one's level (`isPurgeLevel`): the forms cut are renamed apart,
+so the label names that condition alone. -/
+
+/-- The condition of level `ns` is one of the purge conditions `pg` names. -/
+def isPurgeLevel (pg : List Name) (ns : List Match) : Bool := ns.head?.any fun x => pg.contains x.unknown.name
+
+/-- The tag a purge condition's state is held by: the label of the first
+match of its level. -/
+def purgeTag (ns : List Match) : Name := (ns.head?.map (·.unknown.name)).getD ""
+
+/-- Each purge condition of `T`: the match it is written on, and its tag. -/
+def purgeTagsOf (pg : List Name) (T : List ((Name × List Name) × List Match)) : List (Name × Name) :=
+  T.filterMap fun t => if isPurgeLevel pg t.2 then some (t.1.1, purgeTag t.2) else none
+
+/-- The tags of the purge conditions on match `y`. -/
+def guardHeld (tags : List (Name × Name)) (y : Name) : List Name :=
+  tags.filterMap fun (x, c) => if x == y then some c else none
+
+/-- The labels a condition holds, each match's purge conditions held with it. -/
+def guardExpand (tags : List (Name × Name)) (pr : List Name) : List Name :=
+  (pr.filter fun y => !tags.any (·.2 == y)).flatMap fun y => y :: guardHeld tags y
+
+/-- **A unit's conditions, each purge condition guarding the other conditions
+on its match.** `T`: each condition of the unit, with the match it is
+written on and the labels of the matches whose states it holds. A purge
+condition's state is tagged with its own label (`purgeTag`), and held
+wherever a state of its match is, and by each other condition on its match;
+never by another purge condition on it. With no purge conditions, `T` is
+unchanged (`guardTrips_nil`). -/
+def guardTrips (pg : List Name) (T : List ((Name × List Name) × List Match)) : List ((Name × List Name) × List Match) :=
+  let tags := purgeTagsOf pg T
+  T.map fun t => if isPurgeLevel pg t.2 then ((purgeTag t.2, guardExpand tags t.1.2), t.2)
+    else ((t.1.1, guardExpand tags t.1.2 ++ guardHeld tags t.1.1), t.2)
+
 /-- The cut of a unit `m` of a level, after the partial feed `P`, with the
 level's context `X` and its matches before the unit `before`: the context,
 the matches of `P` that the seed needs declare, and the unit's own. `host`
 is what the cut is taken at: the unit, or the unit naming its grants
-(`Cutting.hostOf`). -/
-def Cut.unit (X P before : List Match) (m host : Match) : Cut :=
-  ⟨holdersOf [m], [], host,
+(`Cutting.hostOf`). `pg` names the purge conditions, which guard the other
+conditions on their matches (`guardTrips`). -/
+def Cut.unit (pg : List Name) (X P before : List Match) (m host : Match) : Cut :=
+  ⟨(guardTrips pg ((holdersOf [m]).zip (negativesOf [m]))).map (·.1), [], host,
     fun seed => X ++ P.filter (fun x => (declaredMatches (needed seed before)).contains x.unknown.name) ++ level [m]⟩
 
 /-- A condition's state, on a feed. -/
@@ -368,6 +417,10 @@ with what it grants* (`docs/status.md`). -/
 structure GrantCtx where
   givens : List Name
   gates : List (Name × Name)
+  /-- The labels of the purge conditions of the form, each the first match of
+  its level (`isPurgeLevel`, T19): none unless the cut is taken under purge
+  conditions (`Specification.purgeCtx`). -/
+  purges : List Name := []
 deriving DecidableEq
 
 mutual
@@ -462,6 +515,12 @@ def Cutting.hostOf : Cutting → List Match → Match → Match
   | .grant k, before, m => m.withGrants (k.grants (before ++ [m]) m)
   | _, _, m => m
 
+/-- The purge conditions a cut guards their roots' other conditions by: those
+of its grant context, none for the other cuts. -/
+def Cutting.purges : Cutting → List Name
+  | .grant k => k.purges
+  | _ => []
+
 /-- The matches of a level before a unit, as its cut reads them to decide
 what the cut keeps (`Cut.unit`): as written, or, cut at its grants, each
 naming its own grants (`Cutting.hostOf`). So a cut that keeps a match keeps
@@ -490,7 +549,7 @@ mutual
     | [] => k P
     | m :: rest =>
       negFeeds dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest)
-        (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m))
+        (Cut.unit dep.purges X P (dep.hostsOf before) m (dep.hostOf before m))
         (P ++ level [m]) (negativesOf [m])
   termination_by ms => (sizeOf ms, 0)
   decreasing_by level_decreasing

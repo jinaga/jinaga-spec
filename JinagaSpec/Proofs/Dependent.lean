@@ -1,4 +1,5 @@
 import JinagaSpec.Proofs.DependentUnit
+import JinagaSpec.Proofs.DependentGuard
 
 /-!
 # The dependent cut does not depend on the writing (jinaga-spec#156)
@@ -296,16 +297,16 @@ theorem pair_up : ∀ (T1 : List ((Name × List Name) × List Match)) (hist : Li
 
 /-- **The states a unit's cut holds at a condition**: those of the conditions
 walked before it, on a match it depends on. -/
-theorem unit_kept {X P before : List Match} {m host : Match} {T1 T2 : List ((Name × List Name) × List Match)}
-    {t : (Name × List Name) × List Match} (ht : unitTrips [m] = T1 ++ t :: T2)
+theorem unit_kept {pg : List Name} {X P before : List Match} {m host : Match} {T1 T2 : List ((Name × List Name) × List Match)}
+    {t : (Name × List Name) × List Match} (ht : guardTrips pg (unitTrips [m]) = T1 ++ t :: T2)
     (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (h1 : hs1.map (·.1) = T1) :
-    let c := walkCut (Cut.unit X P before m host) (hs1.map fun q => (q.1.2, q.2))
+    let c := walkCut (Cut.unit pg X P before m host) (hs1.map fun q => (q.1.2, q.2))
     c.held = (hs1.filter fun q => t.1.2.contains q.1.1.1).map (fun q => (q.1.1.1, q.1.2, q.2)) ∧
-    c.host = host ∧ c.baseOf = (Cut.unit X P before m host).baseOf := by
-  have hh : (Cut.unit X P before m host).holders = (T1 ++ t :: T2).map (·.1) := by rw [Cut.unit, holdersOf_eq, ht]
-  have hs : (Cut.unit X P before m host).states = [] := rfl
-  have hm : (Cut.unit X P before m host).host = host := rfl
-  generalize Cut.unit X P before m host = c at hh hs hm ⊢
+    c.host = host ∧ c.baseOf = (Cut.unit pg X P before m host).baseOf := by
+  have hh : (Cut.unit pg X P before m host).holders = (T1 ++ t :: T2).map (·.1) := by rw [Cut.unit, zip_trips, ht]
+  have hs : (Cut.unit pg X P before m host).states = [] := rfl
+  have hm : (Cut.unit pg X P before m host).host = host := rfl
+  generalize Cut.unit pg X P before m host = c at hh hs hm ⊢
   simp only [Cut.held]
   rw [walkCut_eq _ _ (by rw [hh]; simp [← h1])]
   have hz : ∀ (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (R : List (Name × List Name)),
@@ -322,21 +323,21 @@ theorem unit_kept {X P before : List Match} {m host : Match} {T1 T2 : List ((Nam
 /-- **The excluding feed at a unit's condition**, for any seed: the cut's
 base at the seed, then the state of each condition walked before it on a
 match it depends on. -/
-theorem unit_feedAt {X P before : List Match} {m host : Match} {T1 T2 : List ((Name × List Name) × List Match)}
-    {t : (Name × List Name) × List Match} (ht : unitTrips [m] = T1 ++ t :: T2)
+theorem unit_feedAt {pg : List Name} {X P before : List Match} {m host : Match} {T1 T2 : List ((Name × List Name) × List Match)}
+    {t : (Name × List Name) × List Match} (ht : guardTrips pg (unitTrips [m]) = T1 ++ t :: T2)
     (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (h1 : hs1.map (·.1) = T1) (seed : Match) :
-    (walkCut (Cut.unit X P before m host) (hs1.map fun q => (q.1.2, q.2))).feedAt seed =
-      walkQ ((Cut.unit X P before m host).baseOf seed) ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
+    (walkCut (Cut.unit pg X P before m host) (hs1.map fun q => (q.1.2, q.2))).feedAt seed =
+      walkQ ((Cut.unit pg X P before m host).baseOf seed) ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
   obtain ⟨hk, -, hb⟩ := unit_kept (X := X) (P := P) (before := before) (host := host) ht hs1 h1
   rw [Cut.feedAt, hk, hb, fold_state, List.map_map]; rfl
 
 /-- **The excluding feed at a unit's condition**, cut at what it depends on:
 `unit_feedAt` at the unit. -/
-theorem unit_feed {X P before : List Match} {m host : Match} {T1 T2 : List ((Name × List Name) × List Match)}
-    {t : (Name × List Name) × List Match} (ht : unitTrips [m] = T1 ++ t :: T2)
+theorem unit_feed {pg : List Name} {X P before : List Match} {m host : Match} {T1 T2 : List ((Name × List Name) × List Match)}
+    {t : (Name × List Name) × List Match} (ht : guardTrips pg (unitTrips [m]) = T1 ++ t :: T2)
     (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (h1 : hs1.map (·.1) = T1) :
-    (walkCut (Cut.unit X P before m host) (hs1.map fun q => (q.1.2, q.2))).feed =
-      walkQ ((Cut.unit X P before m host).baseOf host) ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
+    (walkCut (Cut.unit pg X P before m host) (hs1.map fun q => (q.1.2, q.2))).feed =
+      walkQ ((Cut.unit pg X P before m host).baseOf host) ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
   rw [Cut.feed, (unit_kept (X := X) (P := P) (before := before) (host := host) ht hs1 h1).2.1, unit_feedAt ht hs1 h1]
 
 /-! ## The excluding feeds of a level written again -/
