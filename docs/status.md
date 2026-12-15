@@ -24,6 +24,11 @@ last checked; check the issue before acting on one.
      purge conditions (`feedsUnder_purge`, from `withholdPChecks` under the
      purge tags and `purgeSpares`); the replicator's policy does not carry
      purge conditions yet, so production's feeds are unchanged.
+     `purgeSpares` is a hypothesis per graph and root that no check on the
+     read's text implies (`purge-untyped-descendant`,
+     `purge-two-valued-role`): a sound check needs the model's roles and a
+     hypothesis that the graph conforms. Open, for the user to decide
+     (2026-12-15): which input the check takes (`docs/tiers.md`, T19).
   4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
      what a withholding rule permits is a load matter, measured and
      documented, not refused.
@@ -645,9 +650,14 @@ last checked; check the issue before acting on one.
   purge tags, and `purge_withheld` / `feedsUnder_purge`. `WithholdsP` drops
   the unused `witnessed` hypothesis. Vectors `vectors/purge/`, port
   `purge.ts`. jinaga.js guards by the written order (`purge-sibling-hold-first`,
-  not filed). Open: passing a policy's purge conditions to the replicator's
-  cuts, the rule side under them, hosted deferral and tier linkage of
-  `feedsUnder`. See `docs/tiers.md`, T19.
+  not filed), and accepts reads that leak purged facts (not filed). The
+  stronghold (a check on the read with an unconditional purge theorem)
+  stopped: no check on the read's text implies `purgeSpares`; the options
+  (the model's roles in the policy, the crude refusal, the per-graph
+  hypothesis, a change to #20) await the user. Open as well: passing a
+  policy's purge conditions to the replicator's cuts, the rule side under
+  them, hosted deferral and tier linkage of `feedsUnder`. See
+  `docs/tiers.md`, T19.
 - jinaga-spec#165 T18, withholding (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t18-withholding`, after T17. Stated:
   `Withholds s Fs` (`Withhold.lean`), of the placed form

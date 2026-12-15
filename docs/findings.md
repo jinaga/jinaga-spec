@@ -8670,14 +8670,48 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   `purge_withheld` from `WithholdsP` under the purge tags and the hypothesis
   `purgeSpares` (decided by `purgeSpares_iff`, negative vector
   `purge-unguarded-root`), and `feedsUnder_purge` from the check.
-* **Rejected: the guard in both directions.** On `purge-sibling-guarded`,
-  an order cancelled and held is sent neither feed, so a replica that held
+* **Rejected: the guard in both directions**, which withholds the trigger
+  while the root is otherwise excluded. On `purge-sibling-guarded`, an
+  order cancelled and held is sent neither feed, so a replica that held
   the order reads it forever: monotone cover, the page, P and the purge
-  statement fail (`check-feeds` mutant). **Rejected: withholding the
-  trigger** (monotone cover and the page fail on four of the five purge
-  vectors). **Rejected: guarding as written** (no reorder): the hold-first
-  writing sends the hold of a cancelled order (`purge-sibling-hold-first`,
-  `purge-with-grants`).
+  statement fail (`check-feeds` mutant). **Rejected: the guard reversed**
+  (the trigger withheld while the root is otherwise excluded, the other
+  conditions unguarded): P and the purge statement fail; it is what
+  jinaga.js does when the purge condition is written last. **Rejected:
+  guarding as written** (no reorder): the hold-first writing sends the hold
+  of a cancelled order (`purge-sibling-hold-first`, `purge-with-grants`).
+  **Rejected for P: dropping the purge guard** (`GrantCtx.purgeGuards`):
+  P then permits the hold of a cancelled order, `purgeSpares` fails on
+  `purge-sibling-guarded`, `-hold-first` and `purge-with-grants`, and the
+  purge theorem says nothing about the reads the guard protects. (The
+  earlier mutant "the trigger withheld" filtered the purge condition's feed
+  by itself, which empties it on every graph; it was replaced.)
+* **False: a check on the read's text makes the purge statement hold on
+  every graph** (review of T19, 2026-12-15). Each of the review's four
+  reads passes `isWellFormedDeep`, `isRootedDeep`, carries the purge
+  condition on every match of the root's type, passes `withholdPChecks`
+  under the purge tags and jinaga.js's `testSpecificationForCompliance`,
+  and `feedsUnder` still sends a fact the purge of order 1 removes:
+  `purge-positive-sibling` (the payment, joined into the order's level, is
+  sent with the trigger by the purge condition's own feed),
+  `purge-root-as-given` (a given carries no condition), `purge-line-by-product`
+  (the line is reached through its product, never its order), and
+  `purge-in-negative` (the hold is a witness of a depth-2 restoration,
+  which the guard does not reach). Two more show that no check on the
+  read's text can close the gap: `purge-untyped-descendant` (the guarded
+  read of `purge-sibling-guarded`, on a graph where a live order also
+  points at the cancelled one by a role the read never walks) and
+  `purge-two-valued-role` (a hold whose role `order` names a live order and
+  a cancelled one, sent through the live one). The purge removes every
+  strict descendant by any role, and a `Graph` constrains no role's type or
+  arity, so on some graph any fact a read delivers is purged. All seven are
+  negative vectors of `purgeSpares`. A sound check needs the model's roles
+  (and their arity) as input, with a hypothesis that the graph conforms;
+  the options and their cost are in `docs/tiers.md`, T19. Measured among
+  the guarded reads (18 established, 72 probe C, 1 family): the shapes
+  decidable from the text refuse 1, 10 and 0; refusing every match below a
+  root's type in the read's own roles refuses 1, 28 and 1. Stopped before
+  building one: the choice is the user's.
 * **`WithholdsP` is stronger.** T18 asked the part to keep what witness
   levels bind (`witnessed`) as well as what is permitted; the proof never
   read that, so the hypothesis and the definition are gone.
@@ -8695,10 +8729,22 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   has not purged never learns of the cancellation while the hold stands.
   Theorems: `feedsUnder_purge` (the hold is withheld), `feedsUnder_monotone`
   (the trigger must be sent). Not filed.
-* **Not proved**: hosted deferral and tier linkage of `feedsUnder`; that
-  `Match.isGuarded` at every match (jinaga.js's compliance check) implies
-  `purgeSpares`; the replicator's policy does not yet carry purge
-  conditions, so production's feeds are unchanged.
+* **jinaga.js accepts reads that leak purged facts** (`probe.mts purge` and
+  `testSpecificationForCompliance`, jinaga.js df939e5). Its compliance check
+  reads only a specification's top-level matches, rejecting a match of a
+  purged type without the purge condition, or a path through the purged
+  type; it compares roles by name and type and conditions position by
+  position. It passes every read of the six new negative vectors, and its
+  feeds deliver, on each vector's graph, the fact the purge removes: the
+  payment and the hold (`purge-positive-sibling`), the hold
+  (`purge-root-as-given`, `purge-in-negative`), the line
+  (`purge-line-by-product`), the second order (`purge-untyped-descendant`)
+  and the two-order hold (`purge-two-valued-role`). A peer that purged the
+  order is resent what it removed. Not filed.
+* **Not proved**: hosted deferral and tier linkage of `feedsUnder`; the
+  purge statement for every read a check admits, which is false without
+  the model's roles (above); the replicator's policy does not yet carry
+  purge conditions, so production's feeds are unchanged.
 
 ## Where the proof effort went
 

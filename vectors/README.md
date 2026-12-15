@@ -1361,6 +1361,14 @@ root, and what cut G under the purge conditions does with them
 Fact id lists are sorted, without repeats. A port passes a vector when each
 field is equal (`feeds` and `purgeForm` structurally, in order); where
 `spares` holds, `deliveredFromPurge` must equal `delivered`
-(`purge_withheld`). `purge-unguarded-root` is the negative vector of
-`purgeSpares`. `ports/typescript/run-purge-vectors.ts` (`npm run purge`)
-checks these.
+(`purge_withheld`). Seven vectors are negative vectors of `purgeSpares`,
+where `spares` is false and the feeds deliver a fact `kept` leaves out:
+`purge-unguarded-root` (the root carries no purge condition), the four
+reads a review of T19 built that pass every check on the read
+(`purge-positive-sibling`, `purge-root-as-given`, `purge-line-by-product`,
+`purge-in-negative`), and two that no check on the read's text can catch
+(`purge-untyped-descendant`, a fact pointing at a cancelled root by a role
+the read never walks; `purge-two-valued-role`, a role naming a live root
+and a cancelled one). A port must deliver the purged fact there too: these
+vectors fix the feeds, not a refusal. `ports/typescript/run-purge-vectors.ts`
+(`npm run purge`) checks these.

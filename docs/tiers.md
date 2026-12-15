@@ -28,7 +28,7 @@ tier accepts.
 | T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved (T17 has since proved each, deferral in the forms that hold). Admits team alerts. |
 | T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`); the order statement (`ownFeeds_reorders`, `ownReadKeys_reorders`, from `cutFeeds_reorders`); the rule side (`Rule.ownShares_read_reorders`, from `Rule.sharesBy_read_reorders`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). Lost: a match needing an excluded one only through a negative condition is sent, hosted or not (`own-defer-hosted-deleted-folder`). The maintainer decided that withholding the details of an excluded entity is a requirement, so the own cut stays a candidate, not fit to switch; its generic proofs remain. |
 | T18 | **Withholding** (`Withholds`, `JinagaSpec/Withhold.lean`; `Proofs/Withhold.lean`, `Proofs/WithholdContexts.lean`) | Not a new check on reads: a property of a cut's feeds. A feed delivers, from any part of a graph that keeps what the read's placed form reaches through entities it does not exclude (`Specification.reached`: rows guarded by every negative condition of their level, and witness contexts), what it delivers from the graph. | Proved (below): withholding from contexts that back each feed (`withholds_of_backed`), and the sound check `withholdChecks` (`withholds_of_checks`, `Specification.feeds_withholds`), the rule side as a corollary (`Rule.feedsBy_withholds`). The dependent cut of the placed form passes the check on every vector and 15,000 random reads (60,000 graphs); the written cut, and jinaga.js, send a match beside an excluded one (`withhold-product-revoked-membership`); the own cut fails on `own-defer-hosted-deleted-folder`. Production leaks, approved by the statement and open until G is production (T18b): a partner's or item's own negative condition opens a path around an excluded row's guard (two `withhold-*` vectors; fix A closed two more). Known gaps, decided: `withhold-deleted-again` (a later stage), `withhold-purge-sibling-condition` (T19). Open: that every dependent feed passes the check. |
-| T19 | **Purge conditions** (`feedsUnder`, `JinagaSpec/Purge.lean`; `Proofs/Purge.lean`, `Proofs/DependentGuard.lean`) | Not a new check: cut G with a root's purge conditions (jinaga-spec#20) walked first and guarding the root's other conditions (`guardTrips`); its trigger is always sent. | Proved (below): cover, monotone cover, the page, canonical feeds and labels once of `feedsUnder`, production's cut with no purge conditions (`feedsUnder_nil`); purged facts are not in feeds (`purge_withheld`, `feedsUnder_purge`, under `purgeSpares`). Rejected: the guard both ways and the trigger withheld (monotone cover fails). The replicator does not carry purge conditions yet. |
+| T19 | **Purge conditions** (`feedsUnder`, `JinagaSpec/Purge.lean`; `Proofs/Purge.lean`, `Proofs/DependentGuard.lean`) | Not a new check: cut G with a root's purge conditions (jinaga-spec#20) walked first and guarding the root's other conditions (`guardTrips`); its trigger is always sent. | Proved (below): cover, monotone cover, the page, canonical feeds and labels once of `feedsUnder`, production's cut with no purge conditions (`feedsUnder_nil`); purged facts are not in feeds (`purge_withheld`, `feedsUnder_purge`, under `purgeSpares`, a hypothesis per graph). Rejected: the guard both ways (monotone cover fails) and reversed (P fails). False: that any check on the read's text implies `purgeSpares` (`purge-untyped-descendant`, `purge-two-valued-role`); a sound check needs the model's roles, and the choice of input is open. The replicator does not carry purge conditions yet. |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -3931,7 +3931,7 @@ placed form's, so both evaluate it on graphs. `check-feeds mutants` takes
 `run-feed-vectors.ts` compares each with the vector, and what each cut
 sends (`withholdSends`), with `PORT` only: it does not gate jinaga.js on
 withholding. `ports/typescript/grant.ts` ports the grants, `permitted`,
-`witnessed`, `withholdsPOn` and cut G, and the runner compares what the
+`withholdsPOn` and cut G, and the runner compares what the
 read permits, cut G's feeds and sends, and `withholdsP` of production and G.
 All 75 pass.
 
@@ -4518,26 +4518,29 @@ it binds, the *triggers*, and their ancestors. T18 left one gap open
 cancelled and unless it is held permits the hold of a cancelled order, so
 cut G sends it, and a peer that purged the order is sent a fact it removed.
 
-### The maintainer's decision
+### The decision, and why
 
 A root's purge condition guards the root's other conditions, one way only,
 and its trigger is always sent (`docs/status.md`). Guarding both ways was
 rejected first: when an order is both cancelled and held, neither excluding
 feed is sent, and a replica that holds the order reads it forever, which
-breaks monotone cover. Withholding the trigger breaks monotone cover and the
-page in the same way.
+breaks monotone cover (priority 1 over priority 3). Withholding the trigger
+while the root is otherwise excluded is the same mutant seen from the
+trigger's side.
 
 ### Definitions (`JinagaSpec/Purge.lean`, `Feeds.lean`, `Grant.lean`)
 
-* `PurgeCondition`, `isPurgeCondition` (one given, path conditions only),
-  `PurgeCondition.isInstance` (a negative condition on a match is the purge
-  condition, compared as jinaga.js's `purgeCompliance.ts` compares them:
-  the same matches position by position, the given named by the match),
-  `Match.purgeNegatives`, `Match.isGuarded` (jinaga.js's compliance check
-  for one match).
+* `PurgeCondition`, `PurgeCondition.isInstance` (a negative condition on a
+  match is the purge condition: the same matches position by position, the
+  given named by the match) and `Condition.isPurgeOn`, the one predicate
+  the purge tags and the reordering read.
 * `Specification.purgeOrdered`: each match's purge conditions written
   first, at every depth, so the cut has their states to hold for the other
-  conditions. `Specification.purgeForm` renames it apart.
+  conditions. It is `Specification.lastBy` (`Chain.lean`) with the other
+  conditions selected: the same rewriting moves positive conditions last
+  for T2 (`Specification.positivesLast`), and one set of lemmas
+  (`Proofs/LastBy.lean`) serves both. `Specification.purgeForm` renames it
+  apart.
 * `GrantCtx.purges`, the labels of the purge conditions' first matches
   (`Specification.purgeTags`, `purgeCtx`). In `Cut.unit`, `guardTrips`
   makes each other condition on a purge condition's match hold the purge
@@ -4566,9 +4569,11 @@ page in the same way.
   unit's labels being declared once: `trips_eq`, `trips_apart`). Every
   generic cut theorem, quantified over `dep : Cutting`, was re-proved for
   the new `Cut.unit`; no statement changed.
-* Walking purge conditions first reads what the read reads
-  (`purgeOrdered_reads`) and keeps the hypotheses on the read
-  (`purgeOrdered_wellFormed`, `purgeOrdered_rooted`).
+* Walking purge conditions first reads what the read reads and keeps the
+  hypotheses on the read: `lastBy_reads`, `lastBy_wellFormed`,
+  `lastBy_rooted` (`Proofs/LastBy.lean`), for any selection, so the same
+  lemmas serve T2's `positivesLast`; `purgeOrdered_nil` with no purge
+  conditions.
 * Of `feedsUnder`, with every descendant `WellFormed` and `RootedMatches`:
   cover (`feedsUnder_cover`), monotone cover (`feedsUnder_monotone`), the
   page (`feedsUnder_local`), canonical feeds (`feedsUnder_canonical`, with
@@ -4587,35 +4592,116 @@ page in the same way.
 |---|---|---|---|---|
 | every descendant `WellFormed`, `RootedMatches` (cover, monotone, page, nodup) | `isWellFormedDeep`, `isRootedDeep` (existing) | existing | existing | existing |
 | `WithholdsP` under `pg` | `withholdPChecks t Fs pg` (generalized) | `withholdsP_of_checks` | `grant.ts` | `withhold-*` (existing); the mutants below |
-| the purge spares what the read permits | `purgeSpares t pg pcs g env r` | `purgeSpares_iff` | `purge.ts` | `purge-unguarded-root` (`check-feeds purge` asserts the hypothesis is needed there) |
+| the purge spares what the read permits | `purgeSpares t pg pcs g env r`, per graph and root | `purgeSpares_iff` | `purge.ts` | the seven `purge-*` negative vectors below (`check-feeds purge` and `npm run purge` assert the conclusion fails on each) |
 
-`purgeSpares` is about one graph and one root. The structural condition
-jinaga.js already enforces, every match of a purged type guarded
-(`Match.isGuarded`, `purgeCompliance.ts`), is not proved to imply it; on
-the vectors it agrees (the unguarded read is the one that fails).
+`purgeSpares` is about one graph and one root, and no check on the read
+enforces it. The next subsection shows that none can from the read's text
+alone.
+
+### The stronghold stops: no check on the read's text implies `purgeSpares`
+
+The task was a Bool check on the read, `pcs s → Bool`, that refuses the
+review's four reads, with a theorem that every read it admits satisfies the
+purge statement on every graph and root. That theorem is false for every
+read that delivers a fact, so the check was not built:
+
+* The purge of a root removes every strict descendant, by any role
+  (`Graph.purgeKeeps`, `ancestorsOf`), and a `Graph` constrains neither a
+  role's type nor how many predecessors it names. A fact the read delivers
+  can be given an extra predecessor, a cancelled order, by a role the read
+  never walks; the read's results do not change, and the purge removes the
+  fact. `purge-untyped-descendant` does this to `purge-sibling-guarded`'s
+  own read, every match guarded: order 5 also points, by `split`, at the
+  cancelled order 1, is sent, and is purged.
+* A well-typed graph is not enough either when a role may name several
+  predecessors. `purge-two-valued-role`: a hold's role `order` names a live
+  order and a cancelled one; the guarded read sends it through the live
+  one, and the purge of the cancelled one removes it.
+* The review's line-by-product read is the same fact seen from the model:
+  a line descends from an order through its `order` role, which the read,
+  reaching lines through products, never names.
+
+So a sound check needs input the read does not have, and the stage stopped
+here, before choosing one. The four review shapes, and the two above, are
+kept as negative vectors of `purgeSpares` (below). The options, each with
+what it costs (measured on the three corpora, below):
+
+1. **The policy carries the model's roles, and the theorem assumes the
+   graph conforms.** The policy gains each fact type's predecessor roles
+   with their types (jinaga.js's `ModelBuilder.factTypeByRole`), and either
+   the model declares which roles name one predecessor or the theorem
+   assumes every role a root's type is reached through names one. The
+   graph hypothesis must be enforced where facts are admitted: a replicator
+   that stores a fact whose role points at a fact of another type, or at
+   two roots, voids it. Then a check can refuse a match whose type has a
+   root's type as a strict ancestor in the model unless every model path
+   from it to the root runs through a guarded label of the read. Cost: the
+   model deployed with the rules (it is client-side today), a write-side
+   type check, and the refusals below.
+2. **The same model, the crude check:** refuse every match, at any depth,
+   whose type has a root's type as a strict ancestor in the model, except
+   the purge conditions' own matches; refuse a root's type as a given.
+   Simpler to state and to prove, and it refuses every read of an order's
+   holds or lines, the details the guard exists to serve (its cost is the
+   "below a root" column).
+3. **Keep the per-graph hypothesis.** `purgeSpares` stays a hypothesis
+   checked per graph and root (`purge_withheld` as proved); nothing is
+   refused, and the purge statement is guaranteed only where it is checked.
+4. **Change what a purge removes** (jinaga-spec#20): for example, only the
+   descendants reached through roles a purge condition names. This changes
+   #20, not the feeds, and was not explored.
+
+The text-decidable shapes (positive sibling, root as a given, purge
+condition inside a negative) can be refused from the read alone, but
+refusing them does not make the statement unconditional while the other
+two remain, so they were not built either.
+
+#### What each shape and option would refuse
+
+Measured as T19's cost table (`MeasT19.lean`, extended in scratch): each bound read's path-only negative conditions taken as purge conditions on their match's type, among the reads with every match of those types guarded. "Below a root" infers the model from the read's own roles (each role's source and predecessor type), so it is a lower bound on what option 2 refuses under a real model; "not pinned" counts those whose match does not reach a guarded root by a path of its own, an estimate of option 1's refusals, not a sound check.
+
+| Corpus | All guarded | Positive sibling | Root type as a given | Purge condition inside a negative, beside another | Text-decidable (any of the three) | Below a root (option 2) | Below a root, not pinned (option 1, estimate) | Any |
+|---|---|---|---|---|---|---|---|---|
+| established | 18 | 1 | 0 | 0 | 1 | 1 | 0 | 1 |
+| probe C | 72 | 6 | 1 | 3 | 10 | 28 | 6 | 29 |
+| family probe | 1 | 0 | 0 | 0 | 0 | 1 | 1 | 1 |
+
+Named: established, `sibling-conditions-swapped-rule` (positive sibling; below a root). Probe C positive sibling: `dependent-page-enclosing`, `sibling-conditions-share-a-name`, `candidate-taken`, `candidate-taken-renamed`, `rand2.110`, `rand5.59`; root as a given: `rand1.39`; inside a negative: `not-exists-cancelled-by-second`, `not-exists-cancelled-by-first`, `rand1.25`; not pinned: `restoration-cut-from-its-condition`, `predecessor-only-restorable`, `successor-two-conditions-deep`, `rand1.25`, `rand1.53`, `rand2.68`; below a root (28) includes `hidden-comment-on-a-deleted-document`, `needed-sibling-in-a-unit`, `own-defer-hosted-deleted-folder`, `grant-kept-match` and every read of a detail under a guarded entity. Family: `fam3.30`.
 
 ### Mutants (`CheckFeeds.lean`, `check-feeds purge`)
 
 | Mutant | Caught by |
 |---|---|
-| no guard | P and the purge statement, on `purge-sibling-guarded`, `-hold-first`, `purge-with-grants` |
-| purge conditions walked where written | `purge-sibling-hold-first`, `purge-with-grants` |
-| the guard in both directions | P, monotone cover, the page and the purge statement, on `purge-sibling-guarded`, `-hold-first`, `purge-with-grants` |
-| the trigger withheld | monotone cover and the page, on four of the five vectors |
+| no guard | P and the purge statement, on `purge-sibling-guarded`, `-hold-first`, `purge-with-grants`; P on `purge-positive-sibling` |
+| purge conditions walked where written | P and the purge statement, on `purge-sibling-hold-first`, `purge-with-grants`; P on `purge-positive-sibling` |
+| the guard in both directions: the trigger withheld while the root is otherwise excluded | P, monotone cover, the page and the purge statement, on `purge-sibling-guarded`, `-hold-first`, `purge-with-grants`; all but the purge statement on `purge-positive-sibling` |
+| the guard reversed: the trigger withheld while the root is otherwise excluded, its siblings unguarded | P and the purge statement, on `purge-sibling-guarded`, `-hold-first`, `purge-with-grants`; P on `purge-positive-sibling` |
+| P without the purge guard (`GrantCtx.purgeGuards` dropped; a statement mutant) | `purgeSpares` fails where the right P's holds: `purge-sibling-guarded`, `-hold-first`, `purge-with-grants` |
 
-`check-feeds purge` also asserts that the last two fail monotone cover on
-`purge-sibling-guarded`, the reason they were rejected.
+`check-feeds purge` also asserts that the guard in both directions fails
+monotone cover on `purge-sibling-guarded`, the reason it was rejected. The
+earlier mutant "the trigger withheld" filtered the purge condition's own
+feed by itself, which empties the feed whatever the graph; it was replaced
+by the two that withhold the trigger only while the root is otherwise
+excluded. The P mutant permits the hold of a cancelled order, so the purge
+theorem's hypothesis fails on reads the guard protects, and the theorem
+says nothing about them.
 
 ### Vectors and port
 
-`vectors/purge/` (5, from `JinagaSpec/PurgeCases.lean`): the read, its
+`vectors/purge/` (11, from `JinagaSpec/PurgeCases.lean`; four positive,
+seven negative vectors of `purgeSpares`: `purge-unguarded-root`, the
+review's `purge-positive-sibling`, `purge-root-as-given`,
+`purge-line-by-product` and `purge-in-negative`, and
+`purge-untyped-descendant`, `purge-two-valued-role`): the read, its
 purge conditions, a graph and a root; the purge form, tags, feeds, what
 they deliver, what the form permits, the check, `WithholdsP` at the purge's
 part, `purgeSpares`, the triggers, what the purge keeps and what the feeds
 deliver from it. `ports/typescript/purge.ts` ports `Purge.lean` line for
 line, `feed-builder.ts` the guard (`guardTrips`) and `grant.ts` the purge
-guards; `run-purge-vectors.ts` (`npm run purge`) passes all 5, and the feed
-runner still passes all 80 with the port.
+guards; `run-purge-vectors.ts` (`npm run purge`) passes all 11, and asserts
+on each negative vector that the feeds send a fact the purge removes. The
+feed runner still passes all 80 with the port.
 
 ### jinaga.js
 
@@ -4635,9 +4721,17 @@ so it cuts as written. `probe.mts purge` (added to the
 
 So jinaga.js guards by the written order: the condition written first
 guards the one written after it. With the purge condition first that is the
-maintainer's guard; with it last, the hold is sent and the trigger held back,
-which is the mutant "the trigger withheld" together with "no guard". Recorded in
-`docs/findings.md`; not filed.
+guard decided; with it last, the hold is sent and the trigger held back,
+which is the mutant "the guard reversed".
+
+jinaga.js also accepts reads that leak purged facts: its compliance check
+(`testSpecificationForCompliance`) passes all six new negative vectors'
+reads (it reads only a specification's top-level matches, so a child
+specification or a condition is not checked), and its feeds deliver the
+purged fact on each: the payment (`purge-positive-sibling`, with the hold
+too), the hold (`purge-root-as-given`, `purge-in-negative`), the line, the
+second order and the two-order hold. Recorded in `docs/findings.md`; not
+filed.
 
 ### Cost
 
@@ -4674,7 +4768,10 @@ the mutants.
   not re-proved under purge conditions.
 * Not proved of `feedsUnder`: hosted deferral and tier linkage (`Hosted`
   and `TierBy` are not shown to survive `purgeOrdered`), and theorem 5.
-* That `Match.isGuarded` at every match implies `purgeSpares`.
+* The purge statement for every read a check admits: false without input
+  the read does not carry (above). Which option to take is the user's
+  decision; until then the policy carries no purge conditions and
+  production's feeds are unchanged.
 * P outright, as for production: `feedsUnder_purge` takes the check.
 
 ## The expression record
