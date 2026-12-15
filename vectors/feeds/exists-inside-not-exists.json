@@ -51,6 +51,7 @@
    "feeds": [1, 3, 4, 5],
    "feedFormFeeds": [1, 3, 4, 5],
    "dependentFeeds": [1, 3, 4, 5]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1]],
@@ -196,6 +197,8 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [1, 3, 4, 5],
   "grantFeeds":
   [{"text":

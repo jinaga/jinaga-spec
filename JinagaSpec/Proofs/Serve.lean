@@ -118,10 +118,10 @@ the challenge `WWW-Authenticate: Bearer`, exactly when the reader is
 anonymous, the feed bound, some rule has a feed one with it, and no rule
 covers it. -/
 theorem feed_unauthenticated {P : Policy} {r : Replicator} {u : Option User} {f : Proof} :
-    r.feed P u f = .unauthenticated ↔ u = none ∧ f.bound = true ∧ P.rules.any (·.shares f.spec) = true ∧
+    r.feed P u f = .unauthenticated ↔ u = none ∧ f.feedBound = true ∧ P.rules.any (·.shares f.spec) = true ∧
       P.rules.any (·.covers u f r.store) = false := by
   unfold Replicator.feed
-  cases f.bound; · simp
+  cases f.feedBound; · simp
   cases P.rules.any (·.shares f.spec); · simp
   cases P.rules.any (·.covers u f r.store) <;> cases u <;> simp [FeedResponse.refused]
 
@@ -129,10 +129,10 @@ theorem feed_unauthenticated {P : Policy} {r : Replicator} {u : Option User} {f 
 no rule has a feed one with it, whoever reads it, or the reader is a user no
 rule covers it for. -/
 theorem feed_forbidden {P : Policy} {r : Replicator} {u : Option User} {f : Proof} :
-    r.feed P u f = .forbidden ↔ f.bound = true ∧ (P.rules.any (·.shares f.spec) = false ∨
+    r.feed P u f = .forbidden ↔ f.feedBound = true ∧ (P.rules.any (·.shares f.spec) = false ∨
       u.isSome = true ∧ P.rules.any (·.covers u f r.store) = false) := by
   unfold Replicator.feed
-  cases f.bound; · simp
+  cases f.feedBound; · simp
   cases P.rules.any (·.shares f.spec); · simp
   cases P.rules.any (·.covers u f r.store) <;> cases u <;> simp [FeedResponse.refused]
 
@@ -268,7 +268,7 @@ theorem filterMap_congr_mem {α β : Type} {f h : α → Option β} : ∀ {L : L
 
 /-- A feed's givens are some of its specification's. -/
 theorem feeds_given {s f : Specification} (hf : f ∈ s.feeds) : ∀ l ∈ f.given, l ∈ s.given := by
-  simp only [Specification.feeds, dependentFeeds, buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
+  simp only [Specification.feeds, buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
   obtain ⟨⟨F, -, rfl⟩, -⟩ := hf
   intro l hl
   exact (List.mem_filter.mp hl).1
@@ -278,19 +278,39 @@ theorem Specification.feedForm_given (s : Specification) : s.feedForm.given = s.
   simp [Specification.feedForm, Specification.collapsed, Specification.collapse_given, withDistinctLabels_eq,
     Specification.placeGivens, Specification.place, Specification.liftGivens]
 
+/-- A bound proof binds a fact to every given of each of its feeds. -/
+theorem bindGivens_feed {p : Proof} (hb : p.bound = true) {f : Specification} (hf : f ∈ p.spec.feedForm.feeds) :
+    ∀ l ∈ f.given, (p.spec.bindGivens p.givens l.name).isSome := fun l hl =>
+  lookup_zip_isSome (List.mem_map_of_mem (p.spec.feedForm_given ▸ feeds_given hf l hl))
+    (by simpa using ((p.bound_iff.mp hb).1.1).symm)
+
+/-- **The feed endpoint accepts every feed of a bound read**, run with the
+facts the read gives its givens: `Proof.bound` asks of each feed what the
+feed endpoint asks (`Specification.isFeedBindable`), and the read binds every
+given of each feed (jinaga-spec#165 T18b). -/
+theorem Proof.feedBound_of_bound {p : Proof} (hb : p.bound = true) {f : Specification}
+    (hf : f ∈ p.spec.feedForm.feeds) : (p.feedProof f).feedBound = true := by
+  simp only [Proof.feedBound, Proof.feedProof, Proof.feedGivens, List.filterMap_length_eq_length.2 (bindGivens_feed hb hf),
+    beq_self_eq_true, Bool.true_and]
+  exact (Specification.isFeedBindable_iff f).2 ((p.bound_iff.1 hb).2 f hf)
+
+/-- `Replicator.feed` answers no feed of a bound read 400. -/
+theorem Replicator.feed_of_bound {P : Policy} (r : Replicator) (u : Option User) {p : Proof} (hb : p.bound = true)
+    {f : Specification} (hf : f ∈ p.spec.feedForm.feeds) : r.feed P u (p.feedProof f) ≠ .badRequest := by
+  unfold Replicator.feed FeedResponse.refused
+  repeat' split
+  all_goals simp_all [Proof.feedBound_of_bound hb hf]
+
 /-- A feed of a bound proof, run with the facts the proof gives its givens,
 reads what it reads with the proof's own givens. -/
 theorem tuples_feedProof {p : Proof} (hb : p.bound = true) {f : Specification} (hf : f ∈ p.spec.feedForm.feeds)
     (hc : f.canonical = true) {t : List FactId} (ht : t ∈ f.tuples g (p.spec.bindGivens p.givens)) :
     t ∈ f.tuples g (f.bindGivens (p.feedGivens f)) := by
   obtain ⟨-, -, hsc⟩ := canonical_spec hc
-  have hall : ∀ l ∈ f.given, (p.spec.bindGivens p.givens l.name).isSome := fun l hl =>
-    lookup_zip_isSome (List.mem_map_of_mem (p.spec.feedForm_given ▸ feeds_given hf l hl))
-      (by simpa using ((p.bound_iff.mp hb).1).symm)
   have hag : Agree (f.usedGiven.map (·.name)) (p.spec.bindGivens p.givens) (f.bindGivens (p.feedGivens f)) :=
     fun n hn => by
       obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hn
-      exact (lookup_zip_filterMap hall (List.mem_map_of_mem (List.mem_filter.mp hl).1)).symm
+      exact (lookup_zip_filterMap (bindGivens_feed hb hf) (List.mem_map_of_mem (List.mem_filter.mp hl).1)).symm
   obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp ht
   obtain ⟨σ2, hσ2, hag2⟩ := evalMatches_agree g _ _ _ _ hsc hag σ hσ
   refine List.mem_map.mpr ⟨σ2, hσ2, filterMap_congr_mem fun z hz => (hag2 z (List.mem_append_right _ hz)).symm⟩
@@ -317,7 +337,7 @@ The rule covers it through the established feed of its class
 theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {f' : Specification}
     (hf : f' ∈ R.feeds) (hc : f'.canonical = true) {u : Option User} {a : Env} (hn : R.names r.store u a = true)
     (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ f'.usedGiven.map (·.name))
-    {givens : List FactId} (hb : ({ spec := f', givens } : Proof).bound = true)
+    {givens : List FactId} (hb : ({ spec := f', givens } : Proof).feedBound = true)
     (hgiv : ∀ l ∈ f'.usedGiven, f'.bindGivens givens l.name = a l.name) :
     r.feed P u { spec := f', givens } = .page (f'.tuples r.store (f'.bindGivens givens)) := by
   have hγ := correspondences_refl hc

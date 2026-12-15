@@ -31,8 +31,8 @@
      "givens": [71],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
-     "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
-     "givens": [70],
+     "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
+     "givens": [70, 71],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
      "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n",
@@ -169,4 +169,4 @@
      {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]}}],
  "name": "sprint-board-placed",
  "description":
- "The rule shares the sprint board with everyone (`sprintBoard`, jinaga-spec#165 T14, example 1): a project's tasks, unless done, and unless the sprint is frozen, given a plan for the project in the sprint. Alice reads the same. The freeze names only the sprint, a given, and is written on the task: cut as written, or collapsed but not placed, its excluding feed holds the task and the freeze with nothing joining them, a product no rule establishes. Placed onto the givens (`Specification.placeGivens`) before it is cut (`Specification.feedForm`, `Rule.cut`, jinaga-spec#165 T15), the freeze moves to a gate bound to the sprint, which the plan joins to the project: every feed of the read is joined, and the rule establishes each of them. Alice is served the task. A replicator that cuts the rule as written, or without placing it, refuses her."}
+ "The rule shares the sprint board with everyone (`sprintBoard`, jinaga-spec#165 T14, example 1): a project's tasks, unless done, and unless the sprint is frozen, given a plan for the project in the sprint. Alice reads the same. The freeze names only the sprint, a given, and is written on the task: cut as written, or collapsed but not placed, its excluding feed holds the task and the freeze with nothing joining them, a product no rule establishes. Placed onto the givens (`Specification.placeGivens`) before it is cut (`Specification.feedForm`, `Rule.cut`, jinaga-spec#165 T15), the freeze moves to a gate bound to the sprint, which the plan joins to the project: every feed of the read is joined, and the rule establishes each of them. Alice is served the task. The feed endpoint places each feed again, and the complete feed's gate, placed again, leaves a gate bound to the sprint's gate; `Specification.grantCtx` reads it as a gate of the sprint, so the plan stays a grant of the task and that feed is bound and served (jinaga-spec#165 T18b; a port that reads only gates bound to a given refuses it 400). A replicator that cuts the rule as written, or without placing it, refuses her."}

@@ -70,6 +70,7 @@
    "feeds": [1, 2, 3, 4, 6, 7, 8],
    "feedFormFeeds": [1, 2, 3, 4, 6, 7, 8],
    "dependentFeeds": [1, 2, 3, 4, 6, 7, 8]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [],
@@ -352,6 +353,8 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [1, 2, 3, 4, 6, 7, 8],
   "grantFeeds":
   [{"text":

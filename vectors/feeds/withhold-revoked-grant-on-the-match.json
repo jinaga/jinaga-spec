@@ -70,6 +70,7 @@
    "feeds": [2, 3, 5],
    "feedFormFeeds": [2, 3, 5],
    "dependentFeeds": [2, 3, 5]},
+  "withholdPChecks": true,
   "withholdLeak": true,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [],
@@ -350,6 +351,8 @@
      [{"label": {"type": "Project", "name": "p"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": false,
+  "grantsBefore": true,
   "grantSends": [2, 3, 5],
   "grantFeeds":
   [{"text":
@@ -802,4 +805,4 @@
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "built": 5},
  "description":
- "Known production leak, open until G is production (T18b) (jinaga-spec#165, T18, from the re-review). A project's documents that the user has access to, unless the access is revoked, and unless deleted. The only access is revoked, so the read has no result. The deletion's witness context binds the document and its access, guarded by nothing it needs, not by the revocation, which is a condition of the access inside the positive condition. So the statement reaches the document, the access and the deletion, and production's feed for the deletion, {d, a, x}, sends them, [2, 3, 5]: a document's facts to a user whose grant is revoked."}
+ "Known leak, refused (jinaga-spec#165, T18, from the re-review; T18b). A project's documents that the user has access to, unless the access is revoked, and unless deleted. The only access is revoked, so the read has no result. The deletion's witness context binds the document and its access, guarded by nothing it needs, not by the revocation, which is a condition of the access inside the positive condition. So the statement reaches the document, the access and the deletion, and production's feed for the deletion, {d, a, x}, sends them, [2, 3, 5]: a document's facts to a user whose grant is revoked. Cut G sends the same, and the read is refused: the access is a grant written as a positive condition on its host (`isGrantsOutside`, T18b)."}

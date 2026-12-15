@@ -1,4 +1,5 @@
 import JinagaSpec.Content
+import JinagaSpec.Proofs.GrantCheck
 import JinagaSpec.Proofs.Basic
 import JinagaSpec.Proofs.Children
 import JinagaSpec.Proofs.Exact
@@ -255,24 +256,45 @@ theorem confirms_eq_yields {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, Well
 
 /-! ## The proof is checked at RR-1 -/
 
-/-- What `Proof.bound` checks (RR-1): a fact for every given, every
+/-- What the feed endpoint asks of a feed (`Specification.isFeedBindable`),
+and `Proof.bound` of a read and each of its feeds (RR-1): every
 descendant of the specification well formed, which `confirms_eq_yields`
 and `placeGivens_reads` assume, and every match of every descendant with a
 path condition; the specification placed onto its givens, the form its
-feeds are cut from (`Specification.feedForm`), connected; and every feed of
-the feed form joined, and the givens named once, which `Policy.shares_read`
-assumes. The placed form is
+feeds are cut from (`Specification.feedForm`), connected; every feed of
+the feed form joined, a feed that carries a grant included, and the
+givens named once, which `Policy.shares_read` assumes; and no grant written
+after what it grants or inside a condition on it (`GrantsBefore`,
+`GrantsOutside`, jinaga-spec#165 T18b). The placed form is
 then well formed and rooted at every depth (`wellFormed_placeGivens_descendants`,
 `rooted_placeGivens_descendants`), which T3 (`reads_relevant`) assumes. -/
-def Proof.Bound (p : Proof) : Prop :=
-  p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧
-    ConnectedEach p.spec.placeGivens ∧ (∀ d ∈ p.spec.descendants, RootedMatches d.matchList) ∧
-    (∀ f ∈ p.spec.feedForm.feeds, isJoined f = true) ∧ (p.spec.given.map (·.name)).Nodup
+def Specification.FeedBindable (s : Specification) : Prop :=
+  (∀ d ∈ s.descendants, WellFormed d) ∧ ConnectedEach s.placeGivens ∧ (∀ d ∈ s.descendants, RootedMatches d.matchList) ∧
+    (∀ f ∈ s.feedForm.feeds, isJoined f = true) ∧ (s.given.map (·.name)).Nodup ∧
+    (withDistinctLabels s.feedForm).GrantsBefore ∧ (withDistinctLabels s.feedForm).GrantsOutside
+
+theorem Specification.isFeedBindable_iff (s : Specification) : s.isFeedBindable = true ↔ s.FeedBindable := by
+  simp [Specification.isFeedBindable, Specification.FeedBindable, Specification.givensNamedOnce,
+    isWellFormedDeep_iff, isConnectedEach_iff, isRootedDeep_iff, isGrantsBefore_iff, isGrantsOutside_iff,
+    Bool.and_assoc]
+
+/-- What the feed endpoint checks (`Proof.feedBound`): a fact for every
+given, and the feed `Specification.FeedBindable`. -/
+def Proof.FeedBound (p : Proof) : Prop := p.givens.length = p.spec.given.length ∧ p.spec.FeedBindable
+
+/-- What `Proof.bound` checks: `Proof.FeedBound`, and every feed of the feed
+form `Specification.FeedBindable`, so that the feed endpoint accepts each
+(`Replicator.feed_of_bound`). -/
+def Proof.Bound (p : Proof) : Prop := p.FeedBound ∧ ∀ f ∈ p.spec.feedForm.feeds, f.FeedBindable
+
+/-- **`Proof.feedBound_iff`.** `Proof.feedBound` decides `Proof.FeedBound`. -/
+theorem Proof.feedBound_iff (p : Proof) : p.feedBound = true ↔ p.FeedBound := by
+  simp [Proof.feedBound, Proof.FeedBound, Specification.isFeedBindable_iff]
 
 /-- **`Proof.bound_iff`.** `Proof.bound` decides `Proof.Bound`. -/
 theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
-  simp [Proof.bound, Proof.Bound, Specification.isBindable, Specification.givensNamedOnce, isWellFormedDeep_iff,
-    isConnectedEach_iff, isRootedDeep_iff, Bool.and_assoc]
+  simp [Proof.bound, Proof.Bound, Proof.FeedBound, Specification.isBindable, Specification.isFeedBindable_iff,
+    and_assoc]
 
 /-- A runnable proof's descendants are well formed. -/
 theorem Proof.runnable_wellFormed {p : Proof} (h : p.runnable = true) : ∀ d ∈ p.spec.descendants, WellFormed d := by

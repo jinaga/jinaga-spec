@@ -144,8 +144,11 @@ theorem buildFeedsBy_erase (dep : Cutting) (s : Specification) : buildFeedsBy de
   have h := funext (Projection.projectionFeeds_erase dep s.projection)
   simp only [buildFeedsBy, Specification.erase, h]; rfl
 
+theorem Specification.grantCtx_erase (s : Specification) : s.erase.grantCtx = s.grantCtx := by
+  unfold Specification.grantCtx Specification.erase; rw [Projection.paths_erase]
+
 theorem Specification.feeds_erase (s : Specification) : s.erase.feeds = s.feeds := by
-  simp only [Specification.feeds, dependentFeeds, withDistinctLabels_erase, buildFeedsBy_erase]
+  simp only [Specification.feeds, withDistinctLabels_erase, buildFeedsBy_erase, Specification.grantCtx_erase]
 
 
 /-! ## The content decision reads a descendant through its givens and matches -/
@@ -478,10 +481,10 @@ theorem distributes_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph)
 
 /-- **T5, the feed endpoint.** A feed request whose specification differs
 only in fact, field and hash projections gets the same answer, when both
-are bound or neither is (`Proof.bound` reads the projection: 400 for one
+are bound or neither is (`Proof.feedBound` reads the projection: 400 for one
 that names a label out of scope). -/
 theorem feed_erase {P : Policy} (r : Replicator) (user : Option User) (f : Proof)
-    (hb : ({ f with spec := f.spec.erase } : Proof).bound = f.bound) :
+    (hb : ({ f with spec := f.spec.erase } : Proof).feedBound = f.feedBound) :
     r.feed P user { f with spec := f.spec.erase } = r.feed P user f := by
   simp only [Replicator.feed, Rule.covers, Rule.assignments, hb]; rfl
 

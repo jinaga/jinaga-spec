@@ -23,8 +23,8 @@ mutant "dependent: keep every partner, with its states").
 It is what the project's cover theorems already state: `feeds_cover`,
 `cutFeeds_cover` and `dependentFeeds_cover` hold for every replica that holds
 the givens and the delivered facts, whatever else it holds. So each gives
-monotone cover (`MonotoneCover.of_cover`), and production, the dependent cut
-of the feed form, has it (`Specification.feeds_monotone`). Conversely, for
+monotone cover (`MonotoneCover.of_cover`), and production, cut G of the feed
+form (jinaga-spec#165 T18b), has it (`Specification.feeds_monotone`). Conversely, for
 feeds that deliver nothing on the empty graph, `G0 = []` gives cover back
 (`MonotoneCover.cover`): the two are one requirement. `MonotoneCover` is
 kept because it is the requirement as the user stated it, and each theorem
@@ -58,14 +58,14 @@ theorem MonotoneCover.cover {s : Specification} {F : List Specification} (h : Mo
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r :=
   h g B [] env hf henv hgiv (by rw [h0]; exact hdel)
 
-/-- **The dependent cut, or the own-paths cut, has monotone cover**, under
+/-- **Every cut but the written one has monotone cover**, under
 `cutFeeds_cover`'s hypotheses. -/
 theorem cutFeeds_monotone {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
     (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d)
     (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) : MonotoneCover s (buildFeedsBy dep s) :=
   .of_cover fun _ _ _ hf henv hgiv hdel => cutFeeds_cover hdep hwf hd hr hf henv hgiv hdel
 
-/-- **Production's feeds cover the read**: the dependent cut of the feed form
+/-- **Production's feeds cover the read**: cut G of the feed form
 (`Specification.feedForm`: placed onto the givens, renamed apart, collapsed),
 for every replica that holds the givens and what the feeds deliver. The feed
 form reads what the read reads (`placeGivens_reads`,
@@ -78,7 +78,7 @@ theorem Specification.feedForm_cover {s : Specification} {g : Graph} {B : List F
   have hwfp := wellFormed_placeGivens_descendants hwf
   rw [← placeGivens_reads hwf, ← placeGivens_reads hwf, ← Specification.collapsed_reads hwfp,
     ← Specification.collapsed_reads hwfp]
-  exact dependentFeeds_cover_renamed (Specification.collapsed_wellFormed hwfp)
+  exact cutFeeds_cover_renamed (dep := .grant _) nofun (Specification.collapsed_wellFormed hwfp)
     (Specification.collapsed_rooted (rooted_placeGivens_descendants hr)) hf henv
     (by rwa [← Specification.feedForm, Specification.feedForm_given]) hdel r
 

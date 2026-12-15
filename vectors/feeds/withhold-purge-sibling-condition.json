@@ -49,6 +49,7 @@
    "feeds": [1, 2],
    "feedFormFeeds": [1, 2, 3],
    "dependentFeeds": [1, 2, 3]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [],
@@ -224,6 +225,8 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [1, 2, 3],
   "grantFeeds":
   [{"text":

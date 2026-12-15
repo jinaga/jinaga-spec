@@ -187,7 +187,7 @@ theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) (hc : 
   obtain ⟨dW, hdW, ht⟩ := R.share.feedForm_tracks hc.1 hd
   have hcut := Rule.cut_of_cuttable (Rule.isCuttable_iff.2 hc)
   have hp := hc.placed
-  have he := cutFeeds_descendants (dep := .dependent) (by decide) (withDistinctLabels_descendants_wellFormed (Specification.collapsed_wellFormed hp.1))
+  have he := cutFeeds_descendants (dep := .grant _) nofun (withDistinctLabels_descendants_wellFormed (Specification.collapsed_wellFormed hp.1))
     (withDistinctLabels_distinct _) (withDistinctLabels_rooted (Specification.collapsed_rooted hp.2)) hB.fresh ha
     (fun id hid => by
       obtain ⟨f, hf, hid⟩ := List.mem_flatMap.mp hid
@@ -292,7 +292,7 @@ theorem page_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) {f : Pr
   have hpl := Rule.isCuttable_of_mem_cut (Rule.mem_cut hf')
   obtain ⟨hpw, hpr⟩ := (Rule.isCuttable_iff.1 hpl).placed
   have hcut := Rule.cut_of_cuttable hpl
-  have h := dependentFeeds_local (Specification.collapsed_wellFormed hpw) (Specification.collapsed_rooted hpr) hB.fresh
+  have h := cutFeeds_local (dep := .grant _) nofun (Specification.collapsed_wellFormed hpw) (Specification.collapsed_rooted hpr) hB.fresh
     ((settled_bindGivens hg).assignment γ) (fun id hid => by
       obtain ⟨f1, hf1, hid⟩ := List.mem_flatMap.mp hid
       obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
@@ -324,7 +324,7 @@ theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {f : Proof} (hg
     (objects objects' : List (FactId × Bytes)) :
     (({ store := H ++ B, objects } : Replicator).feed P u f).Same
       (({ store := H ++ B', objects := objects' } : Replicator).feed P u f) := by
-  cases hb : f.bound; · simp [Replicator.feed, hb, FeedResponse.Same]
+  cases hb : f.feedBound; · simp [Replicator.feed, hb, FeedResponse.Same]
   simp only [Replicator.feed, hb, ← any_congr_mem fun R hR => covers_congr (hn R hR)]
   cases P.rules.any (·.shares f.spec); · exact .refl _
   simp only [Bool.not_true, Bool.false_eq_true, ite_false]

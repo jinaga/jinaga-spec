@@ -434,6 +434,15 @@ structure DepMutant where
   each with the states of its conditions: the partners' negatives guard the
   witnesses, symmetrically (T18, cut B'). -/
   keepsPartners : Bool := false
+  /-- Cut G (`Cutting.grant`) with the form's grant context: each cut taken
+  at its unit naming its grants written before it. -/
+  grant : Option GrantCtx := none
+  /-- With `grant`, the matches before the unit name their own grants too
+  (`Cutting.hostsOf`), so a cut that keeps a match keeps its grants. -/
+  grantHosts : Bool := true
+  /-- With `grant`, T18's screened form instead: the unit's grant closure
+  after the cut, each grant with its negative conditions' levels as filters. -/
+  grantFilters : Bool := false
 
 /-- The mutant a level below the top is cut with. -/
 def DepMutant.below (mu : DepMutant) : DepMutant := if mu.topOnly then { mu with dependent := false } else mu
@@ -455,16 +464,35 @@ mutual
     | .existential true ms :: cs => enclosingMatches direct outer ms ++ enclosingConditions direct outer cs
 end
 
+/-- The grant closure of `m`: its grants and the matches they need, without
+`m` and the matches it needs. T18's form, which the mutant of cut G with
+filters only reads. -/
+def JinagaSpec.GrantCtx.closure (k : GrantCtx) (L : List Match) (m : Match) : List Match :=
+  let nd := (needed m (beforeIn L m)).map (·.unknown.name) ++ [m.unknown.name]
+  let names := (k.grants L m).flatMap fun p => (needed p (beforeIn L p) ++ [p]).map (·.unknown.name)
+  L.filter fun x => names.contains x.unknown.name && !nd.contains x.unknown.name
+
+/-- A match with its negative conditions as filters of their levels: how
+T18's screened cut G held a grant, and how the mutant that keeps every
+partner holds one. -/
+def Match.withFilters (x : Match) : Match :=
+  .mk x.unknown (x.paths.conditions ++ x.negatives.map fun ns => .existential false (level ns))
+
 def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after : List Match) : Cut :=
   if mu.keepsPartners then ⟨holdersOf [m], [], m, fun _ =>
     X ++ P.filter (fun x => (declaredMatches before).contains x.unknown.name) ++ level [m] ++ (flatten after).map Match.withFilters⟩ else
   if mu.wholeLevel then ⟨(holdersOf [m]).map fun (h, _) => (h, []), [], m, fun _ => X ++ level (before ++ m :: after)⟩ else
-  let ns := fun seed => if mu.keepsBefore then before else if mu.transitive then needed seed before else before.filter seed.needs
+  let (host, hosts, extra) := match mu.grant with
+    | none => (m, before, [])
+    | some k => if mu.grantFilters then (m, before, (flatten (k.closure (before ++ m :: after) m)).map Match.withFilters) else
+        (m.withGrants (k.grants (before ++ [m]) m),
+          if mu.grantHosts then before.mapIdx (fun i (x : Match) => x.withGrants (k.grants (before.take i ++ [x]) x)) else before, [])
+  let ns := fun seed => if mu.keepsBefore then before else if mu.transitive then needed seed hosts else before.filter seed.needs
   let kept := fun seed => if mu.keepsStates then (P.filter fun x => (declaredMatches (ns seed)).contains x.unknown.name)
     else (P.filter fun x => (names (flatten (ns seed))).contains x.unknown.name).map Match.paths
   let holders := if mu.keepsNeededInUnit then holdersOf [m] else
     ((flatten [m]).zip (enclosingMatches (!mu.keepsEnclosing) [] [m])).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
-  ⟨holders, [], m, fun seed => X ++ kept seed ++ level [m]⟩
+  ⟨holders, [], host, fun seed => X ++ kept seed ++ level [m] ++ extra⟩
 
 /-- `Cut.ownFeed` with the rule `mu` changes. -/
 def DepMutant.ownFeed (mu : DepMutant) (c : Cut) (N : List Match) : List Match :=
@@ -521,6 +549,30 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: a restoration's inner levels cut from the whole feed so far", { restoresFromWhole := true }),
   ("dependent: only the top level cut at what each condition depends on, the levels below cut as written", { topOnly := true }),
   ("dependent: keep every partner, with its states (T18, cut B')", { keepsPartners := true })]
+
+/-- The wrong cuts G (jinaga-spec#165 T18b), each with the form's grant
+context supplied by `grantWith`. -/
+def grantMutants : List (String × DepMutant) := [
+  ("grant: T18's form, each grant after the cut with its conditions' levels as filters", { grantFilters := true }),
+  ("grant: the matches before the unit without their grants (no `hostsOf`)", { grantHosts := false })]
+
+/-- Cut G of a read with the rule `mu` changes, of its placed form, as
+`Specification.grantFeeds`. -/
+def grantWith (mu : DepMutant) (s : Specification) : List Specification :=
+  let t := s.withholdForm
+  dependentWith { mu with grant := some t.grantCtx } t
+
+/-- The statements cut G is screened for that fail of the mutant `mu` on a
+feed case: P where the read passes `isGrantsBefore`, monotone cover, and the
+page. -/
+def grantCaseFails (mu : DepMutant) (c : FeedCase) : List String :=
+  let fs := grantWith mu c.spec
+  let t := c.spec.withholdForm
+  let delivered := fun G => fs.flatMap fun f => (f.tuples G c.env).flatten
+  [("P", t.isGrantsBefore && !withholdsPOn t fs c.graph c.env (fun _ => false)),
+   ("monotone", !monotoneHolds c.spec c.graph c.env delivered),
+   ("page", (pageExtras c.spec c.graph c.env (delivered c.graph)).any (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·))]
+    |>.filterMap fun (n, b) => if b then some n else none
 
 /-- The wrong own-paths cuts (jinaga-spec#165 T16), each caught as a
 dependent mutant is (`depCaseCatches`). -/
@@ -704,7 +756,7 @@ when `place` is `Specification.placeGivens` (checked on every placed case
 below). -/
 def admitsPlacedBy (place : Specification → Specification) (s : Specification) : Bool :=
   let fs := (place s).collapsed.feeds
-  let est := establish (if isWellFormedDeep (place s) && isRootedDeep (place s) then fs.filter isJoined else [])
+  let est := establish (if isWellFormedDeep (place s) && isRootedDeep (place s) then (place s).collapsed.feeds.filter isJoined else [])
   !fs.isEmpty && fs.all (sharesIn est ·)
 
 /-- The policy whose one rule shares `r` with everyone. -/
@@ -953,16 +1005,21 @@ def ruleSideMutants : List (String × (Specification → List Specification)) :=
   ("rule side: no joinedness filter", fun r => r.feedForm.feeds)]
 
 /-- A rule side caught on the read `s` and the rule that shares it, its share
-`r`: the statement of `Rule.shares_read` fails (a joined, canonical feed of
-the read that no established feed shares), or that of
-`Rule.established_spec` (an established feed that is not joined). The read's
-feeds are its feed form's, cut as `Specification.feeds` cuts unless `cut`
-says otherwise. -/
+`r`: the statement of `Rule.shares_read` fails (a canonical feed of the read
+that must be shared, `readFeeds`, that no established feed shares), or that
+of `Rule.established_spec` (an established feed that is not one of the
+rule's feeds, `ruleOK`). Unless told otherwise, the read's feeds are the
+joined feeds of its feed form, and the rule's those of its share's. -/
 def ruleSideCatches (mu : Specification → List Specification) (s r : Specification)
-    (cut : Specification → List Specification := dependentFeeds) : Bool :=
+    (readFeeds : Specification → List Specification := fun s => s.feedForm.feeds.filter isJoined)
+    (ruleOK : Specification → Specification → Bool := fun r e => (r.feedForm.feeds.filter isJoined).any (·.beq e)) : Bool :=
   let est := establish (mu r)
-  ((cut (withDistinctLabels s.feedForm)).any fun f => isJoined f && f.canonical && !sharesIn est f) ||
-    est.any (!isJoined ·)
+  ((readFeeds s).any fun f => f.canonical && !sharesIn est f) || est.any (!ruleOK r ·)
+
+/-- The joined feeds of a cut of the feed form, and joinedness of the rule's:
+the rule side of the dependent and own-paths cuts. -/
+def joinedOf (cut : Specification → List Specification) (s : Specification) : List Specification :=
+  (cut (withDistinctLabels s.feedForm)).filter isJoined
 
 /-- The product-free, bridged feed vectors whose other writing gets
 `placedFeeds` of other keys: option B's dependent cut reads which end a path
@@ -1039,19 +1096,54 @@ def mutantsOnCases : IO UInt32 := do
     unless (dependentFeeds c.spec).all (fun f => (writtenKeys c.spec).contains f.feedKey) &&
         c.spec.feedForm.feeds.all (fun f => !isJoined f || R.shares f) do
       throw <| IO.userError s!"{c.name}: theorem 5 or the rule side no longer holds"
-  -- The rule side, on every feed case, the rule written as the read, in its other order
-  -- (`Rule.shares_read_reorders`), with its projections erased (`Rule.established_erase`),
-  -- and with its unknowns renamed (checked, not proved). The same of the own-paths cut's rule
-  -- side (`Rule.ownShares_read_reorders`, jinaga-spec#165 T17), renaming checked here too.
+  -- The rule side, on every feed case: production's (`Rule.shares_read`), the rule written as
+  -- the read, with its projections erased (`Rule.established_erase`) and with its unknowns
+  -- renamed (checked, not proved); the dependent cut's and the own-paths cut's also in the
+  -- read's other order (`Rule.sharesBy_read_reorders`, `Rule.ownShares_read_reorders`). In
+  -- another order production's rule shares the read except on a pure product, where the match
+  -- written first is the grant (`docs/tiers.md`, T18b).
+  let joinedOK := fun (_ e : Specification) => isJoined e
+  let mut orderMisses : List String := []
   for c in cases do
     let gs := c.spec.given.map (·.name)
     let renamed := fun (s : Specification) => s.relabel fun x => if gs.contains x then x else x ++ "_r"
-    let rules := [c.spec, renamed c.spec, c.spec.erase] ++ c.reordered.toList.flatMap fun t => [t, renamed t]
-    for r in rules do
+    for r in [c.spec, renamed c.spec, c.spec.erase] do
       if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feeds) c.spec r then
         throw <| IO.userError s!"the rule side fails its statement on {c.name}"
-      if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feedsBy .own) c.spec r ownFeeds then
+    let others := c.reordered.toList.flatMap fun t => [t, renamed t]
+    if others.any (ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feeds) c.spec) then
+      orderMisses := orderMisses ++ [c.name]
+    for r in [c.spec, renamed c.spec, c.spec.erase] ++ others do
+      if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feedsBy .dependent) c.spec r
+          (joinedOf dependentFeeds) joinedOK then
+        throw <| IO.userError s!"the dependent cut's rule side fails its statement on {c.name}"
+      if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feedsBy .own) c.spec r
+          (joinedOf ownFeeds) joinedOK then
         throw <| IO.userError s!"the own-paths rule side fails its statement on {c.name}"
+  unless orderMisses.isEmpty do
+    throw <| IO.userError s!"production's rule in the read's other order misses {orderMisses}"
+  -- The pure product, written in each order: each is a reordering of the other, both are bound
+  -- (every feed joined, through the organization both name), and neither's rule shares the
+  -- other's read under cut G; the dependent cut's rule does. So order is false of cut G even
+  -- when no grant product is served (`docs/tiers.md`, T18b).
+  let some mf := cases.find? (·.name == "grant-pure-product-membership-first") | throw <| IO.userError "no pure product"
+  let some df := cases.find? (·.name == "grant-pure-product-document-first") | throw <| IO.userError "no pure product"
+  let prodRule := fun (r : Specification) => ({ share := r, user := none } : Rule).feeds
+  let depRule := fun (r : Specification) => ({ share := r, user := none } : Rule).feedsBy .dependent
+  unless mf.spec.placeGivens.erase.collapsed.isReorderOf df.spec.placeGivens.erase.collapsed &&
+      mf.spec.isBindable && df.spec.isBindable &&
+      ruleSideCatches prodRule mf.spec df.spec && ruleSideCatches prodRule df.spec mf.spec &&
+      !ruleSideCatches depRule mf.spec df.spec (joinedOf dependentFeeds) joinedOK &&
+      !ruleSideCatches depRule df.spec mf.spec (joinedOf dependentFeeds) joinedOK do
+    throw <| IO.userError "the pure product's two writings no longer separate production's rule side from the dependent cut's"
+  -- Theorem 5 is proved of the dependent cut (`dependentFeeds_written`), not of cut G: checked
+  -- here, on every feed case each feed production asks for is one some writing of its feed form
+  -- cuts as written.
+  let unwritten := (cases.filter fun c =>
+    let k := writtenKeys c.spec.withholdForm
+    c.spec.feedForm.feeds.any fun f => !k.contains f.feedKey).map (·.name)
+  unless unwritten.isEmpty do
+    throw <| IO.userError s!"a feed of production is cut as written by no writing of {unwritten}"
   -- A read the written cut admitted and the dependent cut refuses, for a product only the dependent
   -- cut makes (jinaga-spec#165 T13): no rule establishes it, and `Proof.bound` refuses it (T15b);
   -- and a reordering of the written forms that is not one of the collapsed forms.
@@ -1077,6 +1169,19 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
+  -- Cut G (T18b): the family with only `grant` set makes `Specification.grantFeeds`, and each
+  -- wrong form fails a statement G is screened for: T18's filters break convergence on
+  -- `grant-reinstated-membership`, and dropping `hostsOf` breaks the page on `grant-kept-match`.
+  for c in cases do
+    unless (grantWith {} c.spec).map describeSpecification == c.spec.grantFeeds.map describeSpecification do
+      throw <| IO.userError s!"grantFeeds differs from the grant mutant family on {c.name}"
+  let grant ← reportMutants "grant" <| grantMutants.map fun (label, mu) =>
+    (label, (cases.filter fun c => !(grantCaseFails mu c).isEmpty).map (·.name))
+  for (label, mu, name, stmt) in [("filters", ({ grantFilters := true } : DepMutant), "grant-reinstated-membership", "monotone"),
+      ("hostsOf", { grantHosts := false }, "grant-kept-match", "page")] do
+    for c in cases.filter (·.name == name) do
+      unless (grantCaseFails mu c).contains stmt do
+        throw <| IO.userError s!"the grant mutant without {label} no longer fails {stmt} on {name}"
   -- Monotone cover is what rules out a cut whose excluding feeds guard each other (T18): cut B'
   -- keeps every partner with its states, and on `withhold-closed-group-item` a replica that held
   -- the group and the item before the closure and the removal is sent neither.
@@ -1134,9 +1239,16 @@ def mutantsOnCases : IO UInt32 := do
     for s in c.read.toList do
       unless admitsPlacedBy Specification.placeGivens s == (policyOf s).shares { spec := s, givens := List.range s.given.length } do
         throw <| IO.userError s!"Policy.shares differs from the placement mutant family on {c.name}"
+  -- A mutant is caught by a read it changes, a decision it changes, or failing that the placed
+  -- form an established vector records (`placedRead`): since jinaga-spec#165 T18b no feed of a
+  -- read with two conditioned gates is joined, so one gate for both refuses what placement
+  -- onto each given refuses, and only the placed form tells them apart.
   let givens ← reportMutants "placement onto the givens" <| givensMutants.map fun (label, mu) =>
-    (label, (cases.filter fun c => (mu c.spec).read c.graph c.env != c.spec.read c.graph c.env).map (·.name) ++
-      (placedCases.filter fun c => c.read.any fun s => admitsPlacedBy mu s != admitsPlacedBy Specification.placeGivens s).map (·.name))
+    let decided := (cases.filter fun c => (mu c.spec).read c.graph c.env != c.spec.read c.graph c.env).map (·.name) ++
+      (placedCases.filter fun c => c.read.any fun s => admitsPlacedBy mu s != admitsPlacedBy Specification.placeGivens s).map (·.name)
+    (label, if decided.isEmpty then
+      (placedCases.filter fun c => c.read.any fun s => !(mu s).beq s.placeGivens).map (fun c => c.name ++ " (placed form)")
+    else decided)
   for c in cases do
     unless (canonFeedsWith {} c.spec).map (·.matchList) == (canonFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"canonFeeds differs from the canonical order mutant family on {c.name}"
@@ -1155,7 +1267,7 @@ def mutantsOnCases : IO UInt32 := do
       (label, (cases.filter (canonWritingCatches mu)).map (·.name))
   let writing ← reportMutants "writing check" <| writingMutants.map fun (label, mu) =>
     (label, (feedCases.filter (writingCaseCatches mu)).map (·.name))
-  return max (max (max (max (max (max (max (max (max feed walk) dep) own) placed) givens) canon) canonWriting) writing) ruleSide
+  return max (max (max (max (max (max (max (max (max (max feed walk) dep) own) placed) givens) canon) canonWriting) writing) ruleSide) grant
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/
@@ -1244,6 +1356,31 @@ def cutSends : List (String × List String) :=
    ("ownFeeds", ["dependent-positional-deferral", "own-defer-hosted-deleted-folder", "withhold-condition-on-the-later-match",
      "withhold-frozen-group", "own-defer-through-a-sibling-condition", "withhold-closed-group-item", "grant-catalog"])]
 
+/-- `Specification.grantCtx` without gate chains: a mutant (`check-feeds`,
+feed endpoint). -/
+def gateOnlyCtx (s : Specification) : GrantCtx :=
+  let gs := s.given.map (·.name)
+  { givens := gs
+    gates := s.matchList.filterMap fun m => match m.paths.conditions with
+      | [.path pc] => if pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty && gs.contains pc.labelRight
+          then some (m.unknown.name, pc.labelRight) else none
+      | _ => none }
+
+/-- `Specification.feeds`, with the grant context `ctx`. -/
+def feedsWithCtx (ctx : Specification → GrantCtx) (s : Specification) : List Specification :=
+  let t := withDistinctLabels s
+  buildFeedsBy (.grant (ctx t)) t
+
+/-- `Specification.isFeedBindable`, its feeds cut with the grant context `ctx`. -/
+def feedBindableWith (ctx : Specification → GrantCtx) (s : Specification) : Bool :=
+  isWellFormedDeep s && isConnectedEach s.placeGivens && isRootedDeep s &&
+    (feedsWithCtx ctx s.feedForm).all isJoined && s.givensNamedOnce &&
+    (withDistinctLabels s.feedForm).isGrantsBefore && (withDistinctLabels s.feedForm).isGrantsOutside
+
+/-- `Specification.isBindable`, its feeds cut with the grant context `ctx`. -/
+def bindableWith (ctx : Specification → GrantCtx) (s : Specification) : Bool :=
+  feedBindableWith ctx s && (feedsWithCtx ctx s.feedForm).all (feedBindableWith ctx)
+
 /-- The vectors on which each cut, applied to the placed form, fails
 `withholdChecks`, a sufficient check. The dependent cut, production's, fails
 it on none. -/
@@ -1253,7 +1390,8 @@ def formFailsCheck : List (String × List String) :=
      "child-level-reordered", "tagged-documents-tag-first", "deleted-and-archived-documents",
      "repeated-condition-counted-twice", "bridged-product-through-a-positive-condition", "own-paths-team-alerts",
      "withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item", "grant-sprint-board",
-     "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first"]),
+     "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first", "grant-reinstated-membership",
+     "grant-kept-match", "grant-through-a-child-gate"]),
    ("dependentFeeds", []),
    ("ownFeeds", ["own-defer-through-a-sibling-condition", "own-defer-hosted-deleted-folder", "documents-unless-linked",
      "own-paths-team-alerts"])]
@@ -1302,71 +1440,90 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
     sends "withhold-deleted-again" label [1, 2, 3, 4, 5]
   sends "withhold-purge-sibling-condition" "buildFeeds" [1, 2]
   sends "withhold-purge-sibling-condition" "dependentFeeds" [1, 2, 3]
-  -- What production (the dependent cut of the placed form) sends, of a read with no results.
+  -- What production (cut G of the placed form) sends, of a read with no results.
   let prod := fun (name : String) (ids : List FactId) => do
     let c ← find name
     let d := (deliver c.spec.feedForm.feeds c.graph c.env).eraseDups.mergeSort (· ≤ ·)
     unless c.spec.read c.graph c.env == [] && d == ids do
       throw <| IO.userError s!"{name}: production sends {d}, not {ids}, or the read has results"
-  -- Known production leaks, pending the new cut: the statement reaches, and production sends, the
-  -- facts of a partner excluded by a row whose own negative condition's witness context no guard
-  -- of the row covers.
+  -- The known leaks: production sends the facts of a partner excluded by a row whose own
+  -- negative condition's witness context no guard of the row covers. Each read is refused: the
+  -- first writes a grant after its host (`isGrantsBefore`), the second writes it as a positive
+  -- condition on the host (`isGrantsOutside`).
   prod "withhold-product-deleted-document" [2, 3, 4, 5, 6]
   prod "withhold-revoked-grant-on-the-match" [2, 3, 5]
+  for c in cases.filter (withholdLeaks.contains ·.name) do
+    unless !c.spec.isBindable && (!c.spec.withholdForm.isGrantsBefore || !c.spec.withholdForm.isGrantsOutside) do
+      throw <| IO.userError s!"{c.name}: a known leak is bound, or passes both grant refusals"
   -- With the gate named in the later matches, a condition on the given guards them: production
   -- sends the frozen or closed group and its freeze or closure, and no folder, document or item.
   prod "withhold-frozen-group" [0, 2]
   prod "withhold-closed-group-item" [0, 1]
-  -- Cut G (T18): a grant travels with what it grants. On every feed case, G delivers only what
-  -- the read permits, and the same from any part that keeps it and every witness, and a replica
-  -- of its feeds converges; it changes the feeds only where a host has a grant.
-  for c in cases do
-    let t := c.spec.withholdForm
-    unless withholdsPOn t c.spec.grantFeeds c.graph c.env (fun _ => false) &&
-        withholdsPOn t c.spec.grantFeeds c.graph c.env (fun φ => φ % 2 == 1) do
-      throw <| IO.userError s!"{c.name}: cut G sends what the read does not permit"
-    let gf := c.spec.grantFeeds
-    unless monotoneHolds c.spec c.graph c.env (fun G => gf.flatMap fun f => (f.tuples G c.env).flatten) do
-      throw <| IO.userError s!"{c.name}: a replica of cut G's feeds does not converge"
+  -- Cut G (T18b): a grant travels with what it grants, applied down the chain. P from the check
+  -- (`withholdsP_of_checks`): production passes `withholdPChecks` on every case that passes
+  -- `isGrantsBefore`. Convergence and the page are proved (`Specification.feeds_monotone`,
+  -- `grantFeeds_local`), so they are not screened here (jinaga-spec#106).
+  let pFails := (cases.filter fun c => c.spec.withholdForm.isGrantsBefore &&
+    !withholdPChecks c.spec.withholdForm c.spec.feedForm.feeds).map (·.name)
+  unless pFails.isEmpty do
+    throw <| IO.userError s!"production fails withholdPChecks on {pFails}"
+  -- On `grant-kept-match` without the revocation and the deletion, the hiding's feed sends the
+  -- live membership (3), which what the comment needs binds.
+  for c in cases.filter (·.name == "grant-kept-match") do
+    let g := c.graph.filter fun f => f.id != 4 && f.id != 6
+    unless withholdsPOn c.spec.withholdForm c.spec.feedForm.feeds g c.env (fun _ => false) &&
+        (deliver c.spec.feedForm.feeds g c.env).contains 3 do
+      throw <| IO.userError "grant-kept-match: production does not send the live membership as permitted"
+  -- Where cut G differs from the dependent cut: only where a host has a grant.
+  let dep := fun (c : FeedCase) => dependentFeeds c.spec.withholdForm
   let gChanged := (cases.filter fun c =>
-    c.spec.grantFeeds.map describeSpecification != c.spec.feedForm.feeds.map describeSpecification).map (·.name)
-  unless gChanged == ["withhold-product-deleted-document", "grant-sprint-board", "grant-catalog",
-      "grant-pure-product-membership-first", "grant-pure-product-document-first", "dependent-unestablished-writing"] do
+    c.spec.feedForm.feeds.map describeSpecification != (dep c).map describeSpecification).map (·.name)
+  unless gChanged == ["grant-through-a-child-gate", "grant-sprint-board", "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first",
+      "grant-reinstated-membership", "grant-kept-match", "dependent-unestablished-writing"] do
     throw <| IO.userError s!"cut G changes the feeds of {gChanged}"
-  let gSends := fun (name : String) (prodIds gIds : List FactId) => do
+  -- What the dependent cut sent, against production, where the dependent cut sent what the read
+  -- does not permit.
+  let gSends := fun (name : String) (depIds gIds : List FactId) => do
     let c ← find name
     let srt := fun (l : List FactId) => l.eraseDups.mergeSort (· ≤ ·)
-    let t := c.spec.withholdForm
-    unless srt (deliver c.spec.feedForm.feeds c.graph c.env) == prodIds && srt (deliver c.spec.grantFeeds c.graph c.env) == gIds &&
-        !withholdsPOn t c.spec.feedForm.feeds c.graph c.env (fun _ => false) do
-      throw <| IO.userError s!"{name}: the dependent cut and cut G do not send {prodIds} and {gIds}"
+    unless srt (deliver (dep c) c.graph c.env) == depIds && srt (deliver c.spec.feedForm.feeds c.graph c.env) == gIds &&
+        !withholdsPOn c.spec.withholdForm (dep c) c.graph c.env (fun _ => false) do
+      throw <| IO.userError s!"{name}: the dependent cut and production do not send {depIds} and {gIds}"
   gSends "grant-sprint-board" [1, 2, 3, 4] [1, 4]
   gSends "grant-catalog" [2, 3] []
   gSends "grant-pure-product-membership-first" [3, 4] []
-  gSends "withhold-product-deleted-document" [2, 3, 4, 5, 6] [2, 3, 4]
-  -- Random reads with grants, on acyclic graphs: G delivers only what the read permits, and a
-  -- replica of its feeds converges.
+  -- The reinstated membership: the dependent cut already withholds here; production sends the
+  -- reinstatement too (5), the state its walk needs to see the grant restored.
+  let c ← find "grant-reinstated-membership"
+  unless (deliver (dep c) c.graph c.env).eraseDups.mergeSort (· ≤ ·) == [2, 3, 4, 6, 7] &&
+      (deliver c.spec.feedForm.feeds c.graph c.env).eraseDups.mergeSort (· ≤ ·) == [2, 3, 4, 5, 6, 7] do
+    throw <| IO.userError "grant-reinstated-membership: the dependent cut and production do not send [2, 3, 4, 6, 7] and [2, 3, 4, 5, 6, 7]"
+  -- Random reads with grants: production passes `withholdPChecks` on every bound read
+  -- (`Specification.isBindable`). This is the part of P that stays checked, not proved. Passing
+  -- both grant refusals is not enough: what a host needs can have a grant written after it,
+  -- which P permits only together and cut G does not carry; each such read measured has a
+  -- product feed, and is refused for it.
   let mut gst : StdGen × Nat := (mkStdGen 23, 0)
   let mut gReads := 0
   for i in [0:120] do
-    let ((s0, gs), g') := (do
-      let s ← if i % 3 == 0 then genFeedSpec else genGrantSpec
-      let mut out := []
-      for k in [0:3] do
-        let g ← genAcyclicGraph s (6 + k) (3, 4) true
-        out := out ++ [(g, ← genEnv s g)]
-      return (s, out)).run gst
+    let (s0, g') := (if i % 3 == 0 then genFeedSpec else genGrantSpec).run gst
     gst := g'
     unless feedReady s0 && (declaredMatches s0.matchList).length ≤ 8 do continue
+    unless s0.isBindable do continue
     gReads := gReads + 1
-    let t := s0.withholdForm
-    let gf := s0.grantFeeds
-    for (g, env) in gs do
-      unless withholdsPOn t gf g env (fun _ => false) do
-        throw <| IO.userError s!"cut G sends what the read does not permit:\n{describeSpecification s0}"
-      unless monotoneHolds s0 g env (fun G => gf.flatMap fun f => (f.tuples G env).flatten) do
-        throw <| IO.userError s!"a replica of cut G's feeds does not converge:\n{describeSpecification s0}"
-  IO.println s!"Cut G: every feed case withheld as permitted; feeds changed only where grants exist; {gReads} random reads with acyclic graphs"
+    unless withholdPChecks s0.withholdForm s0.feedForm.feeds do
+      throw <| IO.userError s!"production fails withholdPChecks on a bound read:\n{describeSpecification s0}"
+  IO.println s!"Cut G: production passes withholdPChecks on every feed case and {gReads} random bound reads; it differs from the dependent cut only where grants exist"
+  -- A bound read's feeds all pass the feed endpoint's check (`Replicator.feed_of_bound`). Placing
+  -- a feed's gate again leaves a gate bound to a gate, which `Specification.grantCtx` reads as a
+  -- gate of the same given; the mutant that does not refuses the sprint board, whose complete
+  -- feed it cuts as a product.
+  let reads := cases.map (fun c => (c.name, c.spec)) ++ establishedCases.filterMap fun c => c.read.map (c.name, ·)
+  unless reads.all (fun (_, s) => bindableWith Specification.grantCtx s == s.isBindable) do
+    throw <| IO.userError "bindableWith no longer restates Specification.isBindable"
+  if (← reportMutants "feed endpoint" [("grantCtx: a gate bound to a gate is not a gate",
+      (reads.filter fun (_, s) => bindableWith gateOnlyCtx s != s.isBindable).map (·.1))]) != 0 then
+    throw <| IO.userError "a feed endpoint mutant is not caught"
   unless withholdLeaks.all ((cases.map (·.name)).contains ·) do
     throw <| IO.userError "a known production leak names no feed case"
   -- A given excluded by its condition: through the gate, the gate's condition guards every

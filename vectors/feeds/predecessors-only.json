@@ -26,6 +26,7 @@
    "dependentFeeds": true},
   "withholdSends":
   {"ownFeeds": [], "feeds": [], "feedFormFeeds": [], "dependentFeeds": []},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[0]],
@@ -35,6 +36,8 @@
   "permitted": [0, 1],
   "ownFeeds": [],
   "hosted": true,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [],
   "grantFeeds": [],
   "feeds": [],

@@ -107,7 +107,11 @@ theorem covers them), the deep `isWellFormed` of `well-formed.ts`,
 `isRootedDeep` (`writings.ts`: every match at any depth has a path
 condition, jinaga-spec#101), `isConnectedEach` of the placed form, and every
 feed of its feed form joined, and no two givens sharing a name
-(`givensNamedOnce`) (RR-1, `bound`, `isBindable`). A user query is
+(`givensNamedOnce`), and of its feed form each grant written before what it
+grants and none on its host (`isFeedBindable`, which the feed endpoint and
+the stream ask of a feed, `feedBound`); a read asks the same of each of its
+feeds too, so the feed endpoint serves every feed of a bound read (RR-1,
+`bound`, `isBindable`, jinaga-spec#165 T18b). A user query is
 run, not cut: it asks the same without the feeds (`runnable`). `confirms`, in `content-proof.ts`, the
 port of `Proof.confirms` (RR-4), binds the fact to each projected label, pins
 it with `reorderInverse`'s `__f` and looks for a solution, with a port of the

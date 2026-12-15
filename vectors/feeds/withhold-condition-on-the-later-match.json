@@ -46,6 +46,7 @@
    "feeds": [1, 2, 3],
    "feedFormFeeds": [1, 2],
    "dependentFeeds": [1, 2, 3]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [],
@@ -276,6 +277,8 @@
        "labelRight": "a"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
   "hosted": false,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [1, 2],
   "grantFeeds":
   [{"text":

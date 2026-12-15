@@ -308,9 +308,11 @@ structure Cut where
 
 /-- The cut of a unit `m` of a level, after the partial feed `P`, with the
 level's context `X` and its matches before the unit `before`: the context,
-the matches of `P` that the seed needs declare, and the unit's own. -/
-def Cut.unit (X P before : List Match) (m : Match) : Cut :=
-  ⟨holdersOf [m], [], m,
+the matches of `P` that the seed needs declare, and the unit's own. `host`
+is what the cut is taken at: the unit, or the unit naming its grants
+(`Cutting.hostOf`). -/
+def Cut.unit (X P before : List Match) (m host : Match) : Cut :=
+  ⟨holdersOf [m], [], host,
     fun seed => X ++ P.filter (fun x => (declaredMatches (needed seed before)).contains x.unknown.name) ++ level [m]⟩
 
 /-- A condition's state, on a feed. -/
@@ -350,6 +352,85 @@ needs only through its other negative conditions. -/
 def Cut.ownFeed (c : Cut) (N : List Match) : List Match :=
   c.feedAt (Cut.seed c.host (N :: c.held.map (·.2.1)))
 
+/-! ## Grants (jinaga-spec#165, T18)
+
+A partner of a condition's host, another match of its level that the host
+does not need, is a *grant* of the host when it joins a given that the host
+and the matches it needs do not reach, and does not need the host. A gate, a
+match bound to a given by a bare path (`x: T [x = g]`, placement's form of a
+condition on a given), counts as its given. When two matches each join a
+given the other does not, a *pure product*, the one written first is the
+grant. Cut at its grants (`Cutting.grant`), an excluding feed holds them,
+with what they need and the states of their conditions: *a grant travels
+with what it grants* (`docs/status.md`). -/
+
+/-- The givens of a form, and each gate with the given it is bound to. -/
+structure GrantCtx where
+  givens : List Name
+  gates : List (Name × Name)
+deriving DecidableEq
+
+mutual
+  /-- Every match of the list, each followed by those of its conditions at
+  any depth, in the order they are written. -/
+  def deepMatches : List Match → List Match
+    | [] => []
+    | .mk u cs :: rest => .mk u cs :: (deepConditions cs ++ deepMatches rest)
+
+  def deepConditions : List Condition → List Match
+    | [] => []
+    | .path _ :: cs => deepConditions cs
+    | .existential _ ms :: cs => deepMatches ms ++ deepConditions cs
+end
+
+/-- The givens and gates of `s`, its gates read from every match at every
+depth: the top level, inside conditions, and in each child specification
+(`Projection.paths`). A match bound by a bare path to an earlier gate is a
+gate of that gate's given: placing a feed's gate onto its given again leaves
+such a chain (`Specification.placeGivens`), and a developer can write one in
+any level. Its forms are renamed apart (`withDistinctLabels`), so a gate's
+label names it alone, wherever it is declared. -/
+def Specification.grantCtx (s : Specification) : GrantCtx :=
+  let gs := s.given.map (·.name)
+  { givens := gs
+    gates := (deepMatches (s.matchList ++ (s.projection.paths.map (·.1)).flatten)).foldl (fun gates m => match m.paths.conditions with
+      | [.path pc] =>
+        if !(pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty) then gates
+        else if gs.contains pc.labelRight then gates ++ [(m.unknown.name, pc.labelRight)]
+        else match gates.lookup pc.labelRight with
+          | some g => gates ++ [(m.unknown.name, g)]
+          | none => gates
+      | _ => gates) [] }
+
+/-- The givens the path conditions of `ms` join, a gate counting as its given. -/
+def GrantCtx.reach (k : GrantCtx) (ms : List Match) : List Name :=
+  ((level ms).flatMap (·.conditions)).filterMap fun
+    | .path pc => if k.givens.contains pc.labelRight then some pc.labelRight else k.gates.lookup pc.labelRight
+    | _ => none
+
+/-- The matches of the level `L` written before `m`. -/
+def beforeIn (L : List Match) (m : Match) : List Match := L.takeWhile (·.unknown.name != m.unknown.name)
+
+/-- `p` joins a given that `m` and the matches it needs do not reach, and
+does not need `m`. -/
+def GrantCtx.joinsOther (k : GrantCtx) (L : List Match) (m p : Match) : Bool :=
+  let hr := k.reach (needed m (beforeIn L m) ++ [m])
+  (k.reach [p]).any (!hr.contains ·) && !(needed p (beforeIn L p)).any (·.unknown.name == m.unknown.name)
+
+/-- **The grants of `m` in its level `L`**: the matches other than `m` and
+those it needs that join a given it does not reach; of two that each join a
+given the other does not, the one written first is the grant. -/
+def GrantCtx.grants (k : GrantCtx) (L : List Match) (m : Match) : List Match :=
+  let nd := (needed m (beforeIn L m)).map (·.unknown.name)
+  L.filter fun p => p.unknown.name != m.unknown.name && !nd.contains p.unknown.name && k.joinsOther L m p &&
+    (!k.joinsOther L p m || (beforeIn L m).any (·.unknown.name == p.unknown.name))
+
+/-- The match `m`, naming each of `gs` in a path condition: what a cut is
+taken at so that it holds `gs` and what they need, as if `m` needed them.
+Only `needed` reads it; no feed holds it. -/
+def Match.withGrants (m : Match) (gs : List Match) : Match :=
+  .mk m.unknown (m.conditions ++ gs.map fun p => .path ⟨[], p.unknown.name, []⟩)
+
 /-- Where an excluding feed is cut. -/
 inductive Cutting where
   /-- At the whole feed so far, as the specification is written (`writtenFeeds`). -/
@@ -359,6 +440,10 @@ inductive Cutting where
   /-- At what its condition's own paths need (`Cut.ownFeed`, `ownFeeds`): a
   candidate (jinaga-spec#165 T16), not production. -/
   | own
+  /-- At what its condition depends on and at the host's grants written
+  before it, with the states of their conditions (cut G, jinaga-spec#165
+  T18b): production. `k`: the form's givens and gates. -/
+  | grant (k : GrantCtx)
 deriving DecidableEq
 
 /-- The excluding feed at the condition `N` of the partial feed `Q`, with the
@@ -367,6 +452,23 @@ def cutAt : Cutting → Cut → List Match → List Match → List Match
   | .written, _, Q, _ => Q
   | .dependent, c, _, _ => c.feed
   | .own, c, _, N => c.ownFeed N
+  | .grant _, c, _, _ => c.feed
+
+/-- What the cut of the unit `m`, after `before` in its level, is taken
+at: the unit, or, cut at its grants, the unit naming its grants written
+before it. Whether a match before `m` is a grant of it reads only the
+matches up to `m`, so a grant written after `m` is not named. -/
+def Cutting.hostOf : Cutting → List Match → Match → Match
+  | .grant k, before, m => m.withGrants (k.grants (before ++ [m]) m)
+  | _, _, m => m
+
+/-- The matches of a level before a unit, as its cut reads them to decide
+what the cut keeps (`Cut.unit`): as written, or, cut at its grants, each
+naming its own grants (`Cutting.hostOf`). So a cut that keeps a match keeps
+its grants with their states too, and the filter of that match's condition
+is backed by an excluding feed the cut holds the prefix of. -/
+def Cutting.hostsOf (dep : Cutting) (L : List Match) : List Match :=
+  L.mapIdx fun i x => dep.hostOf (L.take i) x
 
 /-- The cut after the next condition, in the state `st`. -/
 def Cut.next (c : Cut) (ns : List Match) (st : Option (List Match)) : Cut :=
@@ -388,7 +490,7 @@ mutual
     | [] => k P
     | m :: rest =>
       negFeeds dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest)
-        (Cut.unit X P before m)
+        (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m))
         (P ++ level [m]) (negativesOf [m])
   termination_by ms => (sizeOf ms, 0)
   decreasing_by level_decreasing

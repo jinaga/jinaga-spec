@@ -67,6 +67,7 @@
    "feeds": [2, 3, 4, 5],
    "feedFormFeeds": [2, 3, 4],
    "dependentFeeds": [2, 3, 4]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
   "results": [],
@@ -568,6 +569,8 @@
      [{"label": {"type": "Company", "name": "c"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [2, 3, 4],
   "grantFeeds":
   [{"text":

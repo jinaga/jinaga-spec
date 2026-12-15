@@ -199,16 +199,87 @@ const cutOwnFeed = (c: Cut, N: Match[]): Match[] =>
 export const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut =>
     ({ ...c, holders: c.holders.slice(1), states: [...c.states, [(c.holders[0] ?? ["", []])[0], ns, restored]] });
 
+/* ---------------- Grants (jinaga-spec#165, T18) ---------------- */
+
+/** The givens of a form, and each gate with the given it is bound to (`GrantCtx`). */
+export type GrantCtx = { givens: string[]; gates: [string, string][] };
+
+/** Every match of `ms`, each followed by those of its conditions at any depth (`deepMatches`). */
+const deepMatches = (ms: Match[]): Match[] =>
+    ms.flatMap(m => [m, ...m.conditions.flatMap((c: any) => c.type === "existential" ? deepMatches(c.matches) : [])]);
+
+/** The match lists of each path from the projection to a child specification (`Projection.paths`, first components). */
+const projectionPaths = (p: Specification["projection"]): Match[][] =>
+    [[], ...children(p).flatMap(c => projectionPaths(c.projection).map(x => [...c.matches, ...x]))];
+
+/** The givens and gates of `s`, its gates read from every match at every depth (`Specification.grantCtx`). */
+export const grantCtx = (s: Specification): GrantCtx => {
+    const givens = s.given.map(g => g.label.name);
+    const gates: [string, string][] = [];
+    for (const m of deepMatches([...s.matches, ...projectionPaths(s.projection).flat()])) {
+        const cs = paths(m).conditions;
+        if (cs.length !== 1) continue;
+        const pc = cs[0] as any;
+        if (pc.type !== "path" || pc.rolesLeft.length !== 0 || pc.rolesRight.length !== 0) continue;
+        // A match bound to an earlier gate is a gate of that gate's given.
+        const g = givens.includes(pc.labelRight) ? pc.labelRight : gates.find(([x]) => x === pc.labelRight)?.[1];
+        if (g !== undefined) gates.push([m.unknown.name, g]);
+    }
+    return { givens, gates };
+};
+
+/** The givens the path conditions of `ms` join, a gate counting as its given (`GrantCtx.reach`). */
+export const reach = (k: GrantCtx, ms: Match[]): string[] =>
+    level(ms).flatMap(m => m.conditions).flatMap((c: any) => {
+        if (c.type !== "path") return [];
+        if (k.givens.includes(c.labelRight)) return [c.labelRight];
+        const gate = k.gates.find(([n]) => n === c.labelRight);
+        return gate ? [gate[1]] : [];
+    });
+
+/** The matches of the level `L` written before `m` (`beforeIn`). */
+export const beforeIn = (L: Match[], m: Match): Match[] => {
+    const i = L.findIndex(x => x.unknown.name === m.unknown.name);
+    return i < 0 ? L : L.slice(0, i);
+};
+
+/** `p` joins a given that `m` and the matches it needs do not reach, and does not need `m` (`GrantCtx.joinsOther`). */
+const joinsOther = (k: GrantCtx, L: Match[], m: Match, p: Match): boolean => {
+    const hr = reach(k, [...needed(m, beforeIn(L, m)), m]);
+    return reach(k, [p]).some(n => !hr.includes(n)) && !needed(p, beforeIn(L, p)).some(x => x.unknown.name === m.unknown.name);
+};
+
+/** The grants of `m` in its level `L` (`GrantCtx.grants`). */
+export const grants = (k: GrantCtx, L: Match[], m: Match): Match[] => {
+    const nd = needed(m, beforeIn(L, m)).map(x => x.unknown.name);
+    return L.filter(p => p.unknown.name !== m.unknown.name && !nd.includes(p.unknown.name) && joinsOther(k, L, m, p) &&
+        (!joinsOther(k, L, p, m) || beforeIn(L, m).some(x => x.unknown.name === p.unknown.name)));
+};
+
+/** The match `m`, naming each of `gs` in a path condition (`Match.withGrants`): only `needed` reads it. */
+const withGrants = (m: Match, gs: Match[]): Match => ({
+    unknown: m.unknown,
+    conditions: [...m.conditions, ...gs.map((p): Condition => ({ type: "path", rolesLeft: [], labelRight: p.unknown.name, rolesRight: [] } as any))],
+});
+
 /**
  * Where an excluding feed is cut (`Cutting`): at the whole feed so far, as
- * written; at what its condition depends on; or at what its condition's own
- * paths need (a candidate, jinaga-spec#165 T16).
+ * written; at what its condition depends on; at what its condition's own
+ * paths need (a candidate, jinaga-spec#165 T16); or at what it depends on and
+ * at the host's grants written before it (cut G, T18b).
  */
-export type Cutting = "written" | "dependent" | "own";
+export type Cutting = "written" | "dependent" | "own" | { grant: GrantCtx };
 
 /** The excluding feed at `ns` before its level (`cutAt`). */
 const cutAt = (dep: Cutting, c: Cut, Q: Match[], ns: Match[]): Match[] =>
-    dep === "written" ? Q : dep === "dependent" ? cutFeed(c) : cutOwnFeed(c, ns);
+    dep === "written" ? Q : dep === "own" ? cutOwnFeed(c, ns) : cutFeed(c);
+
+/** What the cut of the unit `m`, after `before`, is taken at (`Cutting.hostOf`). */
+export const hostOfCut = (dep: Cutting, before: Match[], m: Match): Match =>
+    typeof dep === "object" ? withGrants(m, grants(dep.grant, [...before, m], m)) : m;
+
+/** The matches before a unit, each as its cut is taken at (`Cutting.hostsOf`). */
+export const hostsOfCut = (dep: Cutting, L: Match[]): Match[] => L.map((x, i) => hostOfCut(dep, L.slice(0, i), x));
 
 /*
  * The walk (`levelWalk`, `negWalk`, `projectionWalk`, JinagaSpec/Walk.lean):
@@ -243,11 +314,12 @@ function* levelWalk(dependent: Cutting, k: Walk, kg: boolean, X: Match[], P: Mat
     if (matches.length === 0) { yield* k(P); return; }
     const [m, ...rest] = matches;
     counter.built++;
+    const hosts = hostsOfCut(dependent, before);
     const baseOf = (seed: Match): Match[] => {
-        const keep = needed(seed, before).flatMap(h => declaredMatches([h]));
+        const keep = needed(seed, hosts).flatMap(h => declaredMatches([h]));
         return [...X, ...P.filter(x => keep.includes(x.unknown.name)), ...level([m])];
     };
-    const cut: Cut = { holders: holdersOf([m]), states: [], host: m, baseOf };
+    const cut: Cut = { holders: holdersOf([m]), states: [], host: hostOfCut(dependent, before, m), baseOf };
     yield* negWalk(dependent, Q => levelWalk(dependent, k, kg, X, Q, [...before, m], rest), kg || deepWalks(rest), cut, [...P, ...level([m])], negativesOf([m]));
 }
 

@@ -46,16 +46,16 @@ theorem tuples_tupleSpec (s : Specification) (g : Graph) (env : Env) :
 
 /-- A bound feed's `tupleSpec` is well formed: it has the feed's givens and
 matches, which its first descendant checks, and projects only its unknowns. -/
-theorem isWellFormed_tupleSpec {f : Proof} (hb : f.bound = true) : isWellFormed f.spec.tupleSpec = true := by
+theorem isWellFormed_tupleSpec {f : Proof} (hb : f.feedBound = true) : isWellFormed f.spec.tupleSpec = true := by
   have hd : { f.spec with matchList := f.spec.matchList ++ [] } ∈ f.spec.descendants :=
     List.mem_map.2 ⟨([], f.spec.projection), by rw [Projection.paths]; exact List.mem_cons_self, rfl⟩
-  have := List.all_eq_true.1 (by simp_all [Proof.bound, Specification.isBindable] : isWellFormedDeep f.spec = true) _ hd
+  have := List.all_eq_true.1 (by simp_all [Proof.feedBound, Specification.isFeedBindable] : isWellFormedDeep f.spec = true) _ hd
   simp only [isWellFormed, Bool.and_eq_true, List.append_nil] at this ⊢
   exact ⟨this.1, by simpa [Specification.tupleSpec, Projection.labels, Component.labels] using
     fun x hx => Or.inr ⟨x, hx, rfl⟩⟩
 
 /-- **The tuples stand** when `tuplesMayChange` does not flag the batch. -/
-theorem tuples_stable {f : Proof} (hb : f.bound = true) (hf : Fresh g B) (h : f.tuplesMayChange g B = false) (t : List FactId) :
+theorem tuples_stable {f : Proof} (hb : f.feedBound = true) (hf : Fresh g B) (h : f.tuplesMayChange g B = false) (t : List FactId) :
     t ∈ f.spec.tuples (g ++ B) (f.spec.bindGivens f.givens) ↔ t ∈ f.spec.tuples g (f.spec.bindGivens f.givens) := by
   simp only [Proof.tuplesMayChange, Bool.or_eq_false_iff, Bool.not_eq_false', List.isEmpty_iff,
     List.any_eq_false, Bool.not_eq_true] at h
@@ -78,7 +78,7 @@ theorem feed_wakes {P : Policy} {r r' : Replicator} {u : Option User} {f : Proof
     (hs : r'.store = r.store ++ B) (hd : ¬ (r'.feed P u f).Same (r.feed P u f)) :
     P.wakesFeed r.store B u f = true := by
   refine Classical.byContradiction fun hw => hd ?_
-  cases hb : f.bound
+  cases hb : f.feedBound
   · simp [Replicator.feed, hb, FeedResponse.Same]
   simp only [Bool.not_eq_true, Policy.wakesFeed, hb, Bool.true_and, Bool.or_eq_false_iff] at hw
   simp only [Replicator.feed, hb, Bool.not_true, Bool.false_eq_true, ite_false, hs,

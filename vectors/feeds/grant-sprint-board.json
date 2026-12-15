@@ -51,7 +51,7 @@
   {"type": "Freeze", "predecessors": [{"role": "sprint", "id": 1}], "id": 4}],
  "givens": {"s": 1, "p": 0},
  "expected":
- {"withholdsP": {"grantFeeds": true, "feedFormFeeds": false},
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
   "withholds":
   {"ownFeeds": true,
    "feeds": true,
@@ -60,8 +60,9 @@
   "withholdSends":
   {"ownFeeds": [2, 3, 4],
    "feeds": [],
-   "feedFormFeeds": [1, 2, 3, 4],
+   "feedFormFeeds": [1, 4],
    "dependentFeeds": [2, 3, 4]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
   "results": [],
@@ -373,6 +374,8 @@
      [{"label": {"type": "Project", "name": "p"}, "conditions": []},
       {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]}}],
   "hosted": false,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [1, 4],
   "grantFeeds":
   [{"text":
@@ -394,17 +397,11 @@
          "labelRight": "s"}]}],
      "given": [{"label": {"type": "Sprint", "name": "s"}, "conditions": []}]}},
    {"text":
-    "(p: Project, s: Sprint) {\n    t: Task [\n        t->project: Project = p\n    ]\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
+    "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
     "specification":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Task", "name": "t"},
-       "conditions":
-       [{"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
-         "labelRight": "p"}]},
-      {"unknown": {"type": "Sprint", "name": "given"},
+     [{"unknown": {"type": "Sprint", "name": "given"},
        "conditions":
        [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "s"},
         {"type": "existential",
@@ -426,6 +423,12 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
          "labelRight": "given"}]},
+      {"unknown": {"type": "Task", "name": "t"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"}]},
       {"unknown": {"type": "Done", "name": "d"},
        "conditions":
        [{"type": "path",

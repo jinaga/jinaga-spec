@@ -423,7 +423,7 @@ def establishedCases : List EstablishedCase := [
     read := some productOnlyWhenCut
     placed := true },
   { name := "sibling-conditions-swapped-rule"
-    description := "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the feed forms are not reorderings of each other: `Rule.shares_read_reorders` does not apply. The read is admitted all the same, through the renaming, which is checked, not proved."
+    description := "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the feed forms are not reorderings of each other: `Rule.sharesBy_read_reorders` does not apply. The read is admitted all the same, through the renaming, which is checked, not proved."
     rule := { share := siblingConditionsSwapped, user := none }
     read := some siblingConditionsShareName
     placed := true },
@@ -435,12 +435,12 @@ def establishedCases : List EstablishedCase := [
     catches := ["placement: place neither the rule nor the read", "placement: place the read only",
       "placement: place the rule only"] },
   { name := "placement-sprint-board-plan-last"
-    description := "The sprint board with the plan written last (jinaga-spec#165 T14, example 1'). The freeze's earliest binder within the level is the task, the first match, so `Specification.place` leaves it there and its feed is still the product {t, f}. Cut as written the freeze's feed is that product too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admits it: a read the switch gains."
+    description := "The sprint board with the plan written last (jinaga-spec#165 T14, example 1'). The freeze's earliest binder within the level is the task, the first match, so `Specification.place` leaves it there and its feed is still the product {t, f}. Cut as written the freeze's feed is that product too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admitted it, a read the switch gained. Since cut G (jinaga-spec#165 T18b) it is refused again: the plan joins the sprint, which the task does not reach, so it is a grant of the task, written after it (`isGrantsBefore`). Written plan first, it is admitted (`placement-sprint-board`)."
     rule := { share := sprintBoard true, user := none }
     read := some (sprintBoard true)
     placed := true },
   { name := "placement-sprint-board-archived"
-    description := "The sprint board with a second condition on a given: the project unarchived (jinaga-spec#165 T14). Placed onto the givens, the archive goes to a gate bound to the project and the freeze to one bound to the sprint, and the read is admitted. One gate for both, bound to the project, would hold the freeze's feed {gate, f} with the gate on the project and the freeze on the sprint: a product."
+    description := "The sprint board with a second condition on a given: the project unarchived (jinaga-spec#165 T14). Placed onto the givens, the archive goes to a gate bound to the project and the freeze to one bound to the sprint. Cut at what each condition depends on, the read was admitted. Cut G (jinaga-spec#165 T18b) refuses it: the project's gate joins a given the sprint's gate does not, so it is a grant of the sprint's gate, and the freeze's feed {project gate, sprint gate, f} joins the two gates by nothing, a product no rule establishes and the feed endpoint refuses. One gate for both, bound to the project, would hold the freeze's feed {gate, f} with the gate on the project and the freeze on the sprint: a product too, so the decision no longer tells the two placements apart; the placed form (`placedRead`) does."
     rule := { share := sprintBoard false true, user := none }
     read := some (sprintBoard false true)
     placed := true },
@@ -460,7 +460,7 @@ def establishedCases : List EstablishedCase := [
     read := some (catalog false)
     placed := true },
   { name := "placement-catalog-product-first"
-    description := "The catalog with the product written first (jinaga-spec#165 T14, example 3'). As for the sprint board with the plan last, `Specification.place` leaves the verification on the product, and the verification's feed is that product cut as written too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admits it: a read the switch gains."
+    description := "The catalog with the product written first (jinaga-spec#165 T14, example 3'). As for the sprint board with the plan last, `Specification.place` leaves the verification on the product, and the verification's feed is that product cut as written too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admitted it, a read the switch gained. Since cut G (jinaga-spec#165 T18b) it is refused again: the membership joins the customer, which the product does not reach, so it is a grant of the product, written after it (`isGrantsBefore`). Written membership first, it is admitted (`placement-catalog`)."
     rule := { share := catalog true, user := none }
     read := some (catalog true)
     placed := true },
@@ -568,7 +568,7 @@ def establishedCases : List EstablishedCase := [
     read := some flaggedPairBoth
     catches := ["read: admit at the first shared feed"] },
   { name := "repeated-condition-reordered"
-    description := "The rule with `linkedFromA` and then `linkedFromB`, one condition written from either end, and the same rule with the two in the other order (`rewritten`, the reviewer's counterexample on jinaga-spec#147). Each is collapsed as written (`Specification.feedForm`), so each keeps the copy written first, and the two orders have different established feeds, of the same feed keys (`rewrittenSameKeys`); the read with `linkedFromA` once is admitted under both. Until jinaga-spec#165 T15 the share's normal form was collapsed, and the two had the same established feeds; that a reordering keeps the keys is proved for reorderings of the feed form (`Specification.feeds_reorders`), and is checked here."
+    description := "The rule with `linkedFromA` and then `linkedFromB`, one condition written from either end, and the same rule with the two in the other order (`rewritten`, the reviewer's counterexample on jinaga-spec#147). Each is collapsed as written (`Specification.feedForm`), so each keeps the copy written first, and the two orders have different established feeds, of the same feed keys (`rewrittenSameKeys`); the read with `linkedFromA` once is admitted under both. Until jinaga-spec#165 T15 the share's normal form was collapsed, and the two had the same established feeds; that a reordering keeps the keys is proved of the dependent cut for reorderings of the feed form (`Specification.feedsBy_reorders`), and is checked here, of production's cut G too (jinaga-spec#165 T18b), which keeps it except on a pure product."
     rule := { share := unlinkedDocuments [linkedFromA, linkedFromB], user := none }
     rewritten := some (unlinkedDocuments [linkedFromB, linkedFromA])
     read := some (unlinkedDocuments [linkedFromA]) },

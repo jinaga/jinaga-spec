@@ -36,6 +36,7 @@
    "feeds": [0, 1, 2],
    "feedFormFeeds": [0, 1, 2],
    "dependentFeeds": [0, 1, 2]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1], [2]],
@@ -105,6 +106,8 @@
      "given":
      [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [0, 1, 2],
   "grantFeeds":
   [{"text":

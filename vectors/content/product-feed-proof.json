@@ -483,4 +483,4 @@
  "name": "product-feed-proof",
  "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
  "description":
- "The proof's specification, a group's documents beside a user's authors' comments, is well formed, connected and rooted, placed onto its givens or not. But the feed of the comments' retractions holds the document and the comment without the credit that joins them: a product, which no rule establishes (`Rule.feeds`). The proof is refused with 400 (`Proof.bound`, jinaga-spec#165 T15b)."}
+ "The proof's specification, a group's documents beside a user's authors' comments, is well formed, connected and rooted, placed onto its givens or not. But the feed of the comments' retractions holds the document and the comment without the credit that joins them: a product, which no rule establishes (`Rule.feeds`). The proof is refused with 400 (`Proof.bound`, jinaga-spec#165 T15b). That feed, placed as a feed of its own, is not connected either, so the feed endpoint would refuse it too (`Specification.isFeedBindable`): a mutant that skips the joined check is still refused here, and `joined-through-negation-proof` catches it."}

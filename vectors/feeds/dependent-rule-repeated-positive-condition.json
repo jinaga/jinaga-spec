@@ -49,6 +49,7 @@
    "feeds": [1, 2],
    "feedFormFeeds": [1, 2],
    "dependentFeeds": [1, 2]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1]],
@@ -142,6 +143,8 @@
      "given":
      [{"label": {"type": "Project", "name": "p"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [1, 2],
   "grantFeeds":
   [{"text":

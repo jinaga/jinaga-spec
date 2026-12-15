@@ -88,6 +88,7 @@
    "feeds": [1, 2, 3, 5],
    "feedFormFeeds": [1, 2, 3, 5],
    "dependentFeeds": [1, 2, 3, 5]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[2], [5]],
@@ -394,6 +395,8 @@
          "labelRight": "p1"}]}],
      "given": [{"label": {"type": "R", "name": "p1"}, "conditions": []}]}}],
   "hosted": false,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [1, 2, 3, 5],
   "grantFeeds":
   [{"text":

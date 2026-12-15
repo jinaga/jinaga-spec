@@ -8444,6 +8444,134 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
     fact after its predecessors. Counts quoted earlier for the rewrite
     screens included cyclic graphs; `genAcyclic` replaces it for these
     screens (sprint board 90, plan rewrite 70, freeze through the plan 15).
+* **Production is cut G; two writings of a grant are refused (jinaga-spec#165
+  T18b, `docs/tiers.md`).** The user restated P (option (a)): a host's
+  witness context binds what its cut-G host needs, its grants, the grants of
+  the matches it needs, and what those need: *a grant travels with what it
+  grants*, applied down the chain. `withholdsP_of_checks` is re-proved for
+  it, and production passes `withholdPChecks` on every feed case that passes
+  `isGrantsBefore` and on 304 of 304 random reads that pass both refusals.
+  That every cut-G feed passes is checked, not proved. The user refused a
+  grant written after what it grants (`isGrantsBefore`, `grantAfter`;
+  2 established, 3 probe C and 11 family reads lost) and a grant written as a
+  positive condition on its host (`isGrantsOutside`, `grantInside`; 0, 1 and
+  3 lost), in `Proof.bound` and `Rule.check`. `Specification.feeds`,
+  `Rule.cut` and `Rule.feeds` are now cut G, a rule keeping its joined
+  feeds. Every production theorem is re-established except two, deleted
+  and recorded: order (`feeds_reorders`, `shares_read_reorders`;
+  `Policy.shares_read` now takes equal feed forms) and theorem 5 (checked
+  on the feed vectors).
+  - *Grant products: served, then refused (rule C).* The first version
+    served a feed of cut G that is a product only because it carries a
+    grant. On `sprint-board-archived-placed` that served the read and then
+    refused its freeze's feed at `/feeds`, which asks the feed to be bound.
+    Rule C refuses every product feed, on both sides, so that read is
+    refused at the read, 400. Beyond the two grant refusals it costs 1
+    established read (`placement-sprint-board-archived`) and 1 probe C read
+    (`rand4.104`). `isJoined` already counts a given both name as a join, so
+    the candidate that does (option B) is rule C.
+  - *Order is false of cut G even with every feed joined.*
+    `grant-pure-product-membership-first` and `-document-first` are both
+    bound under rule C, joined through the organization both name, and
+    neither's rule shares the other's read.
+  - *A gate bound to a gate was not a gate.* The feed endpoint places each
+    feed again, which can bind a gate to a gate; `grantCtx` did not count
+    it, so `sprint-board-placed`'s complete feed was a product when re-cut
+    and refused at `/feeds`. `grantCtx` now reads such a match as a gate of
+    the first gate's given.
+  - *A bound read with a feed the endpoint refuses* (decided). 1 of 439
+    bound probe C reads and 7 of 126 bound family reads had a feed that,
+    placed and cut as a read of its own, has a product feed or a grant
+    written after its host; the dependent cut had none. The user chose to
+    refuse such reads: `Specification.isBindable` asks each feed's
+    `isFeedBindable`, the check `/feeds` makes, and
+    `Replicator.feed_of_bound` proves `/feeds` refuses no feed of a bound
+    read. Cost: those 8 reads (`docs/tiers.md`, T18b). Negative vector
+    `feed-not-bindable-proof`.
+  - *P followed the cut* (found in review, fixed). The first restatement
+    of P took what a host needs from cut G's `hostOf`, which names only
+    grants written before the host, so P permitted the leak on
+    `withhold-product-deleted-document` (`permitted` `[0, …, 6]`) and
+    `withholdPChecks` held on every vector. `GrantCtx.hostNeeds` now reads
+    the host's grants from the whole level, and what they need and grant,
+    transitively; it reads no cut. P fails there again, as at T18, and the
+    read is refused (`isGrantsBefore`). On
+    `withhold-revoked-grant-on-the-match` P holds, as at T18: the access is
+    inside a condition, not a grant of the level; the refusal
+    (`isGrantsOutside`) closes it.
+  - *The check for P fails on one bound read* (open). On probe C,
+    `withholdPChecks` fails on `rand5.17`, a bound read: a grant of the host
+    sits in the prefix of a restoration whose match has a positive and a
+    negative condition, and the restoring feed is not backed. The dependent
+    cut fails the check too, and `withholdsPOn` finds no failure on 3,000
+    random graphs. Every bound feed case, established read and random grant
+    read passes. Smallest form in `docs/tiers.md`, T18b.
+  - *`isGrantsBefore` stopped at the child specifications* (found in review,
+    fixed). The walk cuts restorations at every depth with `hostOf` too; a
+    restore with its own negative condition beside a membership written
+    after it was refused only by the feed endpoint's check. Both refusals
+    now read every level the walk cuts (`restorationLevels`); negative
+    vectors `grant-after-in-restoration-proof`,
+    `rule-grant-after-in-restoration`. No measured read changes column.
+  - *Nested hosts and gates below the top level* (found in the review of
+    #186, fixed). `isGrantsOutside` asked only of the unit's own match, so
+    a grant inside a positive condition beside a nested host's negative
+    condition escaped it, and a bound read sent a revoked user the
+    document's details (`withhold-revoked-grant-beside-a-nested-host`). And
+    `grantCtx` read gates from the top level only, so a grant reached
+    through a gate in a child specification was missed by the cut, P and
+    the refusals alike (`grant-through-a-child-gate`). Both fixed in Lean
+    and the port; the nested-host refusal costs 3 more family reads
+    (`fam2.44`, `fam5.42`, `fam6.13`); `docs/tiers.md`, T18b.
+  - *The content generator's rewrite check never ran.* `contentVector`
+    guarded `contentRewriteHolds` with `panic!` in pure code, which the
+    compiled generator did not report; it now throws. It found one case,
+    `rule-feed-not-joined`, whose fact read differs by the rule's order
+    under cut G (a pure product); the vector no longer carries that read.
+  - *jinaga.js divergences* (`jinaga-conformance` probe). jinaga.js accepts
+    both refused writings: `validateSpecification` and `wellFormedErrors`
+    accept `grant-written-after-proof` and `grant-on-host-proof`, and nothing
+    in its rule loading refuses them. On `withhold-product-deleted-document`
+    its `buildFeeds` cuts as written and its first feed,
+    `(c: Company) { p, d, y: Deleted }`, sends the project, the document and
+    its deletion to any reader, [2, 5, 6], as the written cut does. Not filed.
+* **T18's screened cut G did not converge; T18b carries grants in the walk's
+  states (jinaga-spec#165 T18b, `docs/tiers.md`).** T18's G filtered a
+  grant by its negative conditions' levels. A membership revoked and
+  reinstated was then filtered out, and the document's deletion never
+  reached a replica holding the document (`grant-reinstated-membership`).
+  The T18 random screen missed it because its graphs were too small; with
+  larger graphs, 4 of 3,000 reads failed. T18b's G (`Cutting.grant`) takes
+  each cut at the unit naming its grants written before it, so `needed`
+  keeps them in the walk's own states. The matches before the unit name
+  theirs too. Without that, the page fails (`grant-kept-match`). A grant
+  written after its host is not held. `isGrantsBefore` decides the
+  developer's rule, *write a grant before what it grants*. A refusal on it
+  would lose 2 established reads, 3 of probe C's 444, and 11 of the family
+  probe's 182 reads. Proved of G: cover, monotone cover, the page, hosted
+  deferral, canonical feeds and nodup, a tier's feeds linked, and
+  `Rule.grantShares_read` (`Proofs/Grant.lean`). Order is false of G (the
+  pure-product pair). Production since the next entry.
+  - *P is false of G as T18 states it (`grant-kept-match`).* With no
+    revocation and no deletion, the hiding's feed sends the live membership,
+    a grant of the document the comment needs, which no context of what the
+    read permits binds. The random screen missed it. `withholdsP_of_checks`
+    proves P of feeds that pass `withholdPChecks`; G passes it on every other
+    feed case and every established read under `isGrantsBefore`. Letting a
+    witness context bind its host's cut-G closure (the grants of the matches
+    it needs too) makes the check pass everywhere; it changes the statement,
+    so it waits for a decision.
+  - *A refusal of a grant written as a positive condition on its host*
+    (`isGrantsOutside`, measured, not enforced) loses no established read, 1
+    of probe C (`withhold-revoked-grant-on-the-match`) and 3 of the family.
+  - *Rejected: reordering grants first.* In the written order, pure products
+    can make a cycle of grants, and no theorem says a reorder keeps a read's
+    results.
+  - *`withhold-revoked-grant-on-the-match` cannot be closed in G.* Guarding
+    the deletion by the revocation, while the revocation's feed is guarded
+    by the deletion, sends neither when both happen, so convergence fails.
+    Unguarding the revocation breaks deferral. The plan is to refuse that
+    writing.
 * **A cut whose excluding feeds guard each other does not converge (T18,
   rejected designs).** Fix B, a new production cut, was screened in two
   forms: B', an excluding feed holds every partner with its states, and W,

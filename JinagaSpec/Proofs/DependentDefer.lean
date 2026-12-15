@@ -126,8 +126,7 @@ theorem excluding_prefix {dep : Cutting} (hdep : dep ≠ .written) : ∀ (X P be
     F ∈ levelFeeds dep (fun _ => []) X P before ms →
     ∃ (Bs : List (Match × List Match)) (z S : Match) (post R : List Match), ms = Bs.map (·.1) ++ z :: post ∧
       (∀ p ∈ Bs, p.2 ∈ unitComp p.1) ∧ (dep = .dependent → S = z) ∧
-      F = X ++ (P ++ (Bs.map (·.2)).flatten).filter
-        (fun x => (declaredMatches (needed S (before ++ Bs.map (·.1)))).contains x.unknown.name) ++ R ∧
+      F = X ++ (P ++ (Bs.map (·.2)).flatten).filter (keepBy (needed S (dep.hostsOf (before ++ Bs.map (·.1))))) ++ R ∧
       ∀ y ∈ names R, y ∈ declaredMatches [z]
   | X, P, before, ms, F, hF => by
     obtain ⟨Bs, z, post, e, hu, hF⟩ := (mem_levelFeeds_dep _ _ _ _ _).1 hF
@@ -137,11 +136,12 @@ theorem excluding_prefix {dep : Cutting} (hdep : dep ≠ .written) : ∀ (X P be
     rw [cutAt_seedOf hdep, (walkCut_states _ _).1] at hF
     generalize hSd : dep.seedOf _ _ = S at hF
     have hSz : dep = .dependent → S = z := by rintro rfl; exact hSd.symm
-    obtain ⟨L, hL, hfeed⟩ := cut_feedAt (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z) rfl hist S
+    obtain ⟨L, hL, hfeed⟩ := cut_feedAt (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (before ++ Bs.map (·.1))) z
+      (dep.hostOf (before ++ Bs.map (·.1)) z)) rfl hist S
     rw [hfeed] at hF
-    generalize hK : (P ++ (Bs.map (·.2)).flatten).filter
-      (fun x => (declaredMatches (needed S (before ++ Bs.map (·.1)))).contains x.unknown.name) = K
-    have hbase : walkQ ((Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z).baseOf S) L =
+    generalize hK : (P ++ (Bs.map (·.2)).flatten).filter (keepBy (needed S (dep.hostsOf (before ++ Bs.map (·.1))))) = K
+    have hbase : walkQ ((Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (before ++ Bs.map (·.1))) z
+        (dep.hostOf (before ++ Bs.map (·.1)) z)).baseOf S) L =
         X ++ K ++ walkQ (level [z]) L := by
       rw [Cut.unit, ← hK]; exact walkQ_append _ _ (level_ne_nil z)
     rw [hbase] at hF
@@ -168,7 +168,9 @@ theorem excluding_prefix {dep : Cutting} (hdep : dep ≠ .written) : ∀ (X P be
     · exact hR y (by rw [names_append]; exact List.mem_append_right _ hy)
     · obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hy
       obtain ⟨v, hv, hxv⟩ := mem_declared.1 (List.contains_iff_mem.1 (List.mem_filter.1 hx).2)
-      exact mem_declared_neg hN (mem_declared_neg hN' (mem_declared.2 ⟨v, by rw [e']; simp [needed_sub hv], hxv⟩))
+      have hx' := mem_declared.2 ⟨v, needed_sub hv, hxv⟩
+      rw [declared_hostsOf] at hx'
+      exact mem_declared_neg hN (mem_declared_neg hN' (by rw [e', declared_append]; exact List.mem_append_left _ hx'))
     · exact hz' y (hR' y hy)
 termination_by _ _ _ ms => sizeOf ms
 
@@ -256,19 +258,26 @@ theorem walk_closed {dep : Cutting} (hdep : dep ≠ .written) : ∀ (segs : List
     rcases (levelFeeds_mem dep _ P P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
     · obtain ⟨Bs, z, S, post, R, e, hu, hSz, rfl, hR⟩ := excluding_prefix hdep _ _ _ _ _ hF
       simp only [List.nil_append] at hR ⊢
-      generalize hK : (P ++ (Bs.map (·.2)).flatten).filter
-        (fun x => (declaredMatches (needed S (Bs.map (·.1)))).contains x.unknown.name) = K
-      have hKd : ∀ y ∈ names K, ∃ v ∈ needed S (Bs.map (·.1)), y ∈ declaredMatches [v] := fun y hy => by
+      have hdB : (declaredMatches (Bs.map (·.1))).Nodup := by
+        have h1 := hnd
+        rw [show A ++ ms ++ segs.flatten = A ++ (Bs.map (·.1) ++ (z :: post ++ segs.flatten)) by simp [e],
+          declared_append, declared_append] at h1
+        exact (List.nodup_append.1 (List.nodup_append.1 h1).2.1).1
+      rw [List.filter_congr fun y _ => hosts_keep S hdB y]
+      generalize hNd : (Bs.map (·.1)).filter (keepBy (needed S (dep.hostsOf (Bs.map (·.1))))) = Nd
+      have hNdsub : ∀ v ∈ Nd, v ∈ Bs.map (·.1) := fun v hv => by rw [← hNd] at hv; exact (List.mem_filter.1 hv).1
+      generalize hK : (P ++ (Bs.map (·.2)).flatten).filter (keepBy Nd) = K
+      have hKd : ∀ y ∈ names K, ∃ v ∈ Nd, y ∈ declaredMatches [v] := fun y hy => by
         rw [← hK] at hy
         obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hy
         exact mem_declared.1 (List.contains_iff_mem.1 (List.mem_filter.1 hx).2)
-      have hzms : ∀ v, v = z ∨ v ∈ needed S (Bs.map (·.1)) → v ∈ ms := fun v hv => by
+      have hzms : ∀ v, v = z ∨ v ∈ Nd → v ∈ ms := fun v hv => by
         rcases hv with rfl | hv
         · simp [e]
-        · simp [e, needed_sub hv]
+        · simp [e, hNdsub v hv]
       have hmsD : ∀ v ∈ ms, v ∈ A ++ ms ++ segs.flatten := fun v hv => by simp [hv]
       have hyF : ∀ y ∈ names (P ++ K ++ R), y ∈ declaredMatches A ∨
-          ∃ v, (v = z ∨ v ∈ needed S (Bs.map (·.1))) ∧ y ∈ declaredMatches [v] := fun y hy => by
+          ∃ v, (v = z ∨ v ∈ Nd) ∧ y ∈ declaredMatches [v] := fun y hy => by
         simp only [names_append, List.mem_append] at hy
         rcases hy with (hy | hy) | hy
         · exact .inl (names_comp hP hy)
@@ -282,7 +291,7 @@ theorem walk_closed {dep : Cutting} (hdep : dep ≠ .written) : ∀ (segs : List
         ((names_sublist _).nodup hnd).of_map _ fun _ _ h e => h (e ▸ rfl)
       have hDx : A ++ ms ++ segs.flatten = (a ++ m :: b) ++ x :: c := by simpa using eD
       have loc : ∀ w ∈ A ++ ms ++ segs.flatten, ∀ y ∈ names (P ++ K ++ R), y ∈ declaredMatches [w] →
-          w ∈ A ∨ w = z ∨ w ∈ needed S (Bs.map (·.1)) := fun w hw y hy hyw => by
+          w ∈ A ∨ w = z ∨ w ∈ Nd := fun w hw y hy hyw => by
         have uniq : ∀ v ∈ A ++ ms ++ segs.flatten, y ∈ declaredMatches [v] → v = w := fun v hv hyv =>
           eq_of_nodup_flatMap (declared_flatMap _ ▸ hnd) hv hw hyv hyw
         rcases hyF y hy with hy | ⟨v, hv, hyv⟩
@@ -297,12 +306,16 @@ theorem walk_closed {dep : Cutting} (hdep : dep ≠ .written) : ∀ (segs : List
         rw [← this]; simp
       have hFK : Sub K (P ++ K ++ R) := Sub.of_sublist ((List.sublist_append_right P K).trans (List.sublist_append_left _ R))
       have hFP : Sub P (P ++ K ++ R) := Sub.of_sublist ((List.sublist_append_left P K).trans (List.sublist_append_left _ R))
-      have hmA : m ∈ A ∨ m ∈ needed S (Bs.map (·.1)) := by
+      have hmA : m ∈ A ∨ m ∈ Nd := by
         rcases hm with ⟨hd, hm⟩ | ⟨y', hy'm, hy'⟩
         · obtain rfl := hSz hd
           rcases hxloc with hx | hx
           · exact .inl (before A (ms ++ segs.flatten) (by simp) hx)
-          · exact needs_closed hnd' hf (post := post ++ segs.flatten) (by simp [e]) (by simpa using eD) hm hx
+          · have hNd' : ∀ v, v ∈ Nd ↔ v ∈ needed S (Bs.map (·.1)) := fun v => by
+              rw [← hNd, hostsOf_plain (fun k h => by rw [h] at hd; cases hd), List.mem_filter]
+              exact ⟨fun ⟨hv, hk⟩ => (keep_iff hdB hv).1 hk, fun h => ⟨needed_sub h, (keep_iff hdB (needed_sub h)).2 h⟩⟩
+            exact (needs_closed hnd' hf (post := post ++ segs.flatten) (by simp [e]) (by simpa using eD) hm
+              (hx.imp_right (hNd' x).1)).imp_right (hNd' m).2
         rcases loc m (by rw [eD]; simp) y' hy' (mem_declared_level (by rwa [names_level])) with h | rfl | h
         · exact .inl h
         · exfalso
@@ -311,20 +324,20 @@ theorem walk_closed {dep : Cutting} (hdep : dep ≠ .written) : ∀ (segs : List
           rcases hxloc with hx | rfl | hx
           · exact hz m (before _ _ eZ (List.mem_append_left _ hx)) m (.head _) rfl
           · exact (List.nodup_append.1 (hDx ▸ hnd')).2.2 x (by simp) x (.head _) rfl
-          · exact hz m (before _ _ eZ (List.mem_append_right _ (needed_sub hx))) m (.head _) rfl
+          · exact hz m (before _ _ eZ (List.mem_append_right _ (hNdsub _ hx))) m (.head _) rfl
         · exact .inr h
       rcases hmA with hmA | hmA
       · obtain ⟨B, hB, hs⟩ := block_of_comp hP hmA
         exact ⟨B, hB, hs.trans hFP⟩
-      · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 (needed_sub hmA)
+      · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 (hNdsub _ hmA)
         refine ⟨p.2, hu p hp, Sub.trans (Sub.of_sublist ?_) hFK⟩
         rw [← hK]
         have hsl : p.2.Sublist (P ++ (Bs.map (·.2)).flatten) :=
           (List.sublist_flatten_of_mem (List.mem_map_of_mem hp)).trans (List.sublist_append_right _ _)
-        have hall : ∀ w ∈ p.2, (declaredMatches (needed S (Bs.map (·.1)))).contains w.unknown.name = true :=
+        have hall : ∀ w ∈ p.2, keepBy Nd w = true :=
           fun w hw => List.contains_iff_mem.2 (mem_declared.2 ⟨p.1, hmA, mem_within (within_level _)
             (mem_within (unitComp_within _ _ (hu p hp)).1 (mem_within (names_within_declared _) (List.mem_map_of_mem hw)))⟩)
-        have := hsl.filter (fun x => (declaredMatches (needed S (Bs.map (·.1)))).contains x.unknown.name)
+        have := hsl.filter (keepBy Nd)
         rwa [List.filter_eq_self.2 hall] at this
     · have hPB := levelComp_append hP hB
       match segs, hF with

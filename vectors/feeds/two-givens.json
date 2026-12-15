@@ -49,6 +49,7 @@
    "feeds": [2, 3, 4],
    "feedFormFeeds": [2, 3, 4],
    "dependentFeeds": [2, 3, 4]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[3]],
@@ -191,6 +192,8 @@
      [{"label": {"type": "User", "name": "p1"}, "conditions": []},
       {"label": {"type": "Channel", "name": "p2"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [2, 3, 4],
   "grantFeeds":
   [{"text":

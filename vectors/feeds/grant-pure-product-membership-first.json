@@ -64,7 +64,7 @@
    "id": 4}],
  "givens": {"u": 2, "p": 1, "o": 0},
  "expected":
- {"withholdsP": {"grantFeeds": true, "feedFormFeeds": false},
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
   "withholds":
   {"ownFeeds": true,
    "feeds": true,
@@ -73,8 +73,9 @@
   "withholdSends":
   {"ownFeeds": [3, 4],
    "feeds": [],
-   "feedFormFeeds": [3, 4],
+   "feedFormFeeds": [],
    "dependentFeeds": [3, 4]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
   "results": [],
@@ -446,6 +447,8 @@
       {"label": {"type": "Project", "name": "p"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
+  "grantsBefore": true,
   "grantSends": [],
   "grantFeeds":
   [{"text":
@@ -474,22 +477,11 @@
      [{"label": {"type": "Organization", "name": "o"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}},
    {"text":
-    "(o: Organization, p: Project, u: User) {\n    d: Document [\n        d->project: Project = p\n        d->organization: Organization = o\n    ]\n    m: Membership [\n        m->user: User = u\n        m->organization: Organization = o\n        !E {\n            x: Revoked [\n                x->membership: Membership = m\n            ]\n        }\n    ]\n    y: Deleted [\n        y->document: Document = d\n    ]\n}\n",
+    "(o: Organization, p: Project, u: User) {\n    m: Membership [\n        m->user: User = u\n        m->organization: Organization = o\n        !E {\n            x: Revoked [\n                x->membership: Membership = m\n            ]\n        }\n    ]\n    d: Document [\n        d->project: Project = p\n        d->organization: Organization = o\n    ]\n    y: Deleted [\n        y->document: Document = d\n    ]\n}\n",
     "specification":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "d"},
-       "conditions":
-       [{"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
-         "labelRight": "p"},
-        {"type": "path",
-         "rolesRight": [],
-         "rolesLeft":
-         [{"predecessorType": "Organization", "name": "organization"}],
-         "labelRight": "o"}]},
-      {"unknown": {"type": "Membership", "name": "m"},
+     [{"unknown": {"type": "Membership", "name": "m"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -510,6 +502,17 @@
              [{"predecessorType": "Membership", "name": "membership"}],
              "labelRight": "m"}]}],
          "exists": false}]},
+      {"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft":
+         [{"predecessorType": "Organization", "name": "organization"}],
+         "labelRight": "o"}]},
       {"unknown": {"type": "Deleted", "name": "y"},
        "conditions":
        [{"type": "path",

@@ -41,17 +41,26 @@
   "given":
   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
- "ruleFeeds": 2,
+ "ruleFeeds": 1,
  "readText":
  "(s: Store, c: Customer) {\n    t: Product [\n        t->store: Store = s\n        E {\n            v: Verification [\n                v->customer: Customer = c\n            ]\n        }\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = c\n    ]\n} => t\n",
- "readShared": [true, true],
+ "readShared": [false, true],
  "readFeedsText":
- ["(s: Store) {\n    t: Product [\n        t->store: Store = s\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
+ ["(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    t: Product [\n        t->store: Store = s\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
   "(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    t: Product [\n        t->store: Store = s\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = given\n    ]\n}\n"],
  "readFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Product", "name": "t"},
+   [{"unknown": {"type": "Customer", "name": "given"},
+     "conditions":
+     [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "c"}]},
+    {"unknown": {"type": "Verification", "name": "v"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"}]},
+    {"unknown": {"type": "Product", "name": "t"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
@@ -63,7 +72,9 @@
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
        "labelRight": "t"}]}],
-   "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]},
+   "given":
+   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "Customer", "name": "given"},
@@ -104,8 +115,8 @@
    [{"label": {"type": "Store", "name": "s"}, "conditions": []},
     {"label": {"type": "Customer", "name": "c"}, "conditions": []}]}],
  "readFeedCount": 2,
- "readChecked": 2,
- "readAdmitted": true,
+ "readChecked": 1,
+ "readAdmitted": false,
  "read":
  {"projection": {"type": "fact", "label": "t"},
   "matches":
@@ -239,25 +250,9 @@
  "ownReadAdmitted": true,
  "name": "placement-catalog-product-first",
  "establishedFeedsText":
- ["(s: Store) {\n    t: Product [\n        t->store: Store = s\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
-  "(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    t: Product [\n        t->store: Store = s\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = given\n    ]\n}\n"],
+ ["(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    t: Product [\n        t->store: Store = s\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = given\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "Product", "name": "t"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
-       "labelRight": "s"}]},
-    {"unknown": {"type": "Discontinued", "name": "x"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
-       "labelRight": "t"}]}],
-   "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]},
-  {"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "Customer", "name": "given"},
      "conditions":
@@ -296,6 +291,6 @@
    "given":
    [{"label": {"type": "Store", "name": "s"}, "conditions": []},
     {"label": {"type": "Customer", "name": "c"}, "conditions": []}]}],
- "established": 2,
+ "established": 1,
  "description":
- "The catalog with the product written first (jinaga-spec#165 T14, example 3'). As for the sprint board with the plan last, `Specification.place` leaves the verification on the product, and the verification's feed is that product cut as written too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admits it: a read the switch gains."}
+ "The catalog with the product written first (jinaga-spec#165 T14, example 3'). As for the sprint board with the plan last, `Specification.place` leaves the verification on the product, and the verification's feed is that product cut as written too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admitted it, a read the switch gained. Since cut G (jinaga-spec#165 T18b) it is refused again: the membership joins the customer, which the product does not reach, so it is a grant of the product, written after it (`isGrantsBefore`). Written membership first, it is admitted (`placement-catalog`)."}

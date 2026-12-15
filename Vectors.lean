@@ -377,11 +377,11 @@ def feedVector (c : FeedCase) : Json :=
         Json.mkObj [("feeds", Json.bool (withholdsOn (buildFeeds s) c.graph env r.contains)),
           ("dependentFeeds", Json.bool (withholdsOn (dependentFeeds s) c.graph env r.contains)),
           ("ownFeeds", Json.bool (withholdsOn (ownFeeds s) c.graph env r.contains)),
-          ("feedFormFeeds", Json.bool (withholdsOn (dependentFeeds c.spec.withholdForm) c.graph env r.contains))]),
+          ("feedFormFeeds", Json.bool (withholdsOn c.spec.feedForm.feeds c.graph env r.contains))]),
       ("withholdSends", let ids := (fun (Fs : List Specification) =>
           Json.arr (((deliver Fs c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray)
         Json.mkObj [("feeds", ids (buildFeeds s)), ("dependentFeeds", ids (dependentFeeds s)), ("ownFeeds", ids (ownFeeds s)),
-          ("feedFormFeeds", ids (dependentFeeds c.spec.withholdForm))]),
+          ("feedFormFeeds", ids c.spec.feedForm.feeds)]),
       ("withholdChecks", let t := c.spec.withholdForm
         Json.mkObj [("feeds", Json.bool (withholdChecks t (buildFeeds t))),
           ("dependentFeeds", Json.bool (withholdChecks t (dependentFeeds t))),
@@ -389,6 +389,9 @@ def feedVector (c : FeedCase) : Json :=
       ("withholdLeak", Json.bool (withholdLeaks.contains c.name)),
       ("permitted", Json.arr ((((c.spec.withholdForm.permitted c.graph env).eraseDups).mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
       ("grantFeeds", Json.arr (c.spec.grantFeeds.map inverseToJson).toArray),
+      ("grantsBefore", Json.bool c.spec.withholdForm.isGrantsBefore),
+      ("grantsOutside", Json.bool c.spec.withholdForm.isGrantsOutside),
+      ("withholdPChecks", Json.bool (withholdPChecks c.spec.withholdForm c.spec.grantFeeds)),
       ("grantSends", Json.arr (((deliver c.spec.grantFeeds c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
       ("withholdsP", let t := c.spec.withholdForm
         Json.mkObj [("feedFormFeeds", Json.bool (withholdsPOn t c.spec.feedForm.feeds c.graph env (fun _ => false))),
@@ -1431,6 +1434,8 @@ def refusalName : RuleRefusal → String
   | .notWellFormed => "notWellFormed"
   | .notRooted => "notRooted"
   | .userNotBound => "userNotBound"
+  | .grantAfter => "grantAfter"
+  | .grantInside => "grantInside"
 
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
@@ -1498,7 +1503,7 @@ def contentRewriteHolds (c : ContentCase) (r : Replicator) : Bool :=
   (c.factReads.all fun (u, _) =>
     (relevantTo c.policy r.store u).mergeSort (· ≤ ·) == (relevantTo P' r.store u).mergeSort (· ≤ ·))
 
-def contentVector (c : ContentCase) : Json := Id.run do
+def contentVector (c : ContentCase) : Except String Json := do
   let P := c.policy
   let mut r : Replicator := .empty
   let mut h : Holding := .empty
@@ -1534,7 +1539,7 @@ def contentVector (c : ContentCase) : Json := Id.run do
         ("answers", answers)])
     | .tick => steps := steps.push (Json.mkObj [("tick", true), ("answers", answers)])
   unless contentRewriteHolds c r do
-    panic! s!"content case {c.name}: its rules written another way answer otherwise"
+    throw s!"content case {c.name}: its rules written another way answer otherwise"
   return Json.mkObj <| ([
     ("name", c.name),
     ("description", c.description),
@@ -2086,7 +2091,9 @@ def main (args : List String) : IO Unit := do
   IO.FS.createDirAll contentDir
   checkContentCases
   for c in contentCases do
-    IO.FS.writeFile (contentDir / s!"{c.name}.json") ((contentVector c).pretty ++ "\n")
+    match contentVector c with
+    | .ok v => IO.FS.writeFile (contentDir / s!"{c.name}.json") (v.pretty ++ "\n")
+    | .error e => throw <| IO.userError e
   let normalFormDir := root / "normal-form"
   IO.FS.createDirAll normalFormDir
   unless (tiedUnknowns false).normalize.beq (tiedUnknowns true).normalize do

@@ -5,91 +5,53 @@
 // (a gate, a match bound to a given by a bare path, counting as its given)
 // that `m` and the matches it needs do not reach, and that does not need
 // `m`. Of two matches that each join a given the other does not, the one
-// written first is the grant. A grant travels with what it grants: cut G
-// holds, in each excluding feed of `m`, its grant closure with each match's
-// negative conditions as filters, and a read permits what a witness of one
-// of `m`'s negative conditions binds only together with that closure.
+// written first is the grant (`grants`, ./feed-builder.ts). A grant travels
+// with what it grants: cut G takes each excluding feed of `m` at `m` naming
+// its grants written before it, so the feed holds them in the walk's own
+// states, and a read permits what a witness of one of `m`'s negative
+// conditions binds only together with what `m` permits with it (its grants
+// wherever written, what it needs, and theirs, transitively).
 
-import type { Condition, Match, Specification } from "./well-formed.ts";
-import {
-    addLast, asFeed, children, cutFeed, cutNext, flatten, holdersOf, level, needed, negatives, negativesOf, paths, walksSuccessor,
-} from "./feed-builder.ts";
-import type { Cut } from "./feed-builder.ts";
-import { declaredMatches } from "./canonical.ts";
+import type { Match, Specification } from "./well-formed.ts";
+import { beforeIn, children, flatten, grantCtx, grants, level, needed, negatives, negativesOf, paths, reach, walkFeedsBy } from "./feed-builder.ts";
+import type { GrantCtx } from "./feed-builder.ts";
 import { evalMatches } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
-import { ancestorsOf, contextsIn, passes, withholdForm, withholdsOn } from "./withhold.ts";
-
-/** The givens of a form, and each gate with the given it is bound to (`GrantCtx`). */
-export type GrantCtx = { givens: string[]; gates: [string, string][] };
-
-/** The givens and gates of the top level of `s` (`Specification.grantCtx`). */
-export const grantCtx = (s: Specification): GrantCtx => {
-    const givens = s.given.map(g => g.label.name);
-    const gates = s.matches.flatMap((m): [string, string][] => {
-        const cs = paths(m).conditions;
-        if (cs.length !== 1) return [];
-        const pc = cs[0] as any;
-        return pc.type === "path" && pc.rolesLeft.length === 0 && pc.rolesRight.length === 0 && givens.includes(pc.labelRight)
-            ? [[m.unknown.name, pc.labelRight]] : [];
-    });
-    return { givens, gates };
-};
-
-/** The givens the path conditions of `ms` join, a gate counting as its given (`GrantCtx.reach`). */
-export const reach = (k: GrantCtx, ms: Match[]): string[] =>
-    level(ms).flatMap(m => m.conditions).flatMap((c: any) => {
-        if (c.type !== "path") return [];
-        if (k.givens.includes(c.labelRight)) return [c.labelRight];
-        const gate = k.gates.find(([n]) => n === c.labelRight);
-        return gate ? [gate[1]] : [];
-    });
-
-/** The matches of the level `L` written before `m` (`beforeIn`). */
-const beforeIn = (L: Match[], m: Match): Match[] => {
-    const i = L.findIndex(x => x.unknown.name === m.unknown.name);
-    return i < 0 ? L : L.slice(0, i);
-};
-
-/** `p` joins a given that `m` and the matches it needs do not reach, and does not need `m` (`GrantCtx.joinsOther`). */
-const joinsOther = (k: GrantCtx, L: Match[], m: Match, p: Match): boolean => {
-    const hr = reach(k, [...needed(m, beforeIn(L, m)), m]);
-    return reach(k, [p]).some(n => !hr.includes(n)) && !needed(p, beforeIn(L, p)).some(x => x.unknown.name === m.unknown.name);
-};
-
-/** The grants of `m` in its level `L` (`GrantCtx.grants`). */
-export const grants = (k: GrantCtx, L: Match[], m: Match): Match[] => {
-    const nd = needed(m, beforeIn(L, m)).map(x => x.unknown.name);
-    return L.filter(p => p.unknown.name !== m.unknown.name && !nd.includes(p.unknown.name) && joinsOther(k, L, m, p) &&
-        (!joinsOther(k, L, p, m) || beforeIn(L, m).some(x => x.unknown.name === p.unknown.name)));
-};
-
-/** The grant closure of `m`: its grants and what they need, without `m` and what it needs (`GrantCtx.closure`). */
-export const closure = (k: GrantCtx, L: Match[], m: Match): Match[] => {
-    const nd = [...needed(m, beforeIn(L, m)).map(x => x.unknown.name), m.unknown.name];
-    const names = grants(k, L, m).flatMap(p => [...needed(p, beforeIn(L, p)), p].map(x => x.unknown.name));
-    return L.filter(x => names.includes(x.unknown.name) && !nd.includes(x.unknown.name));
-};
+import { ancestorsOf, backedBy, contexts, contextOK, contextsIn, feedOK, passes, witnessClosed, witnessClosedAt, withholdForm, withholdsOn } from "./withhold.ts";
+import type { Context } from "./withhold.ts";
 
 /* ---------------- What a read permits ---------------- */
 
 /** A context of what a read permits: its prefix, its witness level, and its guards (`PContext`). */
 type PContext = { prefix: Match[]; witness: Match[]; guards: Match[][] };
 
-/** The witness contexts of the level after `before`, each host with its grant closure (`grantContextsIn`). */
+/**
+ * What the host `m` permits with it in its level `L`: what it needs, its grants
+ * wherever they are written, and, transitively, what each of those needs and
+ * its grants (`GrantCtx.hostNeeds`). It reads no cut.
+ */
+const hostNeeds = (k: GrantCtx, L: Match[], m: Match): Match[] => {
+    let ns: string[] = [];
+    for (let i = 0; i < L.length; i++)
+        ns = [...ns, ...L.filter(x => x.unknown.name === m.unknown.name || ns.includes(x.unknown.name))
+            .flatMap(x => [...needed(x, beforeIn(L, x)), ...grants(k, L, x)]).map(x => x.unknown.name)];
+    return L.filter(x => x.unknown.name !== m.unknown.name && ns.includes(x.unknown.name));
+};
+
+/** The witness contexts of the level after `before`, each host with what it permits with it (`grantContextsIn`). */
 function grantContextsIn(k: GrantCtx, before: Match[], ms: Match[]): PContext[] {
     if (ms.length === 0) return [];
     const [m, ...rest] = ms;
-    const cl = closure(k, [...before, ...ms], m);
+    const L = [...before, ...ms];
+    const nd = hostNeeds(k, L, m);
+    const pre = L.filter(x => x.unknown.name === m.unknown.name || nd.some(y => y.unknown.name === x.unknown.name));
     const below = negativesOf([m]).flatMap(ns => [
         { matches: level(ns), guards: [] as Match[][] },
         ...negativesOf(ns).flatMap(ns2 => [{ matches: level(ns2), guards: negativesOf(ns2) }, ...contextsIn(false, [], ns2)]
             .map(c => ({ matches: [...level(ns), ...c.matches], guards: c.guards }))),
     ]);
-    const need = needed(m, before);
     return [
-        ...below.map(c => ({ prefix: [...level([...need, m]), ...level(cl)], witness: c.matches,
-            guards: [...negativesOf(need), ...negativesOf(cl), ...c.guards] })),
+        ...below.map(c => ({ prefix: level(pre), witness: c.matches, guards: [...negativesOf(nd), ...c.guards] })),
         ...grantContextsIn(k, [...before, m], rest),
     ];
 }
@@ -136,56 +98,55 @@ export const withholdsPOn = (t: Specification, Fs: Specification[], g: Graph, en
     return deliverAll(Fs, g, env).every(x => r.has(x)) && withholdsOn(Fs, g, env, x => keep(x) || r.has(x) || w.has(x));
 };
 
+/** The contexts of `ctxs` witness-closed among themselves after `n` rounds (`closedPart`). */
+const closedPart = (reps: Context[], n: number, ctxs: Context[]): Context[] =>
+    n === 0 ? ctxs : closedPart(reps, n - 1, ctxs.filter(p => witnessClosedAt(reps, ctxs, p)));
+
+/** The check that the feeds withhold what the form `t` does not permit (`withholdPChecks`). */
+export function withholdPChecks(t: Specification, feeds: Specification[]): boolean {
+    const G0 = t.given.map(l => l.label.name), pcs = permittedContexts(t);
+    const reps = pcs.map(c => ({ matches: [...c.prefix, ...c.witness], guards: c.guards }));
+    const cand = [...reps, ...pcs.map(c => ({ matches: c.prefix, guards: c.guards })), ...contexts(t)].filter(c => contextOK(G0, c));
+    const ctxs = closedPart(reps, cand.length, cand);
+    return reps.every(p => contextOK(G0, p)) && ctxs.every(p => contextOK(G0, p)) && witnessClosed(reps, ctxs) &&
+        feeds.every(f => backedBy(reps, ctxs, f.matches) && feedOK(G0, f.matches));
+}
+
 /* ---------------- Cut G ---------------- */
 
-/** A match with its negative conditions as filters (`Match.withFilters`). */
-const withFilters = (x: Match): Match => ({
-    unknown: x.unknown,
-    conditions: [...paths(x).conditions, ...negatives(x).map((ns): Condition => ({ type: "existential", exists: false, matches: level(ns) }))],
-});
+/** Each grant of a match of the level `L` with a negative condition is written before it (`GrantCtx.grantsBefore`). */
+const grantsBefore = (k: GrantCtx, L: Match[]): boolean =>
+    L.every(m => negativesOf([m]).length === 0 || grants(k, L, m).every(p => beforeIn(L, m).some(x => x.unknown.name === p.unknown.name)));
 
-/** The dependent cut of the unit `m`, with its grant closure in the level after it (`grantUnit`). */
-const grantUnit = (k: GrantCtx, X: Match[], P: Match[], before: Match[], m: Match, rest: Match[]): Cut => {
-    const extra = flatten(closure(k, [...before, m, ...rest], m)).map(withFilters);
-    const baseOf = (seed: Match): Match[] => {
-        const keep = needed(seed, before).flatMap(h => declaredMatches([h]));
-        return [...X, ...P.filter(x => keep.includes(x.unknown.name)), ...level([m]), ...extra];
-    };
-    return { holders: holdersOf([m]), states: [], host: m, baseOf };
+/** The match lists of the child specifications of `p`, at every depth (`Projection.childLevels`). */
+const childLevels = (p: Specification["projection"]): Match[][] => children(p).flatMap(c => [c.matches, ...childLevels(c.projection)]);
+
+/** The restorations below the level `ms`, at every depth (`restorationLevels`). */
+const restorationLevels = (ms: Match[]): Match[][] =>
+    ms.flatMap(m => negativesOf([m]).flatMap(ns => negativesOf(ns).flatMap(ns2 => [ns2, ...restorationLevels(ns2)])));
+
+/** The levels of `s` the walk cuts: its matches, each child specification's, and the restorations below each (`Specification.grantLevels`). */
+const grantLevels = (s: Specification): Match[][] =>
+    [s.matches, ...childLevels(s.projection)].flatMap(L => [L, ...restorationLevels(L)]);
+
+/** Each grant is written before what it grants, at every level (`Specification.isGrantsBefore`). */
+export const isGrantsBefore = (s: Specification): boolean => grantLevels(s).every(L => grantsBefore(grantCtx(s), L));
+
+/** The matches inside the positive conditions of `m` that grant it access (`GrantCtx.innerGrants`). */
+const innerGrants = (k: GrantCtx, L: Match[], m: Match): Match[] => {
+    const hr = reach(k, [...needed(m, beforeIn(L, m)), paths(m)]);
+    return flatten([m]).slice(1).filter(p => negatives(p).length > 0 && reach(k, [paths(p)]).some(n => !hr.includes(n)));
 };
 
-type K = (feed: Match[]) => Match[][];
+/** No unit of `L` holds a grant inside a positive condition beside a negative condition outside it (`GrantCtx.grantsOutside`). */
+const grantsOutside = (k: GrantCtx, L: Match[]): boolean =>
+    L.every(m => innerGrants(k, L, m).every(p => negativesOf([m]).length === negativesOf([p]).length));
 
-/** `levelFeeds` at the dependent cut, each unit cut with its grants (`grantLevelFeeds`). */
-function grantLevelFeeds(g: GrantCtx, k: K, X: Match[], P: Match[], before: Match[], ms: Match[]): Match[][] {
-    if (ms.length === 0) return k(P);
-    const [m, ...rest] = ms;
-    return grantNegFeeds(g, Q => grantLevelFeeds(g, k, X, Q, [...before, m], rest), grantUnit(g, X, P, before, m, rest),
-        [...P, ...level([m])], negativesOf([m]));
-}
+/** No grant is written as a positive condition on its host, at every level (`Specification.isGrantsOutside`). */
+export const isGrantsOutside = (s: Specification): boolean => grantLevels(s).every(L => grantsOutside(grantCtx(s), L));
 
-/** `negFeeds` at the dependent cut (`grantNegFeeds`). */
-function grantNegFeeds(g: GrantCtx, k: K, c: Cut, Q: Match[], negs: Match[][]): Match[][] {
-    if (negs.length === 0) return k(Q);
-    const [ns, ...rest] = negs;
-    const E = [...cutFeed(c), ...level(ns)];
-    return [E,
-        ...grantNegFeeds(g, k, cutNext(c, ns, undefined), addLast({ type: "existential", exists: false, matches: level(ns) }, Q), rest),
-        ...negativesOf(ns).flatMap(ns2 =>
-            grantLevelFeeds(g, Q2 => grantNegFeeds(g, k, cutNext(c, ns, Q2.slice(Q.length)), Q2, rest), E, [...Q, ...level(ns)], [], ns2)),
-    ];
-}
-
-/** `projectionFeeds` with each level cut with its grants (`grantProjectionFeeds`). */
-const grantProjectionFeeds = (g: GrantCtx, p: Specification["projection"]): K => P =>
-    [P, ...children(p).flatMap(c => grantLevelFeeds(g, grantProjectionFeeds(g, c.projection), P, P, [], c.matches))];
-
-/** Cut G of a form: each excluding feed with its host's grants (`grantFeeds`). */
-export const grantFeedsOfForm = (s: Specification): Specification[] => {
-    const g = grantCtx(s);
-    return grantLevelFeeds(g, grantProjectionFeeds(g, s.projection), [], [], [], s.matches)
-        .filter(walksSuccessor).map(ms => asFeed(s.given, ms));
-};
+/** Cut G of a form: each excluding feed cut at its host naming its grants (`grantFeeds`). */
+export const grantFeedsOfForm = (s: Specification): Specification[] => [...walkFeedsBy({ grant: grantCtx(s) }, s)];
 
 /** Cut G of a read: of its placed form, renamed apart (`Specification.grantFeeds`). */
 export const grantFeedsOf = (s: Specification): Specification[] => grantFeedsOfForm(withholdForm(s));

@@ -31,19 +31,18 @@
      "givens": [70],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
-     "(s: Sprint) {\n    given2: Sprint [\n        given2 = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n    ]\n}\n",
-     "givens": [71],
-     "expected": {"tuples": [], "status": 200, "code": "ok"}},
+     "(p: Project, s: Sprint) {\n    given: Project [\n        given = p\n        !E {\n            a: Archive [\n                a->project: Project = p\n            ]\n        }\n    ]\n    given2: Sprint [\n        given2 = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n    ]\n}\n",
+     "givens": [70, 71],
+     "expected": {"status": 400, "code": "bad_request"}},
     {"text":
-     "(p: Project) {\n    given: Project [\n        given = p\n        !E {\n            a: Archive [\n                a->project: Project = p\n            ]\n        }\n    ]\n    t: Task [\n        t->project: Project = given\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
-     "givens": [70],
-     "expected": {"tuples": [], "status": 200, "code": "ok"}},
+     "(p: Project, s: Sprint) {\n    given: Project [\n        given = p\n        !E {\n            a: Archive [\n                a->project: Project = p\n            ]\n        }\n    ]\n    given2: Sprint [\n        given2 = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = given\n        l->sprint: Sprint = given2\n    ]\n    t: Task [\n        t->project: Project = given\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
+     "givens": [70, 71],
+     "expected": {"status": 400, "code": "bad_request"}},
     {"text":
      "(p: Project, s: Sprint) {\n    given: Project [\n        given = p\n        !E {\n            a: Archive [\n                a->project: Project = p\n            ]\n        }\n    ]\n    given2: Sprint [\n        given2 = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = given\n        l->sprint: Sprint = given2\n    ]\n    t: Task [\n        t->project: Project = given\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n",
      "givens": [70, 71],
-     "expected": {"tuples": [[70, 71, 72, 73]], "status": 200, "code": "ok"}}],
-   "expected":
-   {"status": 200, "results": [{"row": [73], "children": []}], "code": "ok"}}],
+     "expected": {"status": 400, "code": "bad_request"}}],
+   "expected": {"status": 400, "code": "bad_request"}}],
  "specification":
  {"projection": {"type": "fact", "label": "t"},
   "matches":
@@ -200,4 +199,4 @@
      {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]}}],
  "name": "sprint-board-archived-placed",
  "description":
- "The sprint board of `sprint-board-placed` with a second condition on a given, the project unarchived (`sprintBoard false true`, jinaga-spec#165 T14), as rule and read. Placed onto the givens, the archive goes to a gate bound to the project and the freeze to one bound to the sprint; every descendant of the placed form is connected and every feed of its feed form joined, so the proof is bound and Alice is served the task: 200."}
+ "The sprint board of `sprint-board-placed` with a second condition on a given, the project unarchived (`sprintBoard false true`, jinaga-spec#165 T14), as rule and read. Placed onto the givens, the archive goes to a gate bound to the project and the freeze to one bound to the sprint, and every descendant of the placed form is connected. Cut at what each condition depends on, every feed of its feed form was joined, and Alice was served the task. Cut G (jinaga-spec#165 T18b) holds the project's gate in the freeze's feed, a grant of the sprint's gate, with nothing joining the two gates: a product, which the feed endpoint would refuse. So the read is refused with 400 (`Proof.bound`), and so is that feed, rather than the read served and its feed refused."}

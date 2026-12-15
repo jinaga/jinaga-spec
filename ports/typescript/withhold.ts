@@ -20,7 +20,7 @@ import { evalMatches, feedForm } from "./content-proof.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import type { Env, Graph } from "./content-proof.ts";
 
-type Context = { matches: Match[]; guards: Match[][] };
+export type Context = { matches: Match[]; guards: Match[][] };
 
 /** The negative condition passes at `σ` (`passes`): no witness, or a witness with a canceller. */
 export const passes = (g: Graph, σ: Env, ns: Match[]): boolean => {
@@ -152,13 +152,16 @@ export function backedBy(reps: Context[], ctxs: Context[], F: Match[]): boolean 
                 reps.some(q => same(q.matches, [...p.matches, ...c.matches]) && q.guards.every(n => p.guards.some(n2 => same(n, n2)))))));
 }
 
-/** Each guard of a context has a witness context (`witnessClosed`). */
-export const witnessClosed = (reps: Context[], ctxs: Context[]): boolean =>
-    ctxs.every(p => p.guards.every(ns => ctxs.some(q =>
+/** Each guard of the context `p` has a witness context in `ctxs` (`witnessClosedAt`). */
+export const witnessClosedAt = (reps: Context[], ctxs: Context[], p: Context): boolean =>
+    p.guards.every(ns => ctxs.some(q =>
         (q.matches.length < p.matches.length || q.matches.length === p.matches.length && q.guards.length < p.guards.length) &&
         q.matches.every(m => p.matches.some(m2 => same(m2, m))) &&
         q.guards.every(n => p.guards.some(n2 => same(n, n2))) &&
-        reps.some(r => same(r.matches, [...q.matches, ...level(ns)]) && r.guards.every(n => q.guards.some(n2 => same(n, n2)))))));
+        reps.some(r => same(r.matches, [...q.matches, ...level(ns)]) && r.guards.every(n => q.guards.some(n2 => same(n, n2))))));
+
+/** Each guard of a context has a witness context (`witnessClosed`). */
+export const witnessClosed = (reps: Context[], ctxs: Context[]): boolean => ctxs.every(p => witnessClosedAt(reps, ctxs, p));
 
 /** A context is hygienic (`contextOK`). */
 export const contextOK = (G0: string[], p: Context): boolean =>

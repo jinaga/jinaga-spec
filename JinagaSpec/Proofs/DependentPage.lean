@@ -243,6 +243,27 @@ theorem walkQ_snoc (Q : List Match) (S : List (List Match × Option (List Match)
 abbrev Cut.kept (X P before : List Match) (m : Match) : List Match :=
   X ++ P.filter fun x => (declaredMatches (needed m before)).contains x.unknown.name
 
+/-- **What a kept unit's own cut keeps, the cut that keeps it keeps**, at the
+hosts of the level: a unit `u` whose label the cut at `S` keeps, and a match
+before it that `u`'s own cut keeps. -/
+theorem keep_trans_hosts {dep : Cutting} {L L1 L2 : List Match} {S u v : Match} (hL : (declaredMatches L).Nodup)
+    (eL : L = L1 ++ u :: L2) (hs : keepBy (needed S (dep.hostsOf L)) u = true)
+    (hv : keepBy (needed (dep.hostOf L1 u) (dep.hostsOf L1)) v = true) : keepBy (needed S (dep.hostsOf L)) v = true := by
+  have hB := hostsOf_append_cons dep L1 L2 u
+  rw [← eL] at hB
+  have hdB : (declaredMatches (dep.hostsOf L)).Nodup := by rw [declared_hostsOf]; exact hL
+  have huB : dep.hostOf L1 u ∈ dep.hostsOf L := by rw [hB]; simp
+  have hun : dep.hostOf L1 u ∈ needed S (dep.hostsOf L) :=
+    (keepBy_iff hdB (fun _ => needed_sub) huB).1 (by simpa [keepBy, hostOf_unknown] using hs)
+  have hu1 : dep.hostOf L1 u ∉ dep.hostsOf L1 := fun h1 => by
+    rw [eL, declared_append] at hL
+    have := mem_declared.2 ⟨_, h1, name_declared _⟩
+    rw [declared_hostsOf, hostOf_unknown] at this
+    exact (List.nodup_append.1 hL).2.2 _ this _ (mem_declared.2 ⟨u, .head _, name_declared u⟩) rfl
+  rw [hB] at hun ⊢
+  obtain ⟨a, ha, hx⟩ := mem_declared.1 (List.contains_iff_mem.1 hv)
+  exact List.contains_iff_mem.2 (mem_declared.2 ⟨a, needed_trans hun hu1 a ha, hx⟩)
+
 section Walk
 variable {Out : List (List Match)} {G0 : List Name} {dep : Cutting}
 
@@ -269,20 +290,21 @@ mutual
   excluding feeds' seeds needs. -/
   theorem unit_backs (hdep : dep ≠ .written) {X P before : List Match} {m : Match} {post : List Match}
       (h : LevelCtx G0 X P before (m :: post))
-      (hR : ∀ F ∈ negFeeds dep (fun _ => []) (Cut.unit X P before m) (P ++ level [m]) (negativesOf [m]), F ∈ Out)
+      (hR : ∀ F ∈ negFeeds dep (fun _ => []) (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m)) (P ++ level [m])
+        (negativesOf [m]), F ∈ Out)
       (keep : Name → Bool) (hk : ∀ q ∈ unitTrips [m], keep q.1.1 = true → ∀ y ∈ q.1.2, keep y = true) (S : Match) :
       ∀ (hs : List (((Name × List Name) × List Match) × Option (List Match))) (T2 : List ((Name × List Name) × List Match)),
         unitTrips [m] = hs.map (·.1) ++ T2 → Walked (hs.map fun q => (q.1.2, q.2)) →
         (∀ ns : List (List Match), (∀ n ∈ ns, ∃ q ∈ hs, keep q.1.1.1 = true ∧ n = q.1.2) →
-          ∀ v ∈ before, (dep.seedOf m ns).needs v = true → S.needs v = true) →
-        Backs Out (Cut.kept X P before S) (walkQ (level [m]) ((hs.filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) := by
+          ∀ v ∈ dep.hostsOf before, (dep.seedOf (dep.hostOf before m) ns).needs v = true → S.needs v = true) →
+        Backs Out (Cut.kept X P (dep.hostsOf before) S) (walkQ (level [m]) ((hs.filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) := by
     suffices ∀ (hs2 hs1 : List (((Name × List Name) × List Match) × Option (List Match)))
         (T2 : List ((Name × List Name) × List Match)), unitTrips [m] = hs1.map (·.1) ++ hs2.map (·.1) ++ T2 →
         Walked ((hs1 ++ hs2).map fun q => (q.1.2, q.2)) →
         (∀ ns : List (List Match), (∀ n ∈ ns, ∃ q ∈ hs1 ++ hs2, keep q.1.1.1 = true ∧ n = q.1.2) →
-          ∀ v ∈ before, (dep.seedOf m ns).needs v = true → S.needs v = true) →
-        Backs Out (Cut.kept X P before S) (walkQ (level [m]) ((hs1.filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) →
-        Backs Out (Cut.kept X P before S) (walkQ (level [m]) (((hs1 ++ hs2).filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) from
+          ∀ v ∈ dep.hostsOf before, (dep.seedOf (dep.hostOf before m) ns).needs v = true → S.needs v = true) →
+        Backs Out (Cut.kept X P (dep.hostsOf before) S) (walkQ (level [m]) ((hs1.filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) →
+        Backs Out (Cut.kept X P (dep.hostsOf before) S) (walkQ (level [m]) (((hs1 ++ hs2).filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) from
       fun hs T2 ht hw hS => this hs [] T2 (by simpa using ht) (by simpa using hw) (by simpa using hS)
         (backs_paths (pathsOnly_paths _))
     intro hs2
@@ -304,12 +326,12 @@ mutual
         rw [negativesOf_eq, ht']; simp
       obtain ⟨hok, hQ, hy⟩ := h.unit en hw' hdep
       have hE := fun F hF => hR F ((mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) F).2 ⟨_, q.1.2, _, en, hw', hF⟩)
-      have hsub : Sub (cutAt dep (walkCut (Cut.unit X P before m) (hs.map fun q => (q.1.2, q.2)))
+      have hsub : Sub (cutAt dep (walkCut (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m)) (hs.map fun q => (q.1.2, q.2)))
             (walkQ (P ++ level [m]) (hs.map fun q => (q.1.2, q.2))) q.1.2)
-          (Cut.kept X P before S ++ walkQ (level [m]) ((hs.filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) := by
-        obtain ⟨hkd, hh, -⟩ := unit_kept (X := X) (P := P) (before := before) ht' hs rfl
-        rw [cutAt_seedOf hdep, hkd, hh, unit_feedAt ht' hs rfl, show ∀ S', (Cut.unit X P before m).baseOf S' =
-          Cut.kept X P before S' ++ level [m] from fun _ => rfl, walkQ_append _ _ (level_ne_nil m)]
+          (Cut.kept X P (dep.hostsOf before) S ++ walkQ (level [m]) ((hs.filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) := by
+        obtain ⟨hkd, hh, -⟩ := unit_kept (X := X) (P := P) (before := dep.hostsOf before) (host := dep.hostOf before m) ht' hs rfl
+        rw [cutAt_seedOf hdep, hkd, hh, unit_feedAt ht' hs rfl, show ∀ S', (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m)).baseOf S' =
+          Cut.kept X P (dep.hostsOf before) S' ++ level [m] from fun _ => rfl, walkQ_append _ _ (level_ne_nil m)]
         refine (Sub.of_sublist ((List.Sublist.refl X).append (filter_sublist_filter _ fun x _ hc =>
           keep_mono (hS _ fun n hn => ?_) x hc))).append (Sub.walkQ (Sub.refl _) (level_ne_nil m) (level_ne_nil m)
             ((List.Sublist.map _ (filter_sublist_filter _ fun x hx hc => ?_))))
@@ -326,7 +348,7 @@ mutual
         have hN : q.1.2 ∈ negativesOf [m] := en ▸ List.mem_append_right _ (.head _)
         obtain ⟨Bs, e, hu, rfl⟩ := (mem_levelComp _ _).1 hB'
         have hL := blocks_backs hdep _ _ ns' (LevelCtx.restore hok hQ hy hns') (fun F hF => hE F (.inr ⟨ns', hns', hF⟩))
-          (fun _ => true) Bs [] (by simpa using e) hu (fun _ _ _ _ _ _ _ _ => rfl)
+          (fun _ => true) Bs [] (by simpa using e) hu (fun _ _ _ _ _ _ _ _ _ => rfl)
         rw [List.filter_eq_self.2 fun _ _ => rfl] at hL
         exact hL.mono (hsub.append (Sub.refl _))
   termination_by 2 * sizeOf [m]
@@ -338,7 +360,8 @@ mutual
       (∀ F ∈ levelFeeds dep (fun _ => []) X P [] ms, F ∈ Out) →
       ∀ (sel : Match → Bool) (Bs : List (Match × List Match)) (rest : List Match), ms = Bs.map (·.1) ++ rest →
         (∀ p ∈ Bs, p.2 ∈ unitComp p.1) →
-        (∀ Bs1 u B Bs2, Bs = Bs1 ++ (u, B) :: Bs2 → sel u = true → ∀ v ∈ needed u (Bs1.map (·.1)), sel v = true) →
+        (∀ Bs1 u B Bs2, Bs = Bs1 ++ (u, B) :: Bs2 → sel u = true → ∀ v ∈ Bs1.map (·.1),
+          keepBy (needed (dep.hostOf (Bs1.map (·.1)) u) (dep.hostsOf (Bs1.map (·.1)))) v = true → sel v = true) →
         Backs Out X ((Bs.filter (sel ·.1)).map (·.2)).flatten := by
     intro X P ms h hR sel Bs rest e hu hcl
     have hy := h.start.2
@@ -369,16 +392,20 @@ mutual
       obtain ⟨hist, he, hw, hB⟩ := (mem_negComp _ _ _).1 (hu (u, B) (eB ▸ by simp))
       obtain ⟨hs1, h1, h2⟩ := pair_up (unitTrips [u]) hist (by rw [← negativesOf_eq]; exact he)
       have hU := unit_backs hdep hm (fun F hF => hR F ((mem_levelFeeds_dep _ _ _ _ _).2
-          ⟨Bs1, u, _, ems, hu1, by simpa using hF⟩)) (fun _ => true) (fun _ _ _ _ _ => rfl) u hs1 []
-        (by simp [h1]) (by rw [h2]; exact hw) fun ns hns v hv => seedOf_needs (fun n hn => by
+          ⟨Bs1, u, _, ems, hu1, hF⟩)) (fun _ => true) (fun _ _ _ _ _ => rfl) (dep.hostOf (Bs1.map (·.1)) u) hs1 []
+        (by simp [h1]) (by rw [h2]; exact hw) fun ns hns v hv => seedOf_host_needs (fun n hn => by
           obtain ⟨q, hq, -, rfl⟩ := hns n hn
           rw [negativesOf_eq, ← h1]; exact List.mem_map_of_mem (List.mem_map_of_mem hq))
-          (not_declared_unit (by rw [declared_append]; exact hnd) hv)
-      rw [List.filter_eq_self.2 fun _ _ => rfl, h2, ← hB, Cut.kept, keep_eq hyu hu1] at hU
+          (by
+            obtain ⟨b, hb, L', rfl, -⟩ := mem_hostsOf hv
+            rw [hostOf_unknown]; exact not_declared_unit (by rw [declared_append]; exact hnd) hb)
+      have hk1 := hosts_keep (dep := dep) (dep.hostOf (Bs1.map (·.1)) u) (List.nodup_append.1 hnd).1
+      rw [List.filter_eq_self.2 fun _ _ => rfl, h2, ← hB, Cut.kept] at hU
+      rw [List.filter_congr fun y _ => hk1 y, keepBy_eq hyu hu1 fun v hv => (List.mem_filter.1 hv).1] at hU
       refine acc.append (hU.mono ((Sub.refl X).append (Sub.of_sublist ?_)))
       rw [← List.flatMap_def, ← List.flatMap_def]
       refine sublist_flatMap (fun p : Match × List Match => p.2) (filter_sublist_filter _ fun x hx hc => ?_)
-      exact hcl Bs1 u B Bs2 eB hs _ ((keep_iff (List.nodup_append.1 hnd).1 (List.mem_map_of_mem hx)).1 hc)
+      exact hcl Bs1 u B Bs2 eB hs _ (List.mem_map_of_mem hx) ((hk1 x.1).trans hc)
   termination_by _ _ ms => 2 * sizeOf ms + 1
   decreasing_by have := sizeOf_unit_le (show u ∈ ms by simp [ems]); omega
 end
@@ -399,37 +426,34 @@ theorem excluding_backs (hdep : dep ≠ .written) : ∀ (X P ms : List Match), L
     have hm := LevelCtx.steps Bs (by rw [e] at h; exact h) hu
     simp only [List.nil_append] at hm
     obtain ⟨hok, hQ, hyQ⟩ := hm.unit en hw hdep
-    have hin : ∀ F', (F' ∈ negFeeds dep (fun _ => []) (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m)
-        (P ++ (Bs.map (·.2)).flatten ++ level [m]) (negativesOf [m])) → F' ∈ Out := fun F' hF' =>
+    have hin : ∀ F', (F' ∈ negFeeds dep (fun _ => []) (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (Bs.map (·.1))) m
+        (dep.hostOf (Bs.map (·.1)) m)) (P ++ (Bs.map (·.2)).flatten ++ level [m]) (negativesOf [m])) → F' ∈ Out := fun F' hF' =>
       hR F' ((mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs, m, post, e, hu, by simpa using hF'⟩)
     have hnd := (List.nodup_append.1 (by simpa using hy.nodup :
       (names P ++ declaredMatches (Bs.map (·.1) ++ m :: post)).Nodup)).2.1
     have hL := (List.nodup_append.1 (declared_append _ _ ▸ hnd)).1
     -- the excluding feed at `N`
-    have hE : Backs Out [] (cutAt dep (walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m) hist)
+    have hE : Backs Out [] (cutAt dep (walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (Bs.map (·.1))) m
+        (dep.hostOf (Bs.map (·.1)) m)) hist)
         (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) N ++ level N) := by
       have en' := en
       rw [negativesOf_eq, List.map_eq_append_iff] at en'
       obtain ⟨T1, T2', ht, eT1, eT2⟩ := en'
       obtain ⟨t, T2, rfl, -, -⟩ := List.map_eq_cons_iff.1 eT2
       obtain ⟨hs1, h1, rfl⟩ := pair_up T1 hist eT1
-      obtain ⟨hkd, hh, -⟩ := unit_kept (X := X) (P := P ++ (Bs.map (·.2)).flatten) (before := Bs.map (·.1)) ht hs1 h1
+      obtain ⟨hkd, hh, -⟩ := unit_kept (X := X) (P := P ++ (Bs.map (·.2)).flatten) (before := dep.hostsOf (Bs.map (·.1)))
+        (host := dep.hostOf (Bs.map (·.1)) m) ht hs1 h1
       rw [cutAt_seedOf hdep, hkd, hh, unit_feedAt ht hs1 h1]
-      generalize hS : dep.seedOf m _ = S
-      rw [show (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m).baseOf S =
-        Cut.kept X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) S ++ level [m] from rfl, walkQ_append _ _ (level_ne_nil m)]
+      generalize hS : dep.seedOf (dep.hostOf (Bs.map (·.1)) m) _ = S
+      rw [show (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (Bs.map (·.1))) m (dep.hostOf (Bs.map (·.1)) m)).baseOf S =
+        Cut.kept X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (Bs.map (·.1))) S ++ level [m] from rfl,
+        walkQ_append _ _ (level_ne_nil m)]
       refine Backs.append (Backs.append (Backs.append hX ?_) ?_) (backs_paths (pathsOnly_paths _))
-      · rw [keep_eq hy hu]
-        refine blocks_backs hdep X P ms h hR (keep S (Bs.map (·.1))) Bs (m :: post) e hu fun Bs1 u B Bs2 eB hs v hv => ?_
-        have eL : Bs.map (·.1) = Bs1.map (·.1) ++ u :: Bs2.map (·.1) := by simp [eB]
-        have hu1 : u ∉ Bs1.map (·.1) := fun h1 => by
-          rw [eL, declared_append] at hL
-          exact (List.nodup_append.1 hL).2.2 _ (mem_declared.2 ⟨u, h1, name_declared u⟩) _
-            (mem_declared.2 ⟨u, .head _, name_declared u⟩) rfl
-        have huL : u ∈ Bs.map (·.1) := by rw [eL]; simp
-        have hvL : v ∈ Bs.map (·.1) := by rw [eL]; exact List.mem_append_left _ (needed_sub hv)
-        have := needed_trans (by rw [← eL]; exact (keep_iff hL huL).1 hs) hu1 v hv
-        exact (keep_iff hL hvL).2 (by rwa [← eL] at this)
+      · have hk1 := hosts_keep (dep := dep) S hL
+        rw [List.filter_congr fun y _ => hk1 y, keepBy_eq hy hu fun v hv => (List.mem_filter.1 hv).1]
+        refine blocks_backs hdep X P ms h hR _ Bs (m :: post) e hu fun Bs1 u B Bs2 eB hs v hv hkv => ?_
+        rw [← hk1] at hs ⊢
+        exact keep_trans_hosts (L2 := Bs2.map (·.1)) hL (by simp [eB]) hs hkv
       · have hmn := nodup_unit (ms := Bs.map (·.1) ++ m :: post) (m := m) hnd (by simp)
         refine unit_backs hdep hm hin (t.1.2.contains ·) (fun q hq hk y hy => List.contains_iff_mem.2
           (trips_closed hmn t (by rw [ht]; simp) q hq (List.contains_iff_mem.1 hk) y hy)) S hs1 (t :: T2)
@@ -460,7 +484,7 @@ theorem walk_backs (hdep : dep ≠ .written) : ∀ (segs : List (List Match)) (X
     have hyB := hygiene_comp hy hB
     obtain ⟨Bs, e, hu, rfl⟩ := (mem_levelComp ms _).1 hB
     have hPB : Backs Out [] (P ++ (Bs.map (·.2)).flatten) := by
-      have := blocks_backs hdep X P ms h hR' (fun _ => true) Bs [] (by simpa using e) hu (fun _ _ _ _ _ _ _ _ => rfl)
+      have := blocks_backs hdep X P ms h hR' (fun _ => true) Bs [] (by simpa using e) hu (fun _ _ _ _ _ _ _ _ _ => rfl)
       rw [List.filter_eq_self.2 fun _ _ => rfl] at this
       exact hP.append (this.mono h.start.1)
     match segs, hF, hin with
