@@ -5063,6 +5063,76 @@ root's purge decided on every save, a per-root record of the ids it spares,
 a record read permitted by `/load`'s reach, `isTopped` checked on purge
 conditions; it starts with a proposed change to jinaga-spec#20.
 
+## T19b: purge records (stopped 2026-12-15)
+
+T19b started from T19's decision: each root's purge decided on every fact
+saved, a per-root record of the ids its purge spares, a record read
+permitted when the root is within `/load`'s reach for the reader, and
+`isTopped` checked on purge conditions. Before stating anything, the stage
+screened that permission. It hit the first stop condition: **with the
+record read permitted by `/load`'s reach, convergence is false even with
+records.** Nothing in the spec changed. The screen (`check-feeds purge`,
+asserted; `check-feeds reach seeds n`, random) and the proposed change to
+jinaga-spec#20 (drafted for the user, not posted) are the stage's output.
+
+**The smallest counterexample** (`reachSmallest`, three facts, one purge
+condition). A reader reads `(o: Order) {l: Line [l->order: Order = o]} => l`
+given order 1. The replicator saves order 1 and line 3, and the replica
+pages: the page names line 3. The replicator saves cancellation 2, purges
+line 3 and records `(1, [2, 1])`. The replica pages again. The page is
+empty, so it asks for order 1's record. `Replicator.load`'s reach is
+`store.ancestorsOf served` on the current store, and line 3 is gone from
+it, so nothing served leads to order 1, and the read is refused. The
+replica keeps line 3 and reads it; the replicator reads nothing. This holds
+whether or not `Session.refresh` dropped line 3 from the served set: the
+reach follows ancestry on the purged store, and the purge removed the only
+path from the served fact to its root. T19's argument ("a replica holding a
+fact below a root was served that fact by a page, so it can read the root's
+record") missed this.
+
+**Screened** (the record design, `saveRecorded` at both ends, each read cut
+by production and by cut G under the purge conditions):
+
+| Record read permitted | Served ids | Vector histories (33) and named (8) not converging | Random graphs (1,000) not converging |
+|---|---|---|---|
+| `/load`'s reach on the current store (T19's proposal) | kept | 9: `purge-root-as-given (triggers last)`, `purge-line-by-product (triggers last)`, `the order a given`, `line by product`, `untyped descendant, every match guarded`, `a trigger purged by another root`, `an ancestor of another root's trigger`, `one purge condition: an ancestor of another order's cancellation`, `reachSmallest` | 47 |
+| the same | refreshed | 10: those, and `a positive sibling` | 47 |
+| A: also each root whose record a save wrote while the reader's reach on that save's store, before its purge, held it | kept or refreshed | 0 | 0 |
+| B: records also keep the ids their purge removed, and the reach goes from a removed id to its root | kept | 0 | 0 |
+| B | refreshed | 10, as `/load`'s reach | 47 |
+| every root the replica holds (holding the id is permission) | kept or refreshed | 0 | 0 |
+
+"Kept" accumulates the ids every page named and never drops one, the most
+permissive reading of `Replicator.load`; "refreshed" is `Session.refresh`,
+the ids the pages name now. The random graphs and schedules are
+`triggerScreen`'s (`check-feeds reach 20 50`).
+
+**The options, none chosen** (the costs are argued, not measured):
+
+1. **A: reach taken before the purge.** The replicator keeps, for each
+   record it writes, the readers whose `/load` reach on the store before the
+   purge held the root, and lets them read the record. A reader revoked
+   before the purge has no reach then, so revocation still holds. Cost:
+   per-root reader state, which must outlive a session for a replica that
+   is offline when the purge lands; when it may be dropped is open.
+2. **B: records keep the ids they removed**, and `Session.refresh` keeps a
+   served id that a record removed. Cost: a record grows with every fact
+   its purge removes (ids only), and the session's duty for `/load`
+   changes.
+3. **Holding the root's id is permission.** Converges everywhere screened.
+   Cost: anyone who can guess a root's id learns whether it was purged and
+   its triggers' ids; T19 rejected it for that reason.
+4. **Keep `/load`'s reach**, and give up convergence (requirement 1) for
+   reads whose feeds do not carry the trigger (the histories above).
+
+**Not started**, waiting on the choice: the record model in `JinagaSpec/`,
+the theorems (store invariant, requirement 3 for every bound read,
+convergence, arrival-order independence, P for record reads), the purge
+condition shape check, the replicator model, the guard decision, vectors,
+the port and the measurements. The store invariant, requirement 3 and
+arrival-order independence do not depend on who may read a record;
+convergence and P for record reads do.
+
 ## The expression record
 
 How many specifications each tier accepts, of those `buildFeeds` accepts

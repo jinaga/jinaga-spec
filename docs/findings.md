@@ -8898,6 +8898,25 @@ conditions. Details and options: `docs/tiers.md`, T19, "Trigger fetching".
   a record purges), a record request per held root, and replicas that
   apply it. Not filed: T19b specifies it first.
 
+### Who may read a purge record (jinaga-spec#165, T19b, 2026-12-15, stopped)
+
+* **False: the record design converges with the record read permitted by
+  `/load`'s reach.** `Replicator.load`'s reach is the served ids and their
+  ancestors on the current store, and the purge removes the served fact
+  that led to the root. Smallest: the lines of order 1; order 1 and line 3,
+  a page, then cancellation 2. The replica's record read for order 1 is
+  refused, and it keeps line 3 (`reachSmallest`, asserted in
+  `check-feeds purge`). It fails whether or not `Session.refresh` drops the
+  served line, on 9 or 10 of the screened histories and 47 of 1,000 random
+  graphs. T19 had argued the opposite and not screened it.
+* **Screened true, not proved:** the record read converges on every history
+  and random graph screened when it is also permitted for each root whose
+  record a save wrote while the reader's reach on that save's store, before
+  its purge, held it (option A), or when records keep the ids they removed
+  and the served set keeps them (option B), or for every root the replica
+  holds. Options and costs: `docs/tiers.md`, T19b. Waiting on the user's
+  choice; nothing in the spec changed.
+
 ## Where the proof effort went
 
 | file | what it proves |

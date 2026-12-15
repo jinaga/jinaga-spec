@@ -5,10 +5,11 @@ import CheckFeeds
 
 The mutants and screens of T19, kept apart from `CheckFeeds.lean`'s feed
 mutants: cut G under purge conditions and its guard's mutants, purge on
-save, and trigger fetching with its three purges and purge records (the
-next stage, T19b). `check-feeds purge` and `check-feeds mutants` run them
-(`CheckFeedsMain.lean`); `check-feeds trigger seeds n` is the random screen
-of trigger fetching, not run by `scripts/verify.sh`.
+save, trigger fetching with its three purges and purge records, and who
+may read a record (T19b). `check-feeds purge` and `check-feeds mutants` run
+them (`CheckFeedsMain.lean`); `check-feeds trigger seeds n` and
+`check-feeds reach seeds n` are the random screens of trigger fetching and
+of the record read's permissions, not run by `scripts/verify.sh`.
 -/
 open JinagaSpec Build
 
@@ -649,6 +650,144 @@ def triggerScreen (seeds perSeed : Nat) : IO UInt32 := do
   for (n, _) in designs do IO.println s!"  {n}: fails on {fails.getD n 0}"
   return if orders == 0 && fails.getD "#20 per root with records, records fetched" 0 == 0 then 0 else 1
 
+/-! ## Who may read a record (jinaga-spec#165 T19b, 2026-12-15, stopped)
+
+T19 proposed that a record read be permitted when the root is within
+`/load`'s reach for the reader (`Replicator.load`: the facts a page served
+to the reader named, and their ancestors, on the current store). That
+reach is computed on the store as purged. Once the purge removes the
+served fact below a root, the root is no longer an ancestor of anything
+the reader was served, so the read is refused just when the replica needs
+the record. This happens whether or not `Session.refresh` dropped the
+served fact.
+
+The screen runs the record design with four permissions, each with the
+served ids kept for good or refreshed to what the pages name now:
+
+* `loadNow`: `/load`'s reach on the current store (T19's proposal);
+* `beforePurge` (option A): also every root whose record a save wrote
+  while the reader's reach on that save's store, before its purge, held it;
+* `tombstones` (option B): records also keep the ids their purge removed,
+  and the reach goes from a removed id to its root;
+* `anyHeld`: every root the replica holds (holding the id is permission,
+  which T19 rejected). -/
+
+/-- Who may read a record. -/
+inductive RecordPerm | loadNow | beforePurge | tombstones | anyHeld
+deriving BEq
+
+/-- The replicator, one replica, and what the replicator remembers about that
+replica's reader: the ids its pages named (`served`), the roots granted before
+a purge (option A) and the ids each record's purge removed (option B). -/
+structure ReachState where
+  R : Kept := { g := [] }
+  Q : Kept := { g := [] }
+  served : List FactId := []
+  granted : List FactId := []
+  removed : List (FactId × FactId) := []
+
+/-- The roots whose record the replica's reader may read. -/
+def ReachState.reach (p : RecordPerm) (st : ReachState) : List FactId :=
+  match p with
+  | .tombstones => (List.range (st.R.g.length + st.removed.length + 2)).foldl (fun xs _ =>
+      (st.R.g.ancestorsOf (xs ++ (st.removed.filter (xs.contains ·.2)).map (·.1))).eraseDups) st.served
+  | .beforePurge => st.R.g.ancestorsOf st.served ++ st.granted
+  | _ => st.R.g.ancestorsOf st.served
+
+/-- A history under the record design, the record read permitted by `p`. The
+served ids are refreshed at each page when `refresh` is set. -/
+def runReach (p : RecordPerm) (refresh : Bool) (pcs : List PurgeCondition) (reads : List (List Specification × Env))
+    (steps : List Step) : ReachState :=
+  (steps ++ [none]).foldl (fun st step => match step with
+    | some B =>
+      let pre : Graph := st.R.g ++ st.R.g.newIn B
+      let R' : Kept := saveRecorded pcs st.R B []
+      let gone : List FactId := (pre.filter fun (f : Fact) => !R'.g.any fun (y : Fact) => y.id == f.id).map Fact.id
+      let roots : List FactId := R'.recs.map Prod.fst
+      { st with R := R',
+                removed := st.removed ++ gone.flatMap fun x => (roots.filter fun r => x != r && (pre.ancestorsOf [x]).contains r).map (·, x),
+                granted := st.granted ++ roots.filter (pre.ancestorsOf st.served).contains }
+    | none => (List.range (st.R.g.length + 2)).foldl (fun st _ =>
+        let ids := reads.flatMap fun (fs, env) => deliver fs st.R.g env
+        let st := { st with served := if refresh then ids else (st.served ++ ids).eraseDups }
+        let rs := (rootsIn pcs st.Q.g).filter fun r => p == RecordPerm.anyHeld || (st.reach p).contains r
+        let anc := st.R.g.ancestorsOf ids
+        { st with Q := saveRecorded pcs st.Q (st.R.g.filter (anc.contains ·.id)) (st.R.recs.filter (rs.contains ·.1)) }) st)
+    {}
+
+/-- The permissions screened, with the served ids kept or refreshed. -/
+def recordPerms : List (String × RecordPerm × Bool) :=
+  [("/load's reach, served kept", .loadNow, false), ("/load's reach, served refreshed", .loadNow, true),
+   ("A: reach before the purge, served kept", .beforePurge, false), ("A: reach before the purge, served refreshed", .beforePurge, true),
+   ("B: records keep removed ids, served kept", .tombstones, false), ("B: records keep removed ids, served refreshed", .tombstones, true),
+   ("any held root, served kept", .anyHeld, false), ("any held root, served refreshed", .anyHeld, true)]
+
+/-- The read under permission `p` converges on a history: the replica reads what the replicator reads. -/
+def reachConverges (p : RecordPerm) (refresh : Bool) (pcs : List PurgeCondition) (s : Specification) (fs : List Specification)
+    (env : Env) (steps : List Step) : Bool :=
+  let st := runReach p refresh pcs [(fs, env)] steps
+  s.read st.R.g env == s.read st.Q.g env
+
+/-- **The smallest counterexample to `/load`'s reach**: the lines of order 1;
+the order and line 3, a fetch, then cancellation 2. The replicator purges line
+3 and records `(1, [2, 1])`; the replica's reader was served line 3, but line 3
+is gone from the replicator's store, so order 1 is in no reach and the replica
+keeps the line. -/
+def reachSmallest : Named :=
+  ("lines of order 1: the order and line 3, a fetch, then cancellation 2", [cancelPurge], linesOf, [("o", 1)],
+    [some [⟨1, "Order", []⟩, ⟨3, "Line", [("order", 1)]⟩], none, some [⟨2, "Cancelled", [("order", 1)]⟩]])
+
+/-- The histories of each permission that do not converge, vector histories and named. -/
+def reachFails (p : RecordPerm) (refresh : Bool) : List String :=
+  let named := earlierCounterexamples ++ [triggerPurgedByAnother, ancestorOfAnotherTrigger, lineBelowAnotherTrigger, reachSmallest]
+  (fetchHistories.filterMap fun (n, c, st) =>
+    if [c.feed.spec.feedsUnder c.pcs, c.feed.spec.feeds].all (reachConverges p refresh c.pcs c.feed.spec · c.feed.env st)
+    then none else some n) ++
+  (named.filterMap fun (n, pcs, s, givens, st) =>
+    let env := s.bindGivens (s.given.map fun l => (givens.lookup l.name).getD 0)
+    if [s.feeds, s.feedsUnder pcs].all (reachConverges p refresh pcs s · env st) then none else some n)
+
+def recordReachOnCases : IO UInt32 := do
+  for (n, p, refresh) in recordPerms do
+    let f := reachFails p refresh
+    IO.println s!"  record read, {n}: does not converge on {f.length}: {f}"
+    -- `/load`'s reach fails on the smallest history either way; A and B with the served ids kept,
+    -- and any held root, converge on every history.
+    let expectFail := p == .loadNow || (p == .tombstones && refresh)
+    unless (f.contains reachSmallest.1) == expectFail && (f.isEmpty == !expectFail) do
+      throw <| IO.userError s!"record read, {n}: the screen changed: {f}"
+  return 0
+
+/-- **The permissions on random graphs** (`check-feeds reach seeds n`, not run by
+`scripts/verify.sh`), the graphs, schedules and reads of `triggerScreen`. -/
+def reachScreen (seeds perSeed : Nat) : IO UInt32 := do
+  let pcs := [cancelPurge, closePurge]
+  let rd := fun (gv gt : String) (ms : List Match) => spec [(gv, gt)] ms (fact (ms.head!.unknown.name))
+  let reads : List (String × Specification) :=
+    [("Order", linesOf),
+     ("Batch", rd "b" "Batch" [unknown "x" "Line" [path [rl "batch" "Batch"] "b"]]),
+     ("Batch", rd "b" "Batch" [unknown "o" "Order" [path [rl "batch" "Batch"] "b",
+        notExists [unknown "c" "Cancelled" [path [rl "order" "Order"] "o"]]]]),
+     ("Line", rd "l" "Line" [unknown "n" "Note" [path [rl "line" "Line"] "l"]])]
+  let mut fails : Std.HashMap String Nat := {}
+  let mut total := 0
+  for seed in [1:seeds + 1] do
+    let mut gen : StdGen × Nat := (mkStdGen seed, 0)
+    for _ in [0:perSeed] do
+      let ((g, h1, h2), g') := (do
+        let g ← genPurgeGraph (5 + (← below 5))
+        return (g, ← genSchedule g, ← genSchedule g)).run gen
+      gen := g'
+      total := total + 1
+      for (n, p, refresh) in recordPerms do
+        let bad := reads.any fun (gt, s) => (g.filter (·.type == gt)).any fun x =>
+          let env := s.bindGivens [x.id]
+          [s.feedsUnder pcs, s.feeds].any fun fs => [h1, h2].any fun h => !reachConverges p refresh pcs s fs env h
+        if bad then fails := fails.insert n (fails.getD n 0 + 1)
+  IO.println s!"{total} graphs"
+  for (n, _) in recordPerms do IO.println s!"  record read, {n}: does not converge on {fails.getD n 0}"
+  return 0
+
 /-- Every T19 screen that `scripts/verify.sh` runs. -/
 def purgeScreens : IO UInt32 := do
-  return max (max (← purgeOnCases) (← purgeSaveOnCases)) (← triggerFetchOnCases)
+  return max (max (max (← purgeOnCases) (← purgeSaveOnCases)) (← triggerFetchOnCases)) (← recordReachOnCases)

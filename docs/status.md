@@ -59,6 +59,13 @@ last checked; check the issue before acting on one.
   arrival-order independence and #20's purge (argued; the two concrete
   savers fail asserted histories), and the record design passes every
   screen (`docs/tiers.md`, T19, "Trigger fetching").
+  **T19b stopped (2026-12-15)** at its first stop condition: with the
+  record read permitted by `/load`'s reach, convergence is false even with
+  records (three facts: `reachSmallest`, `check-feeds purge`), because the
+  reach is computed on the purged store. Waiting on the user's choice of
+  who may read a record (`docs/tiers.md`, T19b: reach taken before the
+  purge, records that keep removed ids, or holding the id); the proposed
+  change to jinaga-spec#20 is drafted, not posted.
 - **A grant travels with what it grants** (design (d), decided by the user
   2026-12-12, jinaga-spec#165 T18). A match's *grants* are the other
   matches of its level that join a given it and the matches it needs do not
