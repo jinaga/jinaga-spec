@@ -7,7 +7,7 @@
 // (`guardTrips`, ./feed-builder.ts). The purge condition's own excluding feed
 // is never guarded, so its trigger is always sent.
 
-import type { Condition, Label, Match, Projection, Specification } from "./well-formed.ts";
+import type { Condition, Label, Match, Specification } from "./well-formed.ts";
 import { deepMatches, grantCtx, negatives, projectionPaths, purgeTag, walkFeedsBy } from "./feed-builder.ts";
 import type { GrantCtx } from "./feed-builder.ts";
 import { evalMatches } from "./content-proof.ts";
@@ -16,13 +16,10 @@ import { withDistinctLabels } from "./distinct-labels.ts";
 import { ancestorsOf } from "./withhold.ts";
 import { relabelMatches } from "./writings.ts";
 import { permitted } from "./grant.ts";
+import { lastBy } from "./chain.ts";
 
 /** A purge condition: a specification whose given is the root (`PurgeCondition`). */
 export type PurgeCondition = Specification;
-
-/** One given and no existential condition (`isPurgeCondition`). */
-export const isPurgeCondition = (pc: PurgeCondition): boolean =>
-    pc.given.length === 1 && pc.matches.every(m => m.conditions.every(c => c.type === "path"));
 
 /** Structural equality (`Match.beqList`). */
 const same = (a: unknown, b: unknown): boolean => {
@@ -45,45 +42,21 @@ export const isInstance = (pc: PurgeCondition, u: Label, ns: Match[]): boolean =
     return g.type === u.type && ns.length === pc.matches.length && same(relabelMatches(σ, pc.matches), ns);
 };
 
-/** The purge conditions written on a match (`Match.purgeNegatives`). */
-export const purgeNegatives = (pcs: PurgeCondition[], x: Match): Match[][] =>
-    negatives(x).filter(ns => pcs.some(pc => isInstance(pc, x.unknown, ns)));
-
-/** Every purge condition on the match's type is written on it (`Match.isGuarded`). */
-export const isGuarded = (pcs: PurgeCondition[], x: Match): boolean =>
-    pcs.filter(pc => pc.given.some(l => l.label.type === x.unknown.type))
-        .every(pc => negatives(x).some(ns => isInstance(pc, x.unknown, ns)));
-
-/** The labels of the purge conditions written on `s`, at every depth (`Specification.purgeTags`). */
-export const purgeTags = (pcs: PurgeCondition[], s: Specification): string[] =>
-    deepMatches([...s.matches, ...projectionPaths(s.projection).flat()])
-        .flatMap(x => purgeNegatives(pcs, x).map(purgeTag));
-
-/** Cut G with each purge condition guarding its root's other conditions (`Specification.purgeCtx`). */
-export const purgeCtx = (pcs: PurgeCondition[], s: Specification): GrantCtx => ({ ...grantCtx(s), purges: purgeTags(pcs, s) });
-
 /** The condition, on the match whose unknown is `u`, is a purge condition (`Condition.isPurgeOn`). */
 const isPurgeOn = (pcs: PurgeCondition[], u: Label, c: Condition): boolean =>
     c.type === "existential" && !c.exists && pcs.some(pc => isInstance(pc, u, c.matches));
 
-/** Each match with its purge conditions first, at every depth (`purgeFirstMatches`). */
-const purgeFirstMatches = (pcs: PurgeCondition[], ms: Match[]): Match[] => ms.map(({ unknown, conditions }) => {
-    const cs = purgeFirstConditions(pcs, conditions);
-    return { unknown, conditions: [...cs.filter(c => isPurgeOn(pcs, unknown, c)), ...cs.filter(c => !isPurgeOn(pcs, unknown, c))] };
-});
+/** The labels of the purge conditions written on `s`, at every depth (`Specification.purgeTags`). */
+export const purgeTags = (pcs: PurgeCondition[], s: Specification): string[] =>
+    deepMatches([...s.matches, ...projectionPaths(s.projection).flat()])
+        .flatMap(x => negatives(x).filter(ns => isPurgeOn(pcs, x.unknown, { type: "existential", exists: false, matches: ns })).map(purgeTag));
 
-const purgeFirstConditions = (pcs: PurgeCondition[], cs: Condition[]): Condition[] =>
-    cs.map(c => c.type === "path" ? c : { ...c, matches: purgeFirstMatches(pcs, c.matches) });
-
-const purgeFirstProjection = (pcs: PurgeCondition[], p: Projection): Projection =>
-    p.type !== "composite" ? p : {
-        type: "composite", components: p.components.map(c => c.type !== "specification" ? c :
-            { ...c, matches: purgeFirstMatches(pcs, c.matches), projection: purgeFirstProjection(pcs, c.projection) })
-    };
+/** Cut G with each purge condition guarding its root's other conditions (`Specification.purgeCtx`). */
+export const purgeCtx = (pcs: PurgeCondition[], s: Specification): GrantCtx => ({ ...grantCtx(s), purges: purgeTags(pcs, s) });
 
 /** Each match's purge conditions written first (`Specification.purgeOrdered`). */
 export const purgeOrdered = (pcs: PurgeCondition[], s: Specification): Specification =>
-    ({ ...s, matches: purgeFirstMatches(pcs, s.matches), projection: purgeFirstProjection(pcs, s.projection) });
+    lastBy((u, c) => !isPurgeOn(pcs, u, c), s);
 
 /** Each match's purge conditions first, renamed apart (`Specification.purgeForm`). */
 export const purgeForm = (pcs: PurgeCondition[], s: Specification): Specification => withDistinctLabels(purgeOrdered(pcs, s));

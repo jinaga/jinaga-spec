@@ -1,0 +1,72 @@
+{"text":
+ "(o: Order) {\n    h: Hold [\n        h->order: Order = o\n    ]\n} => h\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "h"},
+  "matches":
+  [{"unknown": {"type": "Hold", "name": "h"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+      "labelRight": "o"}]}],
+  "given": [{"label": {"type": "Order", "name": "o"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#165",
+ "root": 1,
+ "purgeConditions":
+ [{"text":
+   "(o: Order) {\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
+   "specification":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Cancelled", "name": "c"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+        "labelRight": "o"}]}],
+    "given": [{"label": {"type": "Order", "name": "o"}, "conditions": []}]}}],
+ "name": "purge-root-as-given",
+ "graph":
+ [{"type": "Store", "predecessors": [], "id": 0},
+  {"type": "Order", "predecessors": [{"role": "store", "id": 0}], "id": 1},
+  {"type": "Cancelled", "predecessors": [{"role": "order", "id": 1}], "id": 2},
+  {"type": "Hold", "predecessors": [{"role": "order", "id": 1}], "id": 3}],
+ "givens": {"o": 1},
+ "expected":
+ {"withholdsP": true,
+  "withholdPChecks": true,
+  "triggers": [2],
+  "spares": false,
+  "purgeTags": [],
+  "purgeForm":
+  {"text":
+   "(o: Order) {\n    h: Hold [\n        h->order: Order = o\n    ]\n} => h\n",
+   "specification":
+   {"projection": {"type": "fact", "label": "h"},
+    "matches":
+    [{"unknown": {"type": "Hold", "name": "h"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+        "labelRight": "o"}]}],
+    "given": [{"label": {"type": "Order", "name": "o"}, "conditions": []}]}},
+  "permitted": [0, 1, 3],
+  "kept": [0, 1, 2],
+  "feeds":
+  [{"text":
+    "(o: Order) {\n    h: Hold [\n        h->order: Order = o\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Hold", "name": "h"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+         "labelRight": "o"}]}],
+     "given": [{"label": {"type": "Order", "name": "o"}, "conditions": []}]}}],
+  "deliveredFromPurge": [],
+  "delivered": [3]},
+ "description":
+ "Negative vector of `purgeSpares`: an order's holds, the order a given. A given carries no condition, so nothing guards the root: the hold of the cancelled order is sent, and the purge removes it."}

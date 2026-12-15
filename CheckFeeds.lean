@@ -1624,28 +1624,34 @@ def purgeSiblings (t : Specification) (pg : List Name) : List (List Match × Lis
   (deepMatches (t.matchList ++ (t.projection.paths.map (·.1)).flatten)).flatMap fun x =>
     (x.negatives.filter (isPurgeLevel pg)).map fun ns => (ns, x.negatives.filter (!isPurgeLevel pg ·))
 
-/-- A purge condition's excluding feed with filters added before its level:
-its own (`own`), so its trigger is never sent, or its match's other
-conditions (`siblings`), the guard in both directions. -/
-def guardPurgeFeed (t : Specification) (pg : List Name) (own siblings : Bool) (f : Specification) : Specification :=
+/-- A purge condition's excluding feed with the other negative conditions of
+its match added before its level: the trigger withheld while the root is
+otherwise excluded. -/
+def guardPurgeFeed (t : Specification) (pg : List Name) (f : Specification) : Specification :=
   match (purgeSiblings t pg).find? fun (ns, _) => (names f.matchList).contains (purgeTag ns) with
   | none => f
   | some (ns, sibs) =>
     let k := f.matchList.length - (level ns).length
-    let extra := (if own then [ns] else []) ++ (if siblings then sibs else [])
-    { f with matchList := extra.foldl (fun Q n => addLast (.existential false n) Q) (f.matchList.take k) ++ f.matchList.drop k }
+    { f with matchList := sibs.foldl (fun Q n => addLast (.existential false n) Q) (f.matchList.take k) ++ f.matchList.drop k }
 
 /-- The wrong guards: none, the purge conditions walked where written, the
-guard in both directions, and the trigger withheld. -/
+guard in both directions (the trigger withheld while the root is otherwise
+excluded, its siblings guarded), and the guard reversed (the trigger
+withheld while the root is otherwise excluded, its siblings not guarded). -/
 def purgeMutants : List (String × (PurgeCase → List Specification)) :=
-  let under := fun (c : PurgeCase) (own siblings : Bool) =>
-    let t := c.feed.spec.purgeForm c.pcs
-    (c.feed.spec.feedsUnder c.pcs).map (guardPurgeFeed t (t.purgeTags c.pcs) own siblings)
-  [("purge: no guard", fun c => let t := c.feed.spec.purgeForm c.pcs; buildFeedsBy (.grant t.grantCtx) t),
+  let noGuard := fun (c : PurgeCase) => let t := c.feed.spec.purgeForm c.pcs; (t, buildFeedsBy (.grant t.grantCtx) t)
+  let trigger := fun (c : PurgeCase) (t : Specification) (fs : List Specification) => fs.map (guardPurgeFeed t (t.purgeTags c.pcs))
+  [("purge: no guard", fun c => (noGuard c).2),
    ("purge: purge conditions walked where written", fun c =>
       let w := withDistinctLabels c.feed.spec; buildFeedsBy (.grant (w.purgeCtx c.pcs)) w),
-   ("purge: the guard in both directions", fun c => under c false true),
-   ("purge: the trigger withheld", fun c => under c true false)]
+   ("purge: the guard in both directions", fun c => trigger c (c.feed.spec.purgeForm c.pcs) (c.feed.spec.feedsUnder c.pcs)),
+   ("purge: the guard reversed", fun c => let (t, fs) := noGuard c; trigger c t fs)]
+
+/-- The wrong statements of P under purge conditions: P without the purge
+guard (`GrantCtx.purgeGuards`), which permits the hold of a cancelled order.
+Each names the purge tags P is read under. -/
+def purgeStatementMutants : List (String × (PurgeCase → List Name)) :=
+  [("P without the purge guard", fun _ => [])]
 
 /-- The statements that fail of the feeds `fs` on a purge case: P under the
 purge conditions, monotone cover, the page, and, where the purge spares what
@@ -1677,14 +1683,21 @@ def purgeOnCases : IO UInt32 := do
     -- the purge statement without `purgeSpares`: false where the purge does not spare what is permitted
     unless c.spares || !(deliver fs c.feed.graph c.feed.env).all (c.feed.graph.purgeKeeps c.pcs c.root) do
       throw <| IO.userError s!"{c.feed.name} no longer shows the purge theorem needs purgeSpares"
-  -- Monotone cover rules out the guard in both directions and a guard that withholds the trigger:
-  -- a replica that held the order before the cancellation and the hold is sent neither.
-  for (label, mu) in purgeMutants.drop 2 do
+  -- Monotone cover rules out the guard in both directions: a replica that held the order before the
+  -- cancellation and the hold is sent neither.
+  for (label, mu) in purgeMutants.filter (·.1 == "purge: the guard in both directions") do
     for c in purgeCases.filter (·.feed.name == "purge-sibling-guarded") do
       unless (purgeCaseFails (mu c) c).contains "monotone" do
         throw <| IO.userError s!"the mutant \"{label}\" no longer breaks monotone cover on {c.feed.name}"
-  reportMutants "purge" <| purgeMutants.map fun (label, mu) =>
+  let cut ← reportMutants "purge" <| purgeMutants.map fun (label, mu) =>
     (label, (purgeCases.filter fun c => !(purgeCaseFails (mu c) c).isEmpty).map (·.feed.name))
+  -- A wrong P is caught where the purge spares what the right P permits and not what it permits:
+  -- the purge theorem no longer reaches a vector it should.
+  let stmt ← reportMutants "purge statement" <| purgeStatementMutants.map fun (label, pgOf) =>
+    (label, (purgeCases.filter fun c =>
+      let t := c.feed.spec.purgeForm c.pcs
+      c.spares && !purgeSpares t (pgOf c) c.pcs c.feed.graph c.feed.env c.root).map (·.feed.name))
+  return max cut stmt
 
 def main (args : List String) : IO UInt32 := do
   match args with

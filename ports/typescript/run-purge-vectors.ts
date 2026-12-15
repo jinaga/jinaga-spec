@@ -8,8 +8,9 @@
 // purge's triggers, the facts it keeps, what the feeds deliver from the purged
 // graph, and the hypothesis `purgeSpares` agree. Where `spares` holds, the
 // feeds deliver from the purged graph what they deliver from the graph
-// (`purge_withheld`). jinaga.js has no purge input to `buildFeeds`, so this
-// runner reads no jinaga.js.
+// (`purge_withheld`); where it does not, they send a fact the purge removes.
+// jinaga.js has no purge input to `buildFeeds`, so this runner reads no
+// jinaga.js.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -61,6 +62,11 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     if (got.spares === true && !eq(got.delivered, got.deliveredFromPurge)) {
         failures++;
         console.log(`FAIL ${v.name}: spares holds, but the feeds deliver ${JSON.stringify(got.deliveredFromPurge)} from the purge`);
+    }
+    // A negative vector of `purgeSpares` shows the purge statement needs it: the feeds send a fact the purge removes.
+    if (got.spares === false && (got.delivered as number[]).every(purgeKeeps(g, pcs, r))) {
+        failures++;
+        console.log(`FAIL ${v.name}: spares fails, but the feeds send nothing the purge removes`);
     }
     count++;
 }

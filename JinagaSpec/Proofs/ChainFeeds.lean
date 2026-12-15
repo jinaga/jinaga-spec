@@ -31,19 +31,19 @@ theorem positivesLast_path_cons (pc : PathCondition) (cs : List Condition) :
 mutual
   theorem ChainMatches.sorted {polar : Bool} {ts : List Name} : ∀ {ms : List Match}, ChainMatches polar ts ms →
       ∀ C, sortIn C ms = posLastIn ms
-    | _, .nil, _ => by rw [sortIn, posLastIn]
+    | _, .nil, _ => by rw [sortIn, posLastIn_nil]
     | _, .cons (pc := pc) (rest := tl) _ ht hr, C => by
       rw [sortIn, hr.sorted, show sortExistentials C (.path pc :: tl) = sortExistentials C tl from by
-        rw [sortExistentials], ht.sorted, posLastIn, posLastEach, positivesLast_path_cons]
+        rw [sortExistentials], ht.sorted, posLastIn_mk, posLastEach_path, positivesLast_path_cons]
       have hp : pathsOf (.path pc :: tl) = [pc] := by
         rw [show (Condition.path pc :: tl) = [.path pc] ++ tl from rfl, pathsOf_append, ht.paths.1]; rfl
       simp [sortedPaths, hp]
 
   theorem ChainTail.sorted {polar : Bool} {h : Name} : ∀ {tl : List Condition}, ChainTail polar h tl →
       ∀ C, sortExistentials C tl = posLastEach tl
-    | _, .nil, _ => by simp [sortExistentials, posLastEach]
-    | _, .existential hm, C => by simp [sortExistentials, posLastEach, hm.sorted]
-    | _, .pair _ hm hm', C => by simp [sortExistentials, posLastEach, hm.sorted, hm'.sorted]
+    | _, .nil, _ => by simp [sortExistentials, posLastEach_nil]
+    | _, .existential hm, C => by simp [sortExistentials, posLastEach_existential, posLastEach_nil, hm.sorted]
+    | _, .pair _ hm hm', C => by simp [sortExistentials, posLastEach_existential, posLastEach_nil, hm.sorted, hm'.sorted]
 end
 
 theorem ChainProjection.tail {polar : Bool} {gs enc : List Name} {c : Component} {cs : List Component}
@@ -54,21 +54,21 @@ theorem ChainProjection.tail {polar : Bool} {gs enc : List Name} {c : Component}
 mutual
   theorem sortProjection_chain {polar : Bool} (gs : List Name) :
       ∀ (p : Projection) {enc : List Name}, ChainProjection polar gs enc p → ∀ ctx, sortProjection ctx p = posLastProjection p
-    | .fact _, _, _, _ => by rw [sortProjection, posLastProjection]
-    | .composite cs, _, h, ctx => by rw [sortProjection, posLastProjection, sortComponents_chain gs cs h ctx]
+    | .fact _, _, _, _ => by rw [sortProjection, posLastProjection_fact]
+    | .composite cs, _, h, ctx => by rw [sortProjection, posLastProjection_composite, sortComponents_chain gs cs h ctx]
 
   theorem sortComponents_chain {polar : Bool} (gs : List Name) :
       ∀ (cs : List Component) {enc : List Name}, ChainProjection polar gs enc (.composite cs) → ∀ ctx,
         sortComponents ctx cs = posLastComponents cs
-    | [], _, _, _ => by rw [sortComponents, posLastComponents]
+    | [], _, _, _ => by rw [sortComponents, posLastComponents_nil]
     | .specification n ms q :: cs, enc, h, ctx => by
       have hc : (ms, q) ∈ (Projection.composite (.specification n ms q :: cs)).children := by
         simp [Projection.children]
       let .mk h1 h2 := h
-      rw [sortComponents, posLastComponents, (h1 _ hc).sorted, sortProjection_chain gs q (h2 _ hc),
+      rw [sortComponents, posLastComponents_specification, (h1 _ hc).sorted, sortProjection_chain gs q (h2 _ hc),
         sortComponents_chain gs cs h.tail]
     | .fact .. :: cs, _, h, ctx | .field .. :: cs, _, h, ctx | .hash .. :: cs, _, h, ctx => by
-      simp only [sortComponents, posLastComponents]; rw [sortComponents_chain gs cs h.tail]
+      simp only [sortComponents, lastComponents, sortComponents_chain gs cs h.tail]
 end
 
 /-- **A chain, sorted, is as written with its positive conditions last**: its
@@ -78,42 +78,42 @@ T4's normalization (`Specification.sortPaths`) is, on a chain, T2's
 (`Specification.Chain.positivesLast_eq`). -/
 theorem Specification.ChainBy.sortPaths {polar : Bool} {s : Specification} (hc : s.ChainBy polar) :
     s.sortPaths = s.positivesLast := by
-  simp only [Specification.sortPaths, Specification.positivesLast, hc.1.sorted, sortProjection_chain _ _ hc.2]
+  simp only [Specification.sortPaths, Specification.lastBy, hc.1.sorted, sortProjection_chain _ _ hc.2]
 
 /-! ## A chain of the first tier has its positive conditions last already -/
 
 mutual
   theorem ChainMatches.posLast_eq {ts : List Name} : ∀ {ms : List Match}, ChainMatches false ts ms → posLastIn ms = ms
-    | _, .nil => by rw [posLastIn]
+    | _, .nil => by rw [posLastIn_nil]
     | _, .cons (pc := pc) _ ht hr => by
-      rw [posLastIn, posLastEach, ht.posLast_eq, hr.posLast_eq]
+      rw [posLastIn_mk, posLastEach_path, ht.posLast_eq, hr.posLast_eq]
   theorem ChainTail.posLast_eq {h : Name} : ∀ {tl : List Condition}, ChainTail false h tl →
       positivesLast (.path pc :: posLastEach tl) = .path pc :: tl
-    | _, .nil => by simp [posLastEach, positivesLast]
+    | _, .nil => by simp [posLastEach_nil, positivesLast]
     | _, .existential (e := e) hm => by
-      rw [posLastEach, posLastEach, hm.posLast_eq]; cases e <;> simp [positivesLast]
+      rw [posLastEach_existential, posLastEach_nil, hm.posLast_eq]; cases e <;> simp [positivesLast]
 end
 
 mutual
   theorem ChainProjection.posLast_eq {gs : List Name} : ∀ (p : Projection) {enc : List Name},
       ChainProjection false gs enc p → posLastProjection p = p
-    | .fact _, _, _ => by rw [posLastProjection]
-    | .composite cs, _, h => by rw [posLastProjection, posLastComponents_chain cs h]
+    | .fact _, _, _ => by rw [posLastProjection_fact]
+    | .composite cs, _, h => by rw [posLastProjection_composite, posLastComponents_chain cs h]
 
   theorem posLastComponents_chain {gs : List Name} : ∀ (cs : List Component) {enc : List Name},
       ChainProjection false gs enc (.composite cs) → posLastComponents cs = cs
-    | [], _, _ => by rw [posLastComponents]
+    | [], _, _ => by rw [posLastComponents_nil]
     | .specification n ms q :: cs, _, h => by
       let .mk h1 h2 := h
       have hc : (ms, q) ∈ (Projection.composite (.specification n ms q :: cs)).children := by simp [Projection.children]
-      rw [posLastComponents, (h1 _ hc).posLast_eq, ChainProjection.posLast_eq q (h2 _ hc), posLastComponents_chain cs h.tail]
+      rw [posLastComponents_specification, (h1 _ hc).posLast_eq, ChainProjection.posLast_eq q (h2 _ hc), posLastComponents_chain cs h.tail]
     | .fact .. :: cs, _, h | .field .. :: cs, _, h | .hash .. :: cs, _, h => by
-      simp only [posLastComponents]; rw [posLastComponents_chain cs h.tail]
+      simp only [lastComponents, posLastComponents_chain cs h.tail]
 end
 
 /-- A chain of the first tier has its positive conditions last already. -/
 theorem Specification.Chain.positivesLast_eq {s : Specification} (hc : s.Chain) : s.positivesLast = s := by
-  rw [Specification.positivesLast, hc.1.posLast_eq, ChainProjection.posLast_eq _ hc.2]
+  simp only [Specification.lastBy, hc.1.posLast_eq, ChainProjection.posLast_eq _ hc.2]
 
 /-! ## The feeds of a chain -/
 

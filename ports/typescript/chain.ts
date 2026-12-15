@@ -20,7 +20,7 @@
 
 import { freeLabels } from "./feed-builder.ts";
 import { reduceGivenConditions } from "./inverse-candidates.ts";
-import type { Condition, Match, PathCondition, Projection, Specification } from "./well-formed.ts";
+import type { Condition, Label, Match, PathCondition, Projection, Specification } from "./well-formed.ts";
 
 /** The clause of the chain rule a refusal breaks (`ChainClause`). */
 export type ChainClause = "joinsBefore" | "namesOnlyHost" | "oneExistential" | "onePerPolarity";
@@ -119,3 +119,21 @@ export const isChain = (s: Specification): boolean => chainErrors(s).length === 
 
 /** A polar chain (`isPolarChain`): the second tier is `isApart && isPolarChain`, read as the first (`polarChain_tier_renamed`). */
 export const isPolarChain = (s: Specification): boolean => polarChainErrors(s).length === 0;
+
+/** Each match's conditions that `p` selects, given the match's unknown, moved
+ * after its others, each part in its order, at every depth (`lastIn`). */
+export const lastIn = (p: (u: Label, c: Condition) => boolean, ms: Match[]): Match[] => ms.map(({ unknown, conditions }) => {
+    const cs = conditions.map(c => c.type === "path" ? c : { ...c, matches: lastIn(p, c.matches) });
+    return { unknown, conditions: [...cs.filter(c => !p(unknown, c)), ...cs.filter(c => p(unknown, c))] };
+});
+
+const lastProjection = (p: (u: Label, c: Condition) => boolean, q: Projection): Projection =>
+    q.type !== "composite" ? q : {
+        type: "composite", components: q.components.map(c => c.type !== "specification" ? c :
+            { ...c, matches: lastIn(p, c.matches), projection: lastProjection(p, c.projection) })
+    };
+
+/** The specification with each match's conditions that `p` selects moved
+ * last, at every depth and in every child specification (`Specification.lastBy`). */
+export const lastBy = (p: (u: Label, c: Condition) => boolean, s: Specification): Specification =>
+    ({ ...s, matches: lastIn(p, s.matches), projection: lastProjection(p, s.projection) });
