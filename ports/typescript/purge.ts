@@ -109,11 +109,25 @@ export const isTopped = (pc: PurgeCondition): boolean =>
 /** `t` is the type of a purge condition's given (`isRootType`). */
 export const isRootType = (pcs: PurgeCondition[], t: string): boolean => pcs.some(pc => pc.given.some(l => l.label.type === t));
 
+/** The roles of a path condition naming a type it passes through (`PathCondition.innerRoles`). */
+export const innerRoles = (p: { rolesLeft: any[], rolesRight: any[] }): any[] => [
+    ...(p.rolesRight.length === 0 ? p.rolesLeft.slice(0, -1) : p.rolesLeft),
+    ...(p.rolesLeft.length === 0 ? p.rolesRight.slice(0, -1) : p.rolesRight)];
+
+/** The path conditions of a condition, at any depth (`Condition.paths`). */
+export const conditionPaths = (c: Condition): any[] => c.type === "path" ? [c]
+    : deepMatches(c.matches).flatMap(x => x.conditions.filter((d: any) => d.type === "path"));
+
+/** Some path condition of `c` passes through a root's type (`Condition.passesRoot`). */
+export const passesRoot = (pcs: PurgeCondition[], c: Condition): boolean =>
+    conditionPaths(c).some(p => innerRoles(p).some(r => isRootType(pcs, r.predecessorType)));
+
 /** The match is guarded under `pcs` (`Match.isGuardedBy`). */
 export const isGuardedBy = (pcs: PurgeCondition[], m: Match): boolean =>
     pcs.every(pc => !pc.given.some(l => l.label.type === m.unknown.type) || negatives(m).some(ns => isInstance(pc, m.unknown, ns))) &&
     m.conditions.every(c => isPurgeOn(pcs, m.unknown, c) ||
-        !(c.type === "existential" ? deepMatches(c.matches) : []).some(x => isRootType(pcs, x.unknown.type)));
+        (!(c.type === "existential" ? deepMatches(c.matches) : []).some(x => isRootType(pcs, x.unknown.type)) &&
+            !passesRoot(pcs, c)));
 
 /** A guarded read (`Specification.isGuardedRead`). */
 export const isGuardedRead = (pcs: PurgeCondition[], s: Specification): boolean =>

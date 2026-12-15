@@ -124,8 +124,9 @@ theorem isRootType_iff {pcs : List PurgeCondition} {t : Name} : isRootType pcs t
   simp [isRootType, RootType]
 
 theorem Match.isGuardedBy_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedBy pcs = true ↔ m.GuardedBy pcs := by
-  simp only [Match.isGuardedBy, Match.GuardedBy, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
-    Bool.not_eq_true', List.any_eq_false, List.any_eq_true, beq_iff_eq, isRootType_iff]
+  simp only [Match.isGuardedBy, Match.GuardedBy, Condition.passesRoot, Bool.and_eq_true, List.all_eq_true,
+    Bool.or_eq_true, Bool.not_eq_true', List.any_eq_false, List.any_eq_true, beq_iff_eq, isRootType_iff,
+    not_exists, not_and]
   refine and_congr (forall₂_congr fun pc _ => ?_) Iff.rfl
   constructor
   · rintro (h | h) hl

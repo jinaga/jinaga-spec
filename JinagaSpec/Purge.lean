@@ -217,13 +217,34 @@ def isRootType (pcs : List PurgeCondition) (t : Name) : Bool := pcs.any (·.give
 /-- What `isRootType` decides. -/
 def RootType (pcs : List PurgeCondition) (t : Name) : Prop := ∃ pc ∈ pcs, ∃ l ∈ pc.given, l.type = t
 
+/-- The roles of a path condition that name a type it passes through, not
+the type at either end: on a side with no roles across, all its roles but
+the last; on a side that meets the other, all its roles (jinaga.js's
+`hasIntermediateType`, `src/purge/purgeCompliance.ts`). -/
+def PathCondition.innerRoles (p : PathCondition) : List Role :=
+  (if p.rolesRight.isEmpty then p.rolesLeft.dropLast else p.rolesLeft) ++
+    (if p.rolesLeft.isEmpty then p.rolesRight.dropLast else p.rolesRight)
+
+/-- The path conditions of a condition: itself, or every path condition of
+the matches it holds at any depth. -/
+def Condition.paths : Condition → List PathCondition
+  | .path p => [p]
+  | .existential _ ms => (deepMatches ms).flatMap fun x => x.conditions.filterMap fun
+    | .path p => some p
+    | .existential .. => none
+
+/-- Some path condition of `c` passes through a root's type. -/
+def Condition.passesRoot (pcs : List PurgeCondition) (c : Condition) : Bool :=
+  c.paths.any fun p => p.innerRoles.any (isRootType pcs ·.predecessorType)
+
 /-- The match is guarded under the purge conditions `pcs`: of a root's type,
 it carries each purge condition on its type as a negative condition; and no
 condition on it, but a purge condition, holds a match of a root's type at
-any depth. -/
+any depth or a path condition through a root's type. -/
 def Match.isGuardedBy (pcs : List PurgeCondition) (m : Match) : Bool :=
   pcs.all (fun pc => !pc.given.any (·.type == m.unknown.type) || m.negatives.any (pc.isInstance m.unknown)) &&
-  m.conditions.all fun c => c.isPurgeOn pcs m.unknown || !(deepConditions [c]).any (isRootType pcs ·.unknown.type)
+  m.conditions.all fun c => c.isPurgeOn pcs m.unknown ||
+    (!(deepConditions [c]).any (isRootType pcs ·.unknown.type) && !c.passesRoot pcs)
 
 /-- **A guarded read** under the purge conditions `pcs`: no given of a
 root's type, and every match of the read and of each child specification
@@ -235,7 +256,9 @@ def Specification.isGuardedRead (pcs : List PurgeCondition) (s : Specification) 
 /-- What `Match.isGuardedBy` decides. -/
 def Match.GuardedBy (pcs : List PurgeCondition) (m : Match) : Prop :=
   (∀ pc ∈ pcs, (∃ l ∈ pc.given, l.type = m.unknown.type) → ∃ ns ∈ m.negatives, pc.isInstance m.unknown ns = true) ∧
-    ∀ c ∈ m.conditions, c.isPurgeOn pcs m.unknown = true ∨ ∀ x ∈ deepConditions [c], ¬ RootType pcs x.unknown.type
+    ∀ c ∈ m.conditions, c.isPurgeOn pcs m.unknown = true ∨
+      ((∀ x ∈ deepConditions [c], ¬ RootType pcs x.unknown.type) ∧
+        ∀ p ∈ c.paths, ∀ r ∈ p.innerRoles, ¬ RootType pcs r.predecessorType)
 
 /-- **A guarded read**, the hypothesis `isGuardedRead` decides
 (`isGuardedRead_iff`). -/

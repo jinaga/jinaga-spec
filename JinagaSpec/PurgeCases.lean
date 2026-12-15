@@ -222,14 +222,14 @@ def purgeCases : List PurgeCase := [
     givenUp := "not a guarded read: the order, written in a child specification, carries no purge condition" },
   { feed := {
       name := "purge-path-through-root",
-      description := "A guarded read with a path through a root type (jinaga-spec#165 T19b): a store's lines, reached by `l->order: Order->store: Store = s`. No match is of the order's type, so `isGuardedRead` admits it, and no feed carries the cancellation; the purge of the cancelled order removes line 3, which the read permits (`purgeSpares` fails). jinaga.js's `testSpecificationForCompliance` refuses the read (`hasIntermediateType`).",
+      description := "Negative vector of `Specification.isGuardedRead` (jinaga-spec#165 T19b): a store's lines, reached by `l->order: Order->store: Store = s`, a path through the order's type. No match binds the order, so no feed carries the cancellation, and the purge of the cancelled order removes line 3, which the read permits (`purgeSpares` fails). The path is refused, as jinaga.js's `testSpecificationForCompliance` refuses it (`hasIntermediateType`).",
       source := "jinaga/jinaga-spec#165",
       spec := spec [("s", "Store")] [unknown "l" "Line" [path [r "order" "Order", r "store" "Store"] "s"]] (fact "l"),
       givens := [("s", 0)],
       graph := [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩,
         ⟨3, "Line", [("order", 1)]⟩] },
     pcs := [cancelPurge], root := 1, spares := false,
-    givenUp := "a path through a root type: no match binds the order, so the read is guarded and no feed sends the cancellation; the purge removes the line the read permits" },
+    givenUp := "not a guarded read: a path passes through the order's type" },
   -- The purge conditions' checks (`isShaped`, `isTopped`) and the graph's (`sparesTriggers`).
   { feed := {
       name := "purge-condition-not-topped",
