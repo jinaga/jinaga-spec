@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jinaga specification guarantees</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--mut:light-dark(#4a5550,#9fb3a9);--g:#00a862;--mist:light-dark(#eafaf2,#0f2219);--line:light-dark(#d5e6dd,#1f3a2c);--red:light-dark(#c4302b,#ff7a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(22px,3vw,30px);margin-bottom:12px}h3{font-size:18px}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:auto}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px)}
+nav a{font:600 16px "Space Grotesk",sans-serif;color:var(--ink);text-decoration:none;padding:10px 16px;border-radius:8px;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--g);color:#fff}
+nav a:focus-visible,button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.hero{background:var(--g);color:#fff}
+.hero p{max-width:70ch;font-size:17px;margin:12px 0 0}
+.lede{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-top:24px}
+.lede b{display:block;font:700 clamp(34px,5vw,48px)/1 "Space Grotesk",sans-serif}
+.lede span{font-size:14px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(16px,3vw,40px)}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+.req{display:block;width:100%;border:2px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;min-height:44px;background:var(--bg)}
+.req[aria-pressed=true]{border-color:var(--g);background:var(--mist)}
+.req h3{display:flex;justify-content:space-between;gap:8px}
+.req code,.prop code,td code{font-size:13px;color:var(--mut)}
+.req p,.prop p{margin:4px 0 0;font-size:15px}
+.prop{border-left:4px solid var(--line);padding:8px 12px;margin-bottom:8px;transition:opacity .2s,border-color .2s}
+.prop.on{border-left-color:var(--g);background:var(--mist)}
+.prop.off{opacity:.35}
+.prop .needs{font-size:13px;color:var(--mut);margin-top:4px}
+.prio{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;margin-top:8px}
+.prio div{padding:14px;border-top:6px solid var(--g);background:var(--mist)}
+.prio div:nth-child(2){border-top-color:color-mix(in srgb,var(--g) 75%,var(--bg))}
+.prio div:nth-child(3){border-top-color:color-mix(in srgb,var(--g) 50%,var(--bg))}
+.prio div:nth-child(4){border-top-color:color-mix(in srgb,var(--g) 28%,var(--bg))}
+.prio b{font:700 28px "Space Grotesk",sans-serif;display:block}
+.limits li{margin-bottom:8px}
+.hint{font-size:14px;color:var(--mut);margin:0 0 12px}
+.bars .row{display:grid;grid-template-columns:11em minmax(0,1fr) 3em;gap:10px;align-items:center;margin-bottom:8px;font-size:15px}
+.bars .t{display:flex;height:26px;border-radius:4px;overflow:hidden;background:var(--mist)}
+.bars .o{background:var(--red)}.bars .c{background:var(--g)}
+.key{font-size:14px;color:var(--mut)}.key i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin:0 4px 0 10px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.filters button{border:2px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;font-size:15px}
+.filters button[aria-pressed=true]{border-color:var(--g);background:var(--g);color:#fff}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Space Grotesk",sans-serif}
+.st{font-weight:600;white-space:nowrap}.st.open{color:var(--red)}.st.closed{color:var(--g)}
+td a{color:inherit}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.prop{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.bars .row{grid-template-columns:8em minmax(0,1fr) 2.5em}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<nav><a href="#requirements" id="nr">Requirements and proofs</a><a href="#errors" id="ne">Errors found</a><a href="#terms">Terms</a><a href="examples.html">Examples</a></nav>
+
+<main id="requirements">
+<section class="band hero"><div class="wrap">
+<h1>Requirements and the properties proved from them</h1>
+<p>A specification that passes the checks below is read exactly, converges on every replica, and has feeds that withhold excluded entities. Each check is an executable function, proved equal to the hypothesis the theorems assume, and ported so a replica can run it where a specification enters.</p>
+<div class="lede"><div><b>6</b><span>checks a specification must pass</span></div><div><b id="np">0</b><span>properties proved from them</span></div><div><b>4</b><span>feed priorities, ranked</span></div></div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+<div><h2>Requirements</h2><p class="hint">Select a requirement to highlight the properties that assume it.</p><div id="reqs"></div></div>
+<div><h2>Properties</h2><p class="hint" id="phint">Showing every property. Each one lists its main hypotheses.</p><div id="props"></div></div>
+</div></section>
+
+<section class="band" style="background:var(--mist)"><div class="wrap">
+<h2>Feed priorities</h2>
+<div class="prio">
+<div><b>1</b><h3>Convergence</h3><p>A replica that holds what the feeds delivered, earlier and now, reads what the replicator reads (monotone cover).</p></div>
+<div><b>2</b><h3>Distribution</h3><p>A client never receives details of an entity it may not see: no excluded entity's facts and no grant beyond what it needs.</p></div>
+<div><b>3</b><h3>Purge</h3><p>Purged facts are not in feeds, apart from their triggers. Work on purge is in progress.</p></div>
+<div><b>4</b><h3>Economy</h3><p>A feed shares only what requirements 1 to 3 need.</p></div>
+</div></div></section>
+
+<section class="band"><div class="wrap">
+<h2>Limits</h2>
+<ul class="limits">
+<li><b>Exact deferral is impossible.</b> Any consistent, append-only feeds send, on some graph, the details of an entity whose one delete stands (<code>exact_deferral_impossible</code>). The proved bound is the best one possible.</li>
+<li><b>Order independence is false for cut G</b> on reads with two matches that each join a given the other does not: two writings of one read can have different feeds (<code>grant-pure-product-membership-first</code>). The proofs of order independence for cut G were deleted.</li>
+<li><b>That cut G passes the check that feeds withhold excluded entities is tested, not proved.</b> The test had no failures on 71 feed cases, 25 established reads, 370 probe reads and 383 random grant reads.</li>
+<li><b>That a read's feed equals the feed of some writing of it is tested for cut G, not proved.</b></li>
+<li><b>Delete, restore, delete again is a known gap.</b> Feed filters handle one level of negative condition (<code>withhold-deleted-again</code>), so this case waits for filters that handle nested negative conditions.</li>
+<li><b>Purge with a condition beside the purged entity is a known gap</b> (<code>withhold-purge-sibling-condition</code>). Work on purge is closing it.</li>
+<li><b>Some reads are refused.</b> Three collections of reads measure the cost. The family set admits 116 of 182 reads, where the earlier dependent cut admitted 144. The established set admits 21 of 30 and the probe set admits 440 of 494.</li>
+</ul></div></section>
+</main>
+
+<main id="errors" hidden>
+<section class="band hero"><div class="wrap">
+<h1 id="eh">Errors the proofs found in jinaga.js and jinaga-server</h1>
+<p>Each error was found by running a library against a proven definition, its vectors or its port, and reduced to a small reproduction. Fixes landed through the libraries' own pull requests.</p>
+<div class="lede" id="elede"></div>
+</div></section>
+<section class="band"><div class="wrap cols">
+<div><h2>Errors by what a user sees</h2><div class="bars" id="bars"></div><p class="key"><i style="background:var(--red);margin-left:0"></i>open<i style="background:var(--g)"></i>closed</p>
+<p class="hint">Data a client should not see breaks distribution (priority 2). A missing or wrong screen breaks convergence or exactness (priority 1). Jinaga.NET ports from the spec and runs its vectors; no defect is recorded against it.</p></div>
+<div><h2>Filter</h2>
+<div class="filters" id="f-lib"></div><div class="filters" id="f-kind"></div><div class="filters" id="f-st"></div>
+<p class="hint" id="cnt"></p></div>
+</div>
+<div class="wrap scroll"><table class="stack"><thead><tr><th>Issue</th><th>Library</th><th>What a user sees</th><th>What goes wrong</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+</main>
+
+<section class="band" id="terms" style="background:var(--mist)"><div class="wrap"><h2>Terms</h2><p class="hint">A read is a query. The examples use one running domain: a company with projects, documents and members, where documents are deleted and restored, access is granted and revoked, and orders are held or cancelled.</p><dl class="terms"><div id="term-fact"><dt>fact</dt><dd>A record that never changes. Each fact points to the facts it was made from: a document points to its group.</dd></div><div id="term-predecessor"><dt>predecessor and successor</dt><dd>A predecessor is a fact that a fact points to, such as a document&#x27;s group. A successor is a fact that points back, such as a document&#x27;s deletion.</dd></div><div id="term-given"><dt>given</dt><dd>The fact a read starts from, such as a group. The client already holds it.</dd></div><div id="term-read"><dt>read and specification</dt><dd>A query. It starts at a given, walks to related facts through matches, and returns rows.</dd></div><div id="term-match"><dt>match and unknown</dt><dd>One step of a read: a new name for a fact, with conditions that tie it to facts already named. In <code>d: Document [ d-&gt;group: Group = g ]</code>, d is the unknown.</dd></div><div id="term-condition"><dt>positive and negative condition</dt><dd>A test on a match. A positive condition (E) needs a fact to exist. A negative condition (!E) needs there to be none, as in a document that is not deleted.</dd></div><div id="term-projection"><dt>projection</dt><dd>What each row of the result returns, such as the document and its tag.</dd></div><div id="term-chain"><dt>chain</dt><dd>A read in which each match joins the one before it by one path, and each match has at most one existential condition.</dd></div><div id="term-polar-chain"><dt>polar chain</dt><dd>A chain that allows one positive and one negative condition on a match.</dd></div><div id="term-gate-chain"><dt>gate chain</dt><dd>A chain that also allows a condition on a given, such as a group that is not frozen. The condition moves onto an added match, the gate, that sits between the given and the rest.</dd></div><div id="term-context-chain"><dt>context chain</dt><dd>A chain in which the first match of a level can also join the context: the givens or an enclosing unknown, as well as the match before it.</dd></div><div id="term-tier"><dt>tier</dt><dd>A level of expressiveness. The tiers are chain, polar chain, gate chain, context chain, several conditions and fork. Each tier accepts more reads than the one below and costs more to prove things about.</dd></div><div id="term-feed"><dt>feed</dt><dd>A sub-read that a client subscribes to. A read is cut into feeds, and the feeds together deliver the facts the client needs.</dd></div><div id="term-cut"><dt>cut and cut G</dt><dd>The way a read is divided into feeds. jinaga.js cuts as written, in the order the matches appear. Cut G is the cut that production uses: it sends a fact that excludes a row, such as a deletion, only together with the grants that let the reader see that row.</dd></div><div id="term-replicator"><dt>replicator and replica</dt><dd>The replicator is the server that holds the whole graph. A replica is a client store that holds only the facts the feeds delivered.</dd></div><div id="term-exclusion"><dt>exclusion and excluding fact</dt><dd>An exclusion removes a row from a read, as a deletion removes a document. The fact that does it is the excluding fact. An excluded entity is one whose exclusion stands.</dd></div><div id="term-witness"><dt>witness</dt><dd>A fact that settles a condition. A deletion is the witness of the condition that a document is not deleted.</dd></div><div id="term-host"><dt>host</dt><dd>The match that a condition is written on. A grant gives access to its host.</dd></div><div id="term-grant"><dt>grant</dt><dd>A match that gives the reader access to another match, such as a membership that gives access to a document. A grant travels with what it grants: a client receives a document&#x27;s deletion only if its membership lets it see the document.</dd></div><div id="term-restoring-feed"><dt>restoring feed</dt><dd>A feed that sends the fact that undoes an exclusion, such as a restore that undoes a deletion.</dd></div><div id="term-withhold"><dt>withhold and defer</dt><dd>To not send a fact because the reader may not see it. Facts of an excluded entity are deferred until the exclusion is cancelled.</dd></div><div id="term-monotone-cover"><dt>monotone cover</dt><dd>Facts delivered earlier, together with facts delivered now, still cover the read. This is why a replica converges.</dd></div><div id="term-purge"><dt>purge and trigger</dt><dd>A purge removes the facts that follow a purge condition&#x27;s trigger and keeps the trigger. Cancelling an order purges it, and the cancellation is the trigger.</dd></div><div id="term-inverse"><dt>inverse</dt><dd>The read run backwards: from a new fact, it finds the rows that fact can add or remove. A result on screen is updated from it.</dd></div><div id="term-candidate"><dt>candidate</dt><dd>A row that a new fact may add or remove. The inverse finds candidates, and the read then rechecks each one.</dd></div><div id="term-bookmark"><dt>bookmark</dt><dd>A replica&#x27;s position in a feed&#x27;s log. The next page starts after it.</dd></div><div id="term-canonical"><dt>canonical form and skeleton</dt><dd>A normal form of a read that does not depend on the order it was written in. Two writings with the same form share one feed identity.</dd></div><div id="term-product"><dt>product feed</dt><dd>A feed whose matches are not joined to each other, so every pairing of rows appears: every document with every tag.</dd></div><div id="term-connected"><dt>joined and connected</dt><dd>A match is joined when a path condition ties it to another match. A read is connected when every match is tied to a given through joins.</dd></div><div id="term-split"><dt>split</dt><dd>Cutting a read into a head that runs in memory and a tail that runs in the store.</dd></div><div id="term-vector"><dt>vector and port</dt><dd>A vector is a test case with a specification, a graph and the expected result. The port is the reference implementation in TypeScript that runs the vectors.</dd></div></dl></div></section>
+<style>.terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px 28px;margin:18px 0 0}.terms dt{font:600 17px "Space Grotesk",sans-serif}.terms dd{margin:2px 0 0;font-size:15px}</style>
+<script>{
+const R=[
+{id:'wf',n:'Well formed',c:'isWellFormedDeep',d:'Every label a condition names is in scope, every declared label is new and not reserved, and the projection names only givens and top-level unknowns. Child specifications are checked too.'},
+{id:'dl',n:'Distinct labels',c:'DistinctLabels',d:'No label is declared twice anywhere in a specification. jinaga.js now renames repeats before it builds feeds.'},
+{id:'cn',n:'Connected',c:'isConnectedDeep',d:'No feed is a product of two chains, or joined only through a negative condition.'},
+{id:'tr',n:'In a tier',c:'TierBy',d:'The six tiers run from chains to forks. Each tier prices the expression a developer gains in what can still be proved.'},
+{id:'bd',n:'Bound',c:'Proof.bound',d:'A grant is written before what it grants (isGrantsBefore) and not as a positive condition on its host (isGrantsOutside). No feed is a product, and every feed passes the check /feeds makes.'},
+{id:'gr',n:'Sound history',c:'Cursor, run_nodup',d:'These conditions are on the graph, not the specification. A fact arrives after its predecessors, ids increase in commit order, and a store holds each fact once.'}];
+const P=[
+{n:'The split keeps a rule’s meaning',c:'split_correct',d:'Cutting a rule into an in-memory head and a store tail evaluates the same rule.',r:['wf']},
+{n:'Streams stay exact',c:'stream_correct, exact_stream_correct',d:'Re-checking the inverse candidates after each batch holds exactly the results. Exact inverses report adds and removes with no re-check when the projection names every unknown.',r:['wf','cn','gr']},
+{n:'Feeds cover the read',c:'feeds_cover, grantFeeds_cover',d:'A replica holding what the feeds deliver reads what the replicator reads, child specifications included at every depth.',r:['wf','dl','cn','bd']},
+{n:'Monotone cover',c:'grantFeeds_monotone',d:'Facts delivered on any earlier graph, plus those delivered now, still cover the read. This is convergence, the first priority.',r:['wf','dl','cn','bd','gr']},
+{n:'Paging converges',c:'feed_antitone, feed_converges, Caught.mono',d:'No tuple is inserted behind a bookmark, so a replica that pages every feed until a page comes back empty converges.',r:['wf','dl','cn','gr']},
+{n:'Excluded entities are deferred',c:'feeds_defer, grantFeeds_defer_hosted',d:'A new client is not sent details of an entity whose exclusion nothing has cancelled.',r:['wf','dl','cn','bd']},
+{n:'Feeds withhold what is not permitted',c:'withholdsP_of_checks',d:'Feeds that pass the check deliver only what the read permits: a witness with what its host needs and that host’s grants, transitively.',r:['bd']},
+{n:'The page is local',c:'grantFeeds_local',d:'A replica holding the feeds finds, for each one, the solutions the replicator finds.',r:['wf','dl','cn','bd']},
+{n:'Feeds are canonical and duplicate-free',c:'grantFeeds_canonical, grantFeeds_nodup',d:'Each feed is in canonical form and binds each label once, so one meaning has one identity.',r:['wf','dl','bd']},
+{n:'A rule shares the read; /feeds serves it',c:'Rule.grantShares_read, Replicator.feed_of_bound',d:'A rule whose share has the read’s feed form shares each of its joined feeds, and /feeds accepts every feed of a bound read.',r:['wf','dl','cn','bd']},
+{n:'Placement keeps results',c:'placeGivens_reads',d:'Lifting conditions onto gates at the givens reads the same rows and results.',r:['wf','gr']},
+{n:'Each tier’s feeds are joined and rooted',c:'tierBy_linked, tierBy_cover',d:'In every writing that keeps a read in its tier, no feed is a product and the feeds cover the read.',r:['wf','dl','tr']},
+{n:'Pipelines ignore arrival order',c:'Proofs/Cascade',d:'A cascade pipeline’s output does not depend on the order its rows arrive.',r:[]}];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+document.getElementById('np').textContent=P.length;
+let sel=null;
+const reqs=document.getElementById('reqs'),props=document.getElementById('props'),ph=document.getElementById('phint');
+function draw(){
+reqs.innerHTML=R.map(q=>`<button class="req" id="r-${q.id}" aria-pressed="${sel===q.id}"><h3><span>${q.n}</span><span>${P.filter(p=>p.r.includes(q.id)).length}</span></h3><code>${q.c}</code><p>${q.d}</p></button>`).join('');
+props.innerHTML=P.map(p=>{const on=sel&&p.r.includes(sel);return `<div class="prop ${sel?(on?'on':'off'):''}"><h3>${p.n}</h3><code>${p.c}</code><p>${p.d}</p><div class="needs">Assumes: ${p.r.length?p.r.map(x=>R.find(q=>q.id===x).n).join(', '):'nothing beyond the steps’ contracts'}</div></div>`}).join('');
+ph.textContent=sel?`${P.filter(p=>p.r.includes(sel)).length} properties assume “${R.find(q=>q.id===sel).n}”. Select it again to clear.`:'Showing every property. Each one lists its main hypotheses.';
+}
+reqs.addEventListener('click',e=>{const b=e.target.closest('.req');if(!b)return;const id=b.id.slice(2);sel=sel===id?null:id;draw();document.getElementById('r-'+id).focus()});
+draw();
+
+const J='jinaga.js',S='jinaga-server';
+const CARDS='examples.html#';
+const X=[['leak','Sees data they should not'],['stale','The screen is missing or wrong'],['crash','The app errors'],['badspec','A specification is wrongly accepted or refused'],['identity','One meaning gets two identities']];
+const XL=Object.fromEntries(X);
+const E=[["server", 321, "jinaga-server", "leak", "jinaga-server answers a /read that has no feeds, so a caller who knows a document's hash reads its group", "open", null, "error-read-without-feeds"], ["js", 477, "jinaga.js", "leak", "A reader is admitted because swapping two same-type givens makes the rule name them", "open", null, "error-swapped-givens-reader"], ["js", 478, "jinaga.js", "leak", "A query that returns another group's documents is covered by a rule that shares only this group's", "open", null, "error-dropped-identity-skeleton"], ["js", null, "jinaga.js", "leak", "jinaga.js serves a read whose access grant sits inside a condition on the document, and sends a revoked user the document", "not filed", null, "error-revoked-grant-on-the-match"], ["js", null, "jinaga.js", "leak", "jinaga.js sends a closed group's items, because its feeds ignore the condition written on the given", "not filed", null, "error-given-condition-unreduced"], ["server", 203, "jinaga-server", "stale", "A reader's bookmark passes a document whose save commits later, so the document never reaches the reader", "closed", null, "error-bookmark-passes-late-commit"], ["js", 248, "jinaga.js", "stale", "A saved batch is announced to listeners at once, so a fact can be announced before its predecessor", "open", null, "batch-notified-without-dependency-order"], ["js", 336, "jinaga.js", "stale", "The stream of result rows withdraws an account that still has a current mirror", "closed", "#352", "row-stream-removes-a-row-that-stays"], ["js", 338, "jinaga.js", "stale", "Retiring the only current mirror produces no notification that the account is gone", "closed", "#349", "inverse-keeps-conditions-of-a-lost-level"], ["js", 343, "jinaga.js", "stale", "A task marked done is never removed from the list when a later match reuses the label x", "closed", "#354", "inverse-label-reused-after-a-condition"], ["js", 368, "jinaga.js", "stale", "A restored account never receives the mirror that its next condition reads", "closed", "#369", "restoring-feed-stops-before-next-condition"], ["js", 425, "jinaga.js", "stale", "A positive condition inside a negative one overwrites it, so a feed names a label it does not bind", "closed", "#429", "positive-condition-replaces-negative"], ["js", 427, "jinaga.js", "stale", "A delete that is both restored and undone leaves the replica without the event's name", "closed", "#432", "restoring-feed-keeps-other-conditions"], ["js", 449, "jinaga.js", "stale", "A client following the feeds is never sent the Close that shuts the group", "open", null, "error-given-condition-feeds"], ["js", 471, "jinaga.js", "stale", "A subscriber is never told that a task was finished and its row should disappear", "open", null, "error-inverse-misses-removal"], ["js", 231, "jinaga.js", "crash", "A rule that follows two predecessor paths from the new fact could not be evaluated, so every write threw", "closed", "#325", "rule-on-two-predecessor-paths-throws"], ["server", 233, "jinaga-server", "crash", "jinaga-server throws when a read walks from a second given, because its SQL starts from the first given only", "closed", null, "error-second-given-sql-throws"], ["js", 426, "jinaga.js", "crash", "A label reused by a child specification makes the SQL builder compare a rate to a rehire", "closed", "#430", "repeated-label-compares-rate-to-rehired"], ["js", 450, "jinaga.js", "crash", "Inverting a specification with an unused given crashes with a bare Error", "open", null, "error-invert-unused-given"], ["server", 250, "jinaga-server", "badspec", "jinaga-server answers a specification whose two chains nothing joins by pairing every row of one with every row of the other", "closed", null, "error-disconnected-spec-reaches-sql"], ["js", 428, "jinaga.js", "badspec", "A child specification that reuses its parent's given name passed the validity check", "closed", "#431", "error-child-specification-unchecked"], ["js", 434, "jinaga.js", "badspec", "The parser refused a condition that does not join its own match, so printed specifications could not be read back", "closed", "#453", "error-existential-must-join-its-unknown"], ["js", 436, "jinaga.js", "badspec", "The parser accepted a specification whose two chains nothing joins, so a store would build every pairing", "closed", "#442", "error-parser-accepts-disconnected"], ["js", 480, "jinaga.js", "badspec", "jinaga.js refuses a sharing rule written document first and accepts it written author first", "open", null, "error-rule-written-in-another-order"], ["js", null, "jinaga.js", "badspec", "jinaga.js accepts the two ways of writing a grant that the spec refuses", "not filed", null, "error-grant-writings-accepted"], ["js", 362, "jinaga.js", "identity", "Two writings of one read get different feed identities in jinaga.js", "open", null, "feed-identity-depends-on-match-order"], ["js", 438, "jinaga.js", "identity", "The same specification printed in a different order on two replicas, so it got two hashes", "closed", "#440", "error-locale-component-order"], ["js", 463, "jinaga.js", "identity", "jinaga.js builds different feeds from the proven ones, and they diverge while a deleted event is restored", "open", null, "error-feed-structure-differs"], ["js", 484, "jinaga.js", "identity", "jinaga.js builds three feeds for a document list whose deleted condition is written twice, where the proven definition builds two", "open", null, "error-repeated-condition-not-collapsed"]];
+const F={lib:'All',kind:'All',st:'All'};
+const libs=['All',J,S],sts=['All','open','closed','not filed'];
+const isOpen=e=>e[5]!=='closed';
+document.getElementById('elede').innerHTML=[[E.length,'errors recorded'],[E.filter(e=>e[3]==='leak').length,'send data a client may not see'],[E.filter(isOpen).length,'still open or not filed']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+const mx=Math.max(...X.map(([k])=>E.filter(e=>e[3]===k).length));
+document.getElementById('bars').innerHTML=X.map(([k,l])=>{const a=E.filter(e=>e[3]===k),o=a.filter(isOpen).length,c=a.length-o;return `<div class="row"><span>${l}</span><div class="t"><div class="o" style="width:${o/mx*100}%"></div><div class="c" style="width:${c/mx*100}%"></div></div><span>${a.length}</span></div>`}).join('');
+function chips(el,key,vals){document.getElementById(el).innerHTML=vals.map(v=>`<button data-k="${key}" data-v="${esc(v)}" aria-pressed="${F[key]===v}">${esc(v==='All'?(key==='lib'?'All libraries':key==='kind'?'Any effect':'Any status'):key==='kind'?XL[v]:v)}</button>`).join('')}
+function table(){
+chips('f-lib','lib',libs);chips('f-kind','kind',['All',...X.map(x=>x[0])]);chips('f-st','st',sts);
+const v=E.filter(e=>(F.lib==='All'||e[2]===F.lib)&&(F.kind==='All'||e[3]===F.kind)&&(F.st==='All'||e[5]===F.st));
+document.getElementById('cnt').textContent=`${v.length} of ${E.length} shown`;
+document.getElementById('rows').innerHTML=v.map(e=>{const repo=e[2];const link=e[1]?`<a href="https://github.com/jinaga/${repo}/issues/${e[1]}">#${e[1]}</a>`:'none';const fix=e[6]?` (fix <a href="https://github.com/jinaga/${repo}/pull/${e[6].slice(1)}">${e[6]}</a>)`:'';return `<tr><td>${link}</td><td>${esc(e[2])}</td><td>${esc(XL[e[3]])}</td><td>${esc(e[4])} <a href="${CARDS}${e[7]}">Example</a></td><td><span class="st ${e[5]==='closed'?'closed':'open'}">${esc(e[5])}</span>${fix}</td></tr>`}).join('');
+}
+document.getElementById('errors').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;F[b.dataset.k]=b.dataset.v;table();document.querySelector(`button[data-k="${b.dataset.k}"][data-v="${CSS.escape(b.dataset.v)}"]`)?.focus()});
+table();
+
+function route(){const err=location.hash==='#errors';document.getElementById('requirements').hidden=err;document.getElementById('errors').hidden=!err;document.getElementById('nr').toggleAttribute('aria-current',!err);document.getElementById('ne').toggleAttribute('aria-current',err);if(err)document.getElementById('nr').removeAttribute('aria-current');document.getElementById(err?'ne':'nr').setAttribute('aria-current','page');}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});route();
+}</script>
+</body></html>

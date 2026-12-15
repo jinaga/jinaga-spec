@@ -1,0 +1,2390 @@
+[
+ {
+  "id": "split-keeps-the-rules-meaning",
+  "kind": "property",
+  "title": "Splitting a rule into an in-memory head and a store tail returns the rule's own result.",
+  "say": "An employee works in an office, and the rule asks for that office's presidents. The head finds the office from the employee, which can be done in memory. The tail then asks the store for presidents of that office, one office at a time. Presidents arrive one by one, and at every step the head and tail together return the same presidents as the whole rule.",
+  "spec": {
+   "lines": [
+    [
+     "(p1: Employee) {"
+    ],
+    [
+     "    u1: Office ["
+    ],
+    [
+     "        u1 = p1->office: Office"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    u2: President [",
+     "hl"
+    ],
+    [
+     "        u2->office: Office = u1",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u2"
+    ]
+   ],
+   "label": "The rule: the head is the first match, the tail starts at the match that seeks successors"
+  },
+  "fine": {
+   "vector": "split/predecessor-then-successor",
+   "theorem": "split_correct (splitBeforeFirstSuccessor), hoist_correct",
+   "note": "The vector gives a specification and its expected head and tail but no graph, so the graph was built to fit that specification. The head and tail come from jinaga.js, and both lanes were computed by running the port's evaluator on each prefix of the graph; the two results agree at every step."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 1,
+    "t": "Office 1",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 2,
+    "t": "Employee 2",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 3,
+    "t": "President 3",
+    "at": 2
+   },
+   {
+    "id": 4,
+    "t": "Office 4",
+    "at": 3
+   },
+   {
+    "id": 5,
+    "t": "President 5",
+    "at": 4
+   },
+   {
+    "id": 6,
+    "t": "President 6",
+    "at": 5
+   }
+  ],
+  "edges": [
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    1
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    6,
+    1
+   ]
+  ],
+  "lanes": [
+   "Replicator: the whole rule",
+   "Replica: head in memory, tail on the store"
+  ],
+  "steps": [
+   {
+    "cap": "<b>An employee and the office the employee works in.</b> The head finds the office in memory. The tail looks for presidents of that office in the store and finds none, so both lanes read nothing.",
+    "shows": [],
+    "lanes": [
+     {
+      "1": {
+       "k": "held",
+       "l": "not in the result"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "1": {
+       "k": "given",
+       "l": "bound by the head, in memory"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A president of that office arrives.</b> The tail finds it. The whole rule finds it too, so the two lanes read the same row.",
+    "shows": [
+     "President 3"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "held",
+       "l": "not in the result"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in the result"
+      }
+     },
+     {
+      "1": {
+       "k": "given",
+       "l": "bound by the head, in memory"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      },
+      "3": {
+       "k": "sent",
+       "l": "found by the tail, from the store"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A second office arrives.</b> The employee does not work there, so the head never binds it and nothing changes.",
+    "shows": [
+     "President 3"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "held",
+       "l": "not in the result"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in the result"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in the result"
+      }
+     },
+     {
+      "1": {
+       "k": "given",
+       "l": "bound by the head, in memory"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      },
+      "3": {
+       "k": "sent",
+       "l": "found by the tail, from the store"
+      },
+      "4": {
+       "k": "held",
+       "l": "not reached"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A president of the second office arrives.</b> The tail is only asked about the office the head bound, so it is not found. The whole rule does not return it either.",
+    "shows": [
+     "President 3"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "held",
+       "l": "not in the result"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in the result"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in the result"
+      },
+      "5": {
+       "k": "held",
+       "l": "not in the result"
+      }
+     },
+     {
+      "1": {
+       "k": "given",
+       "l": "bound by the head, in memory"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      },
+      "3": {
+       "k": "sent",
+       "l": "found by the tail, from the store"
+      },
+      "4": {
+       "k": "held",
+       "l": "not reached"
+      },
+      "5": {
+       "k": "held",
+       "l": "not reached"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Another president of the first office arrives.</b> Both lanes read two presidents.",
+    "shows": [
+     "President 3",
+     "President 6"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "held",
+       "l": "not in the result"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in the result"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in the result"
+      },
+      "5": {
+       "k": "held",
+       "l": "not in the result"
+      },
+      "6": {
+       "k": "sent",
+       "l": "in the result"
+      }
+     },
+     {
+      "1": {
+       "k": "given",
+       "l": "bound by the head, in memory"
+      },
+      "2": {
+       "k": "given",
+       "l": "given"
+      },
+      "3": {
+       "k": "sent",
+       "l": "found by the tail, from the store"
+      },
+      "4": {
+       "k": "held",
+       "l": "not reached"
+      },
+      "5": {
+       "k": "held",
+       "l": "not reached"
+      },
+      "6": {
+       "k": "sent",
+       "l": "found by the tail, from the store"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Splitting a rule keeps its result"
+ },
+ {
+  "id": "streams-stay-exact",
+  "kind": "property",
+  "title": "A stream that adds and removes rows as facts arrive always holds exactly the rows a fresh read would return.",
+  "say": "A company lists the accounts of an owner that are not frozen, where a freeze lifted by an unfreeze no longer counts. Facts arrive one at a time. After each one, the stream re-checks the rows the new fact might change and reports an add or a remove. Whenever a reader looks, the stream holds the same rows as a read of the whole graph.",
+  "spec": {
+   "lines": [
+    [
+     "(p1: Owner) {"
+    ],
+    [
+     "    a: Account ["
+    ],
+    [
+     "        a->owner: Owner = p1"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            fz: Freeze [",
+     "hl"
+    ],
+    [
+     "                fz->account: Account = a"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    uf: Unfreeze [",
+     "hl"
+    ],
+    [
+     "                        uf->freeze: Freeze = fz"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => a"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "inverse/not-exists-not-exists-restore",
+   "theorem": "stream_correct, exact_stream_correct, candidates_complete",
+   "note": "The vector's graph has 4 facts and is used as given. Rows were computed by running the port on each prefix of the graph and re-checking the candidate rows against its read. The final add of Account 1 matches the vector's expected exact adds. Adds and removes at the other steps come from that re-check, not from the exact inverses, so they illustrate stream_correct rather than exact_stream_correct."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Owner 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Account 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Freeze 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Unfreeze 3",
+    "at": 4
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    2
+   ]
+  ],
+  "lanes": [
+   "Replicator: a fresh read",
+   "Replica: the stream's rows"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The owner.</b> The stream starts from a read of the result, which is empty.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>An account arrives.</b> The re-check finds the account as a candidate and it passes the read, so the stream adds it.",
+    "shows": [
+     "Account 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "held by the stream"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A freeze arrives for the account.</b> The account is a candidate again, no longer passes, and the stream removes it.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "held",
+       "l": "not in the read"
+      },
+      "2": {
+       "k": "held",
+       "l": "not a result"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "held",
+       "l": "not in the stream"
+      },
+      "2": {
+       "k": "held",
+       "l": "not a result"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The freeze is lifted.</b> The account is a candidate once more and passes, so the stream adds it back. The stream equals the read at every step.",
+    "shows": [
+     "Account 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "held",
+       "l": "not a result"
+      },
+      "3": {
+       "k": "held",
+       "l": "not a result"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "held by the stream"
+      },
+      "2": {
+       "k": "held",
+       "l": "not a result"
+      },
+      "3": {
+       "k": "held",
+       "l": "not a result"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Streams match a fresh read"
+ },
+ {
+  "id": "feeds-cover-the-read",
+  "kind": "property",
+  "title": "A replica that holds only what the feeds deliver reads the same results as the replicator, nested reads included.",
+  "say": "A tenant has events, each event has names, and each name has notes that have not been retracted. The query returns the events and, nested inside, their names and each name's live notes. Facts arrive one at a time. At every step the replica holds what the feeds delivered, plus the facts those depend on, and reading there returns the same nested result as reading the replicator.",
+  "spec": {
+   "lines": [
+    [
+     "(t: Tenant) {"
+    ],
+    [
+     "    e: Event ["
+    ],
+    [
+     "        e->tenant: Tenant = t"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    event = e"
+    ],
+    [
+     "    names = {"
+    ],
+    [
+     "        n: Name ["
+    ],
+    [
+     "            n->event: Event = e"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => {"
+    ],
+    [
+     "        name = n"
+    ],
+    [
+     "        notes = {"
+    ],
+    [
+     "            x: Note [",
+     "hl"
+    ],
+    [
+     "                x->name: Name = n"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    rx: Retract [",
+     "hl"
+    ],
+    [
+     "                        rx->note: Note = x"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        } => x"
+    ],
+    [
+     "    }"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/grandchild",
+   "theorem": "feeds_cover, grantFeeds_cover",
+   "note": "The delivered facts and the replica read were computed by running the port on each prefix of the graph; the replica read uses the delivered facts and their predecessors, and its nested result equals the replicator's at every step. The vector's expected delivery over the whole graph is [1,2,3,4,5,6,7], which step 8 reproduces."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Tenant 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Event 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Name 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Note 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Note 4",
+    "at": 5
+   },
+   {
+    "id": 5,
+    "t": "Retract 5",
+    "at": 6
+   },
+   {
+    "id": 6,
+    "t": "Name 6",
+    "at": 7
+   },
+   {
+    "id": 7,
+    "t": "Event 7",
+    "at": 8
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    6,
+    1
+   ],
+   [
+    7,
+    0
+   ]
+  ],
+  "lanes": [
+   "Replicator: the read",
+   "Replica: what the feeds delivered"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The tenant.</b> The replica already holds it. The query has no events yet.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Event 1 arrives.</b> It is delivered. The query shows the event with no names.",
+    "shows": [
+     "Event 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Name 2 arrives.</b> It is delivered. The event's names are a nested read, and the replica reads the name.",
+    "shows": [
+     "Event 1",
+     "Name 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "2": {
+       "k": "sent",
+       "l": "delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Note 3 on that name arrives.</b> It is delivered. The notes are a child of the child, and the replica reads it.",
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "2": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "3": {
+       "k": "sent",
+       "l": "delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Note 4 arrives.</b> It is delivered and read the same way.",
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3",
+     "Note 4"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "4": {
+       "k": "sent",
+       "l": "in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "2": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "3": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "4": {
+       "k": "sent",
+       "l": "delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Note 4 is retracted.</b> The retraction is delivered with the note, so the replica reads the note as excluded. Note 3 stays in the result.",
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in the read"
+      },
+      "5": {
+       "k": "held",
+       "l": "not in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "2": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "3": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "4": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "5": {
+       "k": "sent",
+       "l": "delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A second name arrives.</b> It is delivered, and the replica reads it.",
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3",
+     "Name 6"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in the read"
+      },
+      "5": {
+       "k": "held",
+       "l": "not in the read"
+      },
+      "6": {
+       "k": "sent",
+       "l": "in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "2": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "3": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "4": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "5": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "6": {
+       "k": "sent",
+       "l": "delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A second event arrives.</b> It is delivered. Both lanes read the same facts at every depth.",
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3",
+     "Name 6",
+     "Event 7"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in the read"
+      },
+      "5": {
+       "k": "held",
+       "l": "not in the read"
+      },
+      "6": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "7": {
+       "k": "sent",
+       "l": "in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "2": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "3": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "4": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "5": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "6": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "7": {
+       "k": "sent",
+       "l": "delivered"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Feeds cover nested reads"
+ },
+ {
+  "id": "monotone-cover",
+  "kind": "property",
+  "title": "Facts delivered on any earlier graph, together with those delivered now, still cover the current read.",
+  "say": "A group has documents, and the query pairs a first document that is not deleted with a second document that is not archived and not linked from the first. A link is delivered while it might remove a pair, and once the first document is deleted the feeds stop delivering it. A replica keeps what it has already saved, so what it holds is everything delivered so far, and reading that returns the replicator's rows at every step. This is why a replica converges while facts arrive.",
+  "spec": {
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d1: Document ["
+    ],
+    [
+     "        d1->group: Group = g"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Deleted ["
+    ],
+    [
+     "                x->document: Document = d1"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    d2: Document ["
+    ],
+    [
+     "        d2->group: Group = g"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            y: Archived ["
+    ],
+    [
+     "                y->document: Document = d2"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            z: Link [",
+     "hl"
+    ],
+    [
+     "                z->from: Document = d1",
+     "hl"
+    ],
+    [
+     "                z->to: Document = d2",
+     "hl"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    first = d1"
+    ],
+    [
+     "    second = d2"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/documents-unless-linked",
+   "theorem": "grantFeeds_monotone (cutFeeds_monotone), MonotoneCover",
+   "note": "This vector is used instead of not-exists-restored because here the delivered set shrinks (the link leaves at step 5), which is the case the theorem is about; on not-exists-restored the delivered set only grows. Delivered sets and the replica read were computed by running the port on each prefix of the graph; the replica read uses everything delivered so far plus predecessors and equals the replicator's read at every step."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Group 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Document 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Document 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Link 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Deleted 4",
+    "at": 5
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    3,
+    1
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    4,
+    1
+   ]
+  ],
+  "lanes": [
+   "Replicator: the read",
+   "Replica: everything delivered so far"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The group.</b> The replica holds it. Nothing is delivered.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 1 arrives.</b> It is delivered. The query pairs it with itself.",
+    "shows": [
+     "first Document 1, second Document 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered now"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 2 arrives.</b> It is delivered, and the query returns all four pairs.",
+    "shows": [
+     "first Document 1, second Document 1",
+     "first Document 1, second Document 2",
+     "first Document 2, second Document 1",
+     "first Document 2, second Document 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered now"
+      },
+      "2": {
+       "k": "sent",
+       "l": "delivered now"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A link from document 1 to document 2 arrives.</b> It is delivered, because a link can remove a pair, and the pair (1, 2) leaves the result.",
+    "shows": [
+     "first Document 1, second Document 1",
+     "first Document 2, second Document 1",
+     "first Document 2, second Document 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "3": {
+       "k": "held",
+       "l": "not in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered now"
+      },
+      "2": {
+       "k": "sent",
+       "l": "delivered now"
+      },
+      "3": {
+       "k": "sent",
+       "l": "delivered now"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 1 is deleted.</b> The feeds no longer deliver the link, but the replica already holds it from step 4. The facts delivered over all steps so far still cover the read.",
+    "shows": [
+     "first Document 2, second Document 1",
+     "first Document 2, second Document 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in the read"
+      },
+      "3": {
+       "k": "held",
+       "l": "not in the read"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in the read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "delivered now"
+      },
+      "2": {
+       "k": "sent",
+       "l": "delivered now"
+      },
+      "3": {
+       "k": "given",
+       "l": "delivered earlier"
+      },
+      "4": {
+       "k": "sent",
+       "l": "delivered now"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Earlier deliveries still cover"
+ },
+ {
+  "id": "paging-converges",
+  "kind": "property",
+  "title": "A set of facts that is new to a feed is always ahead of the replica's bookmark, so paging by bookmark never skips one.",
+  "say": "A replica pages each feed by a bookmark: it asks for the sets of facts after the bookmark, saves them, and moves the bookmark to the last set it received. A set's position is its fact ids, largest first. A set that appears after a new fact arrives contains that fact, whose id is larger than every earlier id, so its position is larger than every earlier position and lies beyond the bookmark. Facts arrive below, and each new set is shown beyond its feed's bookmark.",
+  "spec": {
+   "lines": [
+    [
+     "(t: Tenant) {"
+    ],
+    [
+     "    e: Event ["
+    ],
+    [
+     "        e->tenant: Tenant = t"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    event = e"
+    ],
+    [
+     "    names = {"
+    ],
+    [
+     "        n: Name [",
+     "hl"
+    ],
+    [
+     "            n->event: Event = e"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => {"
+    ],
+    [
+     "        name = n"
+    ],
+    [
+     "        notes = {"
+    ],
+    [
+     "            x: Note [",
+     "hl"
+    ],
+    [
+     "                x->name: Name = n"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    rx: Retract ["
+    ],
+    [
+     "                        rx->note: Note = x"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        } => x"
+    ],
+    [
+     "    }"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/grandchild",
+   "theorem": "feed_antitone, feed_converges, Caught.mono, caught_page, caught_grow",
+   "note": "The sets of facts were computed by running the port's feed builder on each prefix of the graph, and each new set was checked to contain the arriving fact and to sit beyond its feed's bookmark. The vector gives only the graph, so the bookmarks were computed, not taken from the vector. The proof assumes each new fact has a larger id than every fact already stored; jinaga-server does not always ensure this today (jinaga/jinaga-server#203)."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Tenant 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Event 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Name 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Note 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Note 4",
+    "at": 5
+   },
+   {
+    "id": 5,
+    "t": "Retract 5",
+    "at": 6
+   },
+   {
+    "id": 6,
+    "t": "Name 6",
+    "at": 7
+   },
+   {
+    "id": 7,
+    "t": "Event 7",
+    "at": 8
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    6,
+    1
+   ],
+   [
+    7,
+    0
+   ]
+  ],
+  "lanes": [
+   "Replicator: facts in each feed's sets",
+   "Replica: paging by bookmark"
+  ],
+  "steps": [
+   {
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ],
+    "shows": [],
+    "cap": "<b>The tenant.</b> The replica has no bookmark in any feed."
+   },
+   {
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "paged now, ahead of bookmark"
+      }
+     }
+    ],
+    "shows": [
+     "Event 1"
+    ],
+    "cap": "<b>Event 1 arrives.</b> New set at position [1] is beyond bookmark none. The replica pages it and moves that feed's bookmark forward."
+   },
+   {
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "2": {
+       "k": "sent",
+       "l": "paged now, ahead of bookmark"
+      }
+     }
+    ],
+    "shows": [
+     "Event 1",
+     "Name 2"
+    ],
+    "cap": "<b>Name 2 arrives.</b> New set at position [2,1] is beyond bookmark none. The replica pages it and moves that feed's bookmark forward."
+   },
+   {
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "2": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "3": {
+       "k": "sent",
+       "l": "paged now, ahead of bookmark"
+      }
+     }
+    ],
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3"
+    ],
+    "cap": "<b>Note 3 arrives.</b> New set at position [3,2,1] is beyond bookmark none. The replica pages it and moves that feed's bookmark forward."
+   },
+   {
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "4": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "2": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "3": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "4": {
+       "k": "sent",
+       "l": "paged now, ahead of bookmark"
+      }
+     }
+    ],
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3",
+     "Note 4"
+    ],
+    "cap": "<b>Note 4 arrives.</b> New set at position [4,2,1] is beyond bookmark [3,2,1]. The replica pages it and moves that feed's bookmark forward."
+   },
+   {
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "4": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "5": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "2": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "3": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "4": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "5": {
+       "k": "sent",
+       "l": "paged now, ahead of bookmark"
+      }
+     }
+    ],
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3"
+    ],
+    "cap": "<b>Retract 5 arrives, which removes one set of facts and adds another.</b> New set at position [5,4,2,1] is beyond bookmark none. The replica pages it and moves that feed's bookmark forward."
+   },
+   {
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "4": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "5": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "6": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "2": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "3": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "4": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "5": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "6": {
+       "k": "sent",
+       "l": "paged now, ahead of bookmark"
+      }
+     }
+    ],
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3",
+     "Name 6"
+    ],
+    "cap": "<b>Name 6 arrives.</b> New set at position [6,1] is beyond bookmark [2,1]. The replica pages it and moves that feed's bookmark forward."
+   },
+   {
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "2": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "3": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "4": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "5": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "6": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      },
+      "7": {
+       "k": "sent",
+       "l": "in a feed tuple"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "2": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "3": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "4": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "5": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "6": {
+       "k": "given",
+       "l": "paged earlier"
+      },
+      "7": {
+       "k": "sent",
+       "l": "paged now, ahead of bookmark"
+      }
+     }
+    ],
+    "shows": [
+     "Event 1",
+     "Name 2",
+     "Note 3",
+     "Name 6",
+     "Event 7"
+    ],
+    "cap": "<b>Event 7 arrives.</b> New set at position [7] is beyond bookmark [1]. The replica pages it and moves that feed's bookmark forward."
+   }
+  ],
+  "short": "Paging by bookmark skips nothing"
+ },
+ {
+  "id": "excluded-entities-deferred",
+  "kind": "property",
+  "title": "A deleted document's comments are not sent to a new client.",
+  "say": "The query shows a group's visible comments on documents that are not deleted. Facts arrive one at a time. At each step, a client that subscribes right then receives exactly the green facts. A comment on a deleted document stays on the server.",
+  "spec": {
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E {",
+     "hl"
+    ],
+    [
+     "            x: Deleted [ x->document: Document = d ]",
+     "hl"
+    ],
+    [
+     "        }",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    c: Comment ["
+    ],
+    [
+     "        c->document: Document = d"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            h: Hidden [ h->comment: Comment = c ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => c"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/hidden-comment-on-a-deleted-document",
+   "theorem": "feeds_defer, grantFeeds_defer_hosted",
+   "note": "Over the whole graph the vector expects [1, 2, 5, 6, 7] delivered. Each frame was computed by running the port's feed builder on the graph up to that step. What the query shows was derived by hand from the specification on this small graph. jinaga.js's feed builder delivers the same at every step of this vector."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Group 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Document 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Deleted 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Comment 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Hidden 4",
+    "at": 5
+   },
+   {
+    "id": 5,
+    "t": "Document 5",
+    "at": 6
+   },
+   {
+    "id": 6,
+    "t": "Comment 6",
+    "at": 7
+   },
+   {
+    "id": 7,
+    "t": "Hidden 7",
+    "at": 8
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    5,
+    0
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    1
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    6,
+    5
+   ],
+   [
+    7,
+    6
+   ]
+  ],
+  "lanes": [
+   "Feeds"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The group.</b> The client already holds it: it is the given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 1 is written.</b> No comment needs it yet, so nothing is sent.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 1 is deleted.</b> The document and its deletion are sent, so the client knows it is excluded.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A comment on deleted document 1.</b> Withheld: its document is excluded.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "withheld: excluded"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>That comment is hidden.</b> Withheld too: nothing about the excluded document leaks.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "withheld: excluded"
+      },
+      "4": {
+       "k": "held",
+       "l": "withheld: excluded"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 5 is written.</b> Nothing needs it yet.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "withheld: excluded"
+      },
+      "4": {
+       "k": "held",
+       "l": "withheld: excluded"
+      },
+      "5": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A comment on document 5.</b> Sent with its document. The query shows it.",
+    "shows": [
+     "Comment 6"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "withheld: excluded"
+      },
+      "4": {
+       "k": "held",
+       "l": "withheld: excluded"
+      },
+      "5": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "6": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>That comment is hidden.</b> The hide is sent, and the query shows nothing.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "withheld: excluded"
+      },
+      "4": {
+       "k": "held",
+       "l": "withheld: excluded"
+      },
+      "5": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "6": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "7": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

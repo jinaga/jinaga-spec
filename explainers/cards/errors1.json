@@ -1,0 +1,2008 @@
+[
+ {
+  "id": "restoring-feed-keeps-other-conditions",
+  "kind": "error",
+  "title": "A delete that is both restored and undone leaves the replica without the event's name",
+  "say": "A tenant's events are listed with their names unless an event has a delete that nobody has restored or undone. Here the one delete is restored and also undone, so the event is back in the list. jinaga.js builds one restoring feed per cancellation to bring back an excluded event, and each of those feeds still requires that the other cancellation has not happened. With both present, no restoring feed fires, and the name never reaches the replica.",
+  "spec": {
+   "label": "Event list",
+   "lines": [
+    [
+     "(t: Tenant) {"
+    ],
+    [
+     "    e: Event ["
+    ],
+    [
+     "        e->tenant: Tenant = t"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            d: Delete ["
+    ],
+    [
+     "                d->event: Event = e"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    x: Restore [",
+     "hl"
+    ],
+    [
+     "                        x->delete: Delete = d",
+     "hl"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    u: Undo [",
+     "hl"
+    ],
+    [
+     "                        u->delete: Delete = d",
+     "hl"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    n: Name ["
+    ],
+    [
+     "        n->event: Event = e"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    event = e"
+    ],
+    [
+     "    name = n"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/not-exists-cancelled-twice",
+   "theorem": "grantFeedsOf (cutG); feedsUnder_purge is not involved",
+   "note": "Frames were computed by running the reference port and jinaga.js 6.16.x (before the fix in jinaga.js#432) on each prefix of the graph. What the query shows was derived by hand. Before the last step the two lanes also differ on current jinaga.js (the port sends the event and delete as soon as the delete arrives, jinaga.js does not), so only the last step is the defect. Types are the vector's own."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Tenant 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Event 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Delete 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Restore 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Undo 4",
+    "at": 5
+   },
+   {
+    "id": 5,
+    "t": "Name 5",
+    "at": 6
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    4,
+    2
+   ],
+   [
+    5,
+    1
+   ]
+  ],
+  "lanes": [
+   "Proven feeds",
+   "jinaga.js"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The tenant.</b> The client holds it: it is the given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Event 1 is written.</b> It has no name yet, so the query shows no rows and neither lane sends it.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "held",
+       "l": "not sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "held",
+       "l": "not sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Delete 2 of the event.</b> The event is excluded while the delete stands. Both lanes send the event and the delete, so the client knows it is excluded.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Restore 3 cancels the delete.</b> The two lanes already differ here, on current jinaga.js too. This is not the defect.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "not sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "miss",
+       "l": "not sent"
+      },
+      "2": {
+       "k": "miss",
+       "l": "not sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "not sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Undo 4 also cancels the delete.</b> The delete is now both restored and undone. jinaga.js sends the restore and the undo.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "4": {
+       "k": "held",
+       "l": "not sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "leak",
+       "l": "sent earlier"
+      },
+      "4": {
+       "k": "leak",
+       "l": "sent earlier"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Name 5 of the event.</b> The query shows event 1 with name 5. The proven feeds send the name. jinaga.js does not: each restoring feed still requires that the other cancellation has not happened, so none fires and the name stays on the server.",
+    "shows": [
+     "Event 1 · Name 5"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "5": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "5": {
+       "k": "miss",
+       "l": "not sent"
+      }
+     }
+    ]
+   }
+  ],
+  "experience": "stale",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 427,
+   "status": "closed",
+   "fix": "#432"
+  },
+  "short": "Restored and undone delete hides the name"
+ },
+ {
+  "id": "positive-condition-replaces-negative",
+  "kind": "error",
+  "title": "A positive condition inside a negative one overwrites it, so a feed names a label it does not bind",
+  "say": "A tenant's events are listed unless an event has an approved delete. The approval sits inside the delete's negative condition. jinaga.js builds the inner positive condition from its own matches and assigns it over the outer one, so the feed filters on an approval of a delete it never selects. The feed delivers nothing for an event with no approved delete, and a store reading it throws.",
+  "spec": {
+   "label": "Events without an approved delete",
+   "lines": [
+    [
+     "(t: Tenant) {"
+    ],
+    [
+     "    e: Event ["
+    ],
+    [
+     "        e->tenant: Tenant = t"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            d: Delete ["
+    ],
+    [
+     "                d->event: Event = e"
+    ],
+    [
+     "                E {"
+    ],
+    [
+     "                    a: Approval [",
+     "hl"
+    ],
+    [
+     "                        a->delete: Delete = d",
+     "hl"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => e"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/exists-inside-not-exists",
+   "theorem": "grantFeedsOf (cutG)",
+   "note": "Frames were computed by running the reference port and jinaga.js 6.16.1 (before the fix in jinaga.js#429) on each prefix of the graph. What the query shows was derived by hand. The throw in the in-memory store and in jinaga-server's SQL builder is reported in the findings log and was not rerun here. Types are the vector's own."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Tenant 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Event 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Delete 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Event 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Delete 4",
+    "at": 5
+   },
+   {
+    "id": 5,
+    "t": "Approval 5",
+    "at": 6
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    0
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    5,
+    4
+   ]
+  ],
+  "lanes": [
+   "Proven feeds",
+   "jinaga.js"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The tenant.</b> The client holds it: it is the given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Event 1 is written.</b> It has no delete, so the query shows it. The proven feeds send it. jinaga.js sends nothing.",
+    "shows": [
+     "Event 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "miss",
+       "l": "not sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Delete 2 of event 1.</b> Nobody approved it, so event 1 stays in the list.",
+    "shows": [
+     "Event 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "miss",
+       "l": "not sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Event 3 is written.</b> The query shows both events.",
+    "shows": [
+     "Event 1",
+     "Event 3"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "miss",
+       "l": "not sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "3": {
+       "k": "miss",
+       "l": "not sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Delete 4 of event 3.</b> Not approved yet, so both events stay.",
+    "shows": [
+     "Event 1",
+     "Event 3"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "held",
+       "l": "not sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "miss",
+       "l": "not sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "3": {
+       "k": "miss",
+       "l": "not sent"
+      },
+      "4": {
+       "k": "held",
+       "l": "not sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Approval 5 of delete 4.</b> Event 3 now has an approved delete and leaves the list. The proven feeds send event 3 with its delete and approval so the client learns that. jinaga.js sends those three and never sent event 1.",
+    "shows": [
+     "Event 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "5": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "miss",
+       "l": "not sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "5": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   }
+  ],
+  "experience": "stale",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 425,
+   "status": "closed",
+   "fix": "#429"
+  },
+  "short": "Inner positive condition overwrites the outer one"
+ },
+ {
+  "id": "restoring-feed-stops-before-next-condition",
+  "kind": "error",
+  "title": "A restored account never receives the mirror that its next condition reads",
+  "say": "An account is listed when it has no unthawed freeze and has a mirror that is not retired. When a freeze is thawed, jinaga.js sends a restoring feed that brings the account back, but that feed stops at the freeze and never goes on to the mirror condition written after it. The mirror never reaches the replica, so the account does not appear in the replica's list.",
+  "spec": {
+   "label": "Accounts",
+   "lines": [
+    [
+     "(p1: Tenant) {"
+    ],
+    [
+     "    a: Account ["
+    ],
+    [
+     "        a->tenant: Tenant = p1"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            f: Freeze ["
+    ],
+    [
+     "                f->account: Account = a"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    u: Unfreeze ["
+    ],
+    [
+     "                        u->freeze: Freeze = f"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "        E {",
+     "hl"
+    ],
+    [
+     "            m: Mirror [",
+     "hl"
+    ],
+    [
+     "                m->account: Account = a",
+     "hl"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    x: Retired ["
+    ],
+    [
+     "                        x->mirror: Mirror = m"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => a"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/sibling-conditions",
+   "theorem": "grantFeedsOf (cutG)",
+   "note": "Frames were computed by running the reference port and jinaga.js at the parent of the fix for jinaga.js#369 on each prefix of the graph. What the query shows was derived by hand. At the middle steps jinaga.js sends the account and freeze earlier than the proven feeds, and current jinaga.js does the same, so only the last step is the defect. Types are the vector's own."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Tenant 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Account 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Freeze 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Unfreeze 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Mirror 4",
+    "at": 5
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    4,
+    1
+   ]
+  ],
+  "lanes": [
+   "Proven feeds",
+   "jinaga.js"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The tenant.</b> The client holds it: it is the given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Account 1 is written.</b> It has no mirror yet, so the query shows nothing.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "held",
+       "l": "not sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "held",
+       "l": "not sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Freeze 2 on the account.</b> Still no rows. jinaga.js already sends the account and freeze, which the proven feeds do not yet.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "leak",
+       "l": "sent earlier"
+      },
+      "2": {
+       "k": "leak",
+       "l": "sent earlier"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Unfreeze 3 thaws it.</b> Still no mirror, so still no rows.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "not sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "not sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "leak",
+       "l": "sent earlier"
+      },
+      "2": {
+       "k": "leak",
+       "l": "sent earlier"
+      },
+      "3": {
+       "k": "leak",
+       "l": "sent earlier"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Mirror 4 is written.</b> The query shows account 1. The proven feeds send the whole account, its freeze and unfreeze, and the mirror. jinaga.js does not send the mirror: the restoring feed ends at the freeze condition.",
+    "shows": [
+     "Account 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "miss",
+       "l": "not sent"
+      }
+     }
+    ]
+   }
+  ],
+  "experience": "stale",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 368,
+   "status": "closed",
+   "fix": "#369"
+  },
+  "short": "Restored account never receives its mirror"
+ },
+ {
+  "id": "rule-on-two-predecessor-paths-throws",
+  "kind": "error",
+  "title": "A rule that follows two predecessor paths from the new fact could not be evaluated, so every write threw",
+  "say": "A link joins two items, and a rule says only an owner of the workspaces of both endpoints may author it. The rule has one owner matched against two paths from the link. jinaga.js splits a rule into a head the store can run on the new fact and a tail that needs successors. For this rule it gave up and ran the whole rule as the tail, whose given is the link being authored. That link is not in the store yet, so the rule threw on every write, including the legitimate ones.",
+  "spec": {
+   "label": "Authorization rule",
+   "lines": [
+    [
+     "(p1: Link) {"
+    ],
+    [
+     "    u1: Owner ["
+    ],
+    [
+     "        u1->workspace: Workspace = p1->item: Item->workspace: Workspace",
+     "hl"
+    ],
+    [
+     "        u1->workspace: Workspace = p1->parent: Item->workspace: Workspace",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    u2: Jinaga.User ["
+    ],
+    [
+     "        u2 = u1->user: Jinaga.User"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u2"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "split/several-paths-each-walk-predecessors",
+   "theorem": "split_correct, hoist_correct",
+   "note": "Computed by running the reference port's split on the vector's specification, once as jinaga.js had it before the split changes ending in jinaga.js#325 and once as it is now. The throw itself comes from the issue text, not a rerun. Types are the vector's own."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "split head: none, the whole rule runs as the tail",
+     "dim"
+    ],
+    [
+     "(p1: Link) {",
+     "bad"
+    ],
+    [
+     "    u1: Owner ["
+    ],
+    [
+     "        u1->workspace: Workspace = p1->item: Item->workspace: Workspace"
+    ],
+    [
+     "        u1->workspace: Workspace = p1->parent: Item->workspace: Workspace"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    ..."
+    ],
+    [
+     "}"
+    ]
+   ],
+   "why": "The tail's given is the link under authorization, which is not stored yet, so building the rule throws \"The specification must start with a predecessor join\"."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "head: one match per walk",
+     "dim"
+    ],
+    [
+     "(p1: Link) {"
+    ],
+    [
+     "    __s0: Workspace ["
+    ],
+    [
+     "        __s0 = p1->item: Item->workspace: Workspace",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    __s1: Workspace ["
+    ],
+    [
+     "        __s1 = p1->parent: Item->workspace: Workspace",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    __s0 = __s0"
+    ],
+    [
+     "    __s1 = __s1"
+    ],
+    [
+     "}"
+    ],
+    [
+     "tail: gets the two workspaces, not the link",
+     "dim"
+    ],
+    [
+     "(__s0: Workspace, __s1: Workspace) {",
+     "hl"
+    ]
+   ],
+   "diff": "Each path becomes a head match with its own label (__s0, __s1), so the tail's givens are two workspaces the store can resolve."
+  },
+  "experience": "crash",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 231,
+   "status": "closed",
+   "fix": "#325"
+  },
+  "short": "Rule over two paths threw on every write"
+ },
+ {
+  "id": "batch-notified-without-dependency-order",
+  "kind": "error",
+  "title": "A saved batch is announced to listeners at once, so a fact can be announced before its predecessor",
+  "say": "A replica saves a project and its deletion in one batch. The batch arrives with the project first, because a fact is always listed after its predecessors. jinaga.js starts the notification for every fact in the batch at the same moment, so the deletion's listeners can run before the project's. The observer buffers rows whose parent has not arrived and replays them later, which hides the problem but never evicts the buffer.",
+  "spec": {
+   "label": "Batch saved together",
+   "lines": [
+    [
+     "saved = [ Project 1, ProjectDeleted 2 ]"
+    ],
+    [
+     "ProjectDeleted 2 has Project 1 as a predecessor",
+     "hl"
+    ],
+    [
+     "spec: projects with no ProjectDeleted",
+     "dim"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": null,
+   "theorem": "notify_correct, recheck_each",
+   "note": "Not run. The behavior was read from the jinaga.js source at its current revision. The issue itself says it has not shown a lost removal inside one batch. The spec proves a stream correct without any order within the batch (a weaker hypothesis than the one the issue proposed), so the order only matters to the jinaga.js observer."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "await Promise.all(",
+     "bad"
+    ],
+    [
+     "    saved.map(envelope =>",
+     "bad"
+    ],
+    [
+     "        this.notifyFactSaved(envelope.fact)))",
+     "bad"
+    ],
+    [
+     "// all notifications start in the same tick",
+     "dim"
+    ]
+   ],
+   "why": "The batch's dependency order is discarded, so a successor's notification can interleave with its predecessor's."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "notify_correct needs only: no fact of the batch is already in the graph",
+     "hl"
+    ],
+    [
+     "re-check each fact's candidates on g ++ B",
+     "dim"
+    ],
+    [
+     "the re-checks commute, so any order gives the same rows",
+     "dim"
+    ]
+   ],
+   "diff": "The proven stream reads every candidate on the graph that holds the whole batch, so no order within the batch is needed."
+  },
+  "experience": "stale",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 248,
+   "status": "open"
+  },
+  "short": "Batch announced without dependency order"
+ },
+ {
+  "id": "row-stream-removes-a-row-that-stays",
+  "kind": "error",
+  "title": "The stream of result rows withdraws an account that still has a current mirror",
+  "say": "A list shows accounts with at least one mirror that has not been retired. An account has two mirrors and one of them is retired. The account stays in the list. The jinaga.js inverse for a retirement says \"remove the account\", and the stream of result rows passed that on without asking whether the account is still in the result, so a consumer was told to drop a row its own store still returns.",
+  "spec": {
+   "label": "Accounts with a current mirror",
+   "lines": [
+    [
+     "(p1: Root) {"
+    ],
+    [
+     "    u1: Account ["
+    ],
+    [
+     "        u1->root: Root = p1"
+    ],
+    [
+     "        E {"
+    ],
+    [
+     "            e1: Mirror ["
+    ],
+    [
+     "                e1->account: Account = u1"
+    ],
+    [
+     "                !E {",
+     "hl"
+    ],
+    [
+     "                    e2: Retired [",
+     "hl"
+    ],
+    [
+     "                        e2->mirror: Mirror = e1",
+     "hl"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u1"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "inverse/exists-not-exists-second-mirror",
+   "theorem": "candidates_complete, notify_correct",
+   "note": "The inverse text was computed (shown condensed) by running the inverse builder on the vector at the current jinaga.js revision, which is the function the issue describes. That the stream emitted a removal from it was derived by hand from the issue text and not run: the stream was changed by jinaga.js#352."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "inverse for a new Retired fact, operation: remove",
+     "dim"
+    ],
+    [
+     "(e2: Retired) {"
+    ],
+    [
+     "    e1: Mirror [ e1 = e2->mirror: Mirror ]"
+    ],
+    [
+     "    u1: Account ["
+    ],
+    [
+     "        u1 = e1->account: Account"
+    ],
+    [
+     "        E { e1: Mirror [ ... !E { e2: Retired ... } ] }",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u1"
+    ]
+   ],
+   "why": "The remove fires for account 1 although the second mirror is still current, and the stream emitted \"removed\" without re-reading the result."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "candidate for a new Retired fact, then re-read the result",
+     "dim"
+    ],
+    [
+     "(p1: Root, __f: Retired) {"
+    ],
+    [
+     "    e2: Retired [ e2 = __f ]",
+     "hl"
+    ],
+    [
+     "    e1: Mirror [ e1 = e2->mirror: Mirror ]"
+    ],
+    [
+     "    u1: Account ["
+    ],
+    [
+     "        u1 = e1->account: Account"
+    ],
+    [
+     "        u1->root: Root = p1"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u1"
+    ],
+    [
+     "keep the row only if the read of g ++ B still has it",
+     "hl"
+    ]
+   ],
+   "diff": "The candidate only proposes account 1; the stream keeps or drops it by reading the result, which still holds it."
+  },
+  "experience": "stale",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 336,
+   "status": "closed",
+   "fix": "#352"
+  },
+  "short": "Account removed although a mirror remains"
+ },
+ {
+  "id": "inverse-keeps-conditions-of-a-lost-level",
+  "kind": "error",
+  "title": "Retiring the only current mirror produces no notification that the account is gone",
+  "say": "A list shows accounts with a current mirror. An account has one mirror, and that mirror is retired. The account leaves the list. jinaga.js builds its notification for the retirement from the same read, which still requires some mirror with no retirement, evaluated on the new graph. No such mirror exists now, so the notification is never produced and the screen keeps showing the account.",
+  "spec": {
+   "label": "Accounts with a current mirror",
+   "lines": [
+    [
+     "(p1: Root) {"
+    ],
+    [
+     "    u1: Account ["
+    ],
+    [
+     "        u1->root: Root = p1"
+    ],
+    [
+     "        E {"
+    ],
+    [
+     "            e1: Mirror ["
+    ],
+    [
+     "                e1->account: Account = u1"
+    ],
+    [
+     "                !E {",
+     "hl"
+    ],
+    [
+     "                    e2: Retired [",
+     "hl"
+    ],
+    [
+     "                        e2->mirror: Mirror = e1",
+     "hl"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u1"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "inverse/exists-not-exists-removes",
+   "theorem": "candidates_complete, notify_correct",
+   "note": "The inverse text was computed (shown condensed) by running the inverse builder on the vector at the current jinaga.js revision and at the revision before jinaga.js#349. That change added the proven candidates and moved the observer to them instead of changing this function. That the account stays on screen was derived by hand from the graph."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "inverse for a new Retired fact, operation: remove",
+     "dim"
+    ],
+    [
+     "(e2: Retired) {"
+    ],
+    [
+     "    e1: Mirror [ e1 = e2->mirror: Mirror ]"
+    ],
+    [
+     "    u1: Account ["
+    ],
+    [
+     "        u1 = e1->account: Account"
+    ],
+    [
+     "        E {",
+     "hl"
+    ],
+    [
+     "            e1: Mirror ["
+    ],
+    [
+     "                e1->account: Account = u1"
+    ],
+    [
+     "                !E { e2: Retired [ e2->mirror: Mirror = e1 ] }",
+     "hl"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u1"
+    ]
+   ],
+   "why": "On the new graph the only mirror is retired, so the kept condition is false and the removal is never reported."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "candidate for a new Retired fact: the lost level drops its condition",
+     "dim"
+    ],
+    [
+     "(p1: Root, __f: Retired) {"
+    ],
+    [
+     "    e2: Retired [ e2 = __f ]",
+     "hl"
+    ],
+    [
+     "    e1: Mirror [ e1 = e2->mirror: Mirror ]"
+    ],
+    [
+     "    u1: Account ["
+    ],
+    [
+     "        u1 = e1->account: Account"
+    ],
+    [
+     "        u1->root: Root = p1"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u1"
+    ]
+   ],
+   "diff": "The mirror match lost its solution, so its positive condition is dropped and account 1 is a candidate; reading the result then removes it."
+  },
+  "experience": "stale",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 338,
+   "status": "closed",
+   "fix": "#349"
+  },
+  "short": "No removal when the only mirror is retired"
+ },
+ {
+  "id": "inverse-label-reused-after-a-condition",
+  "kind": "error",
+  "title": "A task marked done is never removed from the list when a later match reuses the label x",
+  "say": "A list pairs each task that is not done with the notes of its project. The condition that a task has no done record and the match for notes both call their fact x. jinaga.js looks labels up by name across both, so the notification for a new done record binds x to the done record, drops the match for notes, and loses the removal. The task stays on screen after it is done.",
+  "spec": {
+   "label": "Open tasks with notes",
+   "lines": [
+    [
+     "(r: Root) {"
+    ],
+    [
+     "    t: Task ["
+    ],
+    [
+     "        t->root: Root = r"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Done [",
+     "hl"
+    ],
+    [
+     "                x->task: Task = t",
+     "hl"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    x: Note [",
+     "hl"
+    ],
+    [
+     "        x->root: Root = r",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    t = t"
+    ],
+    [
+     "    x = x"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "inverse/reused-label",
+   "theorem": "candidates_complete, withDistinctLabels",
+   "note": "The inverse text was computed (shown condensed) by running the inverse builder on the vector at the current jinaga.js revision, which still builds it; the issue was closed by jinaga.js#354, which moves the live watch onto the proven inverses instead of changing this function. The effect on screen is from the issue."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "inverse for a new Done fact, operation: remove",
+     "dim"
+    ],
+    [
+     "(x: Done) {",
+     "bad"
+    ],
+    [
+     "    r: Root [ r = x->root: Root ]",
+     "bad"
+    ],
+    [
+     "    x: Done [ x->task: Task = t ]",
+     "bad"
+    ],
+    [
+     "    t: Task [ t = x->task: Task  t->root: Root = r ]"
+    ],
+    [
+     "} => { t = t  x = x }"
+    ]
+   ],
+   "why": "The projection's x is the done record, not the note, and the match for notes is gone, so the removal is lost."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "candidate for a new Done fact, nesting kept",
+     "dim"
+    ],
+    [
+     "(r: Root, __f: Done) {"
+    ],
+    [
+     "    t: Task ["
+    ],
+    [
+     "        t->root: Root = r"
+    ],
+    [
+     "        E { x: Done [ x = __f  x->task: Task = t ] }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    x: Note [ x->root: Root = r ]",
+     "hl"
+    ],
+    [
+     "} => { t = t  x = x }"
+    ]
+   ],
+   "diff": "Each label is looked up in its own scope, so the note match survives."
+  },
+  "experience": "stale",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 343,
+   "status": "closed",
+   "fix": "#354"
+  },
+  "short": "Done task stays listed when a label is reused"
+ },
+ {
+  "id": "feed-identity-depends-on-match-order",
+  "kind": "error",
+  "title": "Two writings of one read get different feed identities in jinaga.js",
+  "say": "A group shares its documents and its members. One writing lists documents first and the other lists members first. They read the same rows, so a reader allowed one is allowed the other, but jinaga.js numbers the facts in the order it walks them. The two writings get different skeletons, so they are two feeds with separate logs and separate permission keys.",
+  "spec": {
+   "label": "Documents and members of a group",
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d: Document [",
+     "hl"
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    m: Member [",
+     "hl"
+    ],
+    [
+     "        m->group: Group = g"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    doc = d"
+    ],
+    [
+     "    mem = m"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "fact-read/reordered-matches",
+   "theorem": "canonical form equality (CanonicalSpec), distinct writings of one feed",
+   "note": "Computed by running jinaga.js's skeleton builder on both writings at the current revision; the issue is still open. That the spec's canonical forms are equal for the two writings is taken from the vector's description and the findings log."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "documents first: facts Group#1 Document#2 Member#3",
+     "bad"
+    ],
+    [
+     "members first:   facts Group#1 Member#2 Document#3",
+     "bad"
+    ],
+    [
+     "same edges 1->2:group, 1->3:group; different numbering",
+     "dim"
+    ]
+   ],
+   "why": "The skeleton is keyed by the order of the matches, so one meaning has two identities."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "documents first and members first",
+     "hl"
+    ],
+    [
+     "one canonical form for both",
+     "dim"
+    ]
+   ],
+   "diff": "The canonical form does not depend on the order the matches are written."
+  },
+  "experience": "identity",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 362,
+   "status": "open"
+  },
+  "short": "Match order changes feed identity"
+ },
+ {
+  "id": "repeated-label-compares-rate-to-rehired",
+  "kind": "error",
+  "title": "A label reused by a child specification makes the SQL builder compare a rate to a rehire",
+  "say": "A restaurant lists servers who are not terminated unless rehired, with each server's current rates. The rehire and the rate both use the label sr. jinaga.js joined them into one feed that declares sr twice, and jinaga-server took the second sr for the first's fact, so building the SQL threw \"Type mismatch: Rate is compared to Rehired\". A replica subscribed through jinaga-server got no rates for a rehired server.",
+  "spec": {
+   "label": "Servers with current rates",
+   "lines": [
+    [
+     "(r: Restaurant) {"
+    ],
+    [
+     "    s: Server ["
+    ],
+    [
+     "        s->restaurant: Restaurant = r"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            st: Terminated ["
+    ],
+    [
+     "                st->server: Server = s"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    sr: Rehired [",
+     "hl"
+    ],
+    [
+     "                        sr->terminated: Terminated = st",
+     "hl"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    rates = {"
+    ],
+    [
+     "        sr: Rate [",
+     "hl"
+    ],
+    [
+     "            sr->server: Server = s",
+     "hl"
+    ],
+    [
+     "            !E {"
+    ],
+    [
+     "                next: Rate ["
+    ],
+    [
+     "                    next->prior: Rate = sr"
+    ],
+    [
+     "                ]"
+    ],
+    [
+     "            }"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => sr"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/repeated-label-with-next",
+   "theorem": "DistinctLabels, withDistinctLabels",
+   "note": "Not rerun here. The SQL throw is from the findings log (run through jinaga-server's SQL builder with jinaga.js 6.16.1). The renamed text is the vector's. The two lanes' feeds deliver the same facts on every prefix of this graph, so there is no frame to show."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "feed declares sr twice",
+     "dim"
+    ],
+    [
+     "    sr: Rehired [ sr->terminated: Terminated = st ]",
+     "bad"
+    ],
+    [
+     "    sr: Rate [ sr->server: Server = s ]",
+     "bad"
+    ],
+    [
+     "Type mismatch: Rate is compared to Rehired",
+     "bad"
+    ]
+   ],
+   "why": "jinaga-server takes the second sr for the first's fact when building the SQL."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "child label renamed before building feeds",
+     "dim"
+    ],
+    [
+     "    sr: Rehired [ sr->terminated: Terminated = st ]"
+    ],
+    [
+     "    sr2: Rate [ sr2->server: Server = s ]",
+     "hl"
+    ]
+   ],
+   "diff": "The child's label is renamed to sr2, so the feed declares each label once."
+  },
+  "experience": "crash",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 426,
+   "status": "closed",
+   "fix": "#430"
+  },
+  "short": "Reused label breaks the SQL builder"
+ }
+]

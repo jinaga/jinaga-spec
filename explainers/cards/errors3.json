@@ -1,0 +1,1234 @@
+[
+ {
+  "id": "error-rule-written-in-another-order",
+  "kind": "error",
+  "experience": "badspec",
+  "title": "jinaga.js refuses a sharing rule written document first and accepts it written author first",
+  "say": "A group shares the comments written by a member's authors who are not banned. The rule can be written author first or document first, and both mean the same. Written document first, jinaga.js builds the rule's feeds in that order, finds the document and the author joined by nothing, and refuses to register the rule. Written author first it registers. The proven definition keeps the feeds of every connected writing of the rule, so both writings are accepted.",
+  "spec": {
+   "label": "Rule written document first",
+   "lines": [
+    [
+     "(g: Group, u: Jinaga.User) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    a: Author ["
+    ],
+    [
+     "        a->user: Jinaga.User = u"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Ban [ x->author: Author = a ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    c: Comment ["
+    ],
+    [
+     "        c->doc: Document = d"
+    ],
+    [
+     "        c->author: Author = a"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => c"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "content/rule-feed-not-joined",
+   "theorem": "Rule.isConnectable, Rule.feeds (jinaga-spec#104)",
+   "note": "Reproduced on the jinaga.js checkout (df939e5) by calling its rule-combining function (DistributionRules.combine) on each writing; the vector's own text is the document-first one. The rule is the vector's rule with its type names kept. Recorded as jinaga.js#480; its state was not read from GitHub (the API was unavailable), and the behaviour is still present on main."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 480,
+   "status": "open"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "combine(rule, document first) throws:"
+    ],
+    [
+     "Disconnected specification detected. The specification contains 2 disconnected subgraphs:",
+     "bad"
+    ],
+    [
+     "['d:Document', 'g:Group'] and ['a:Author', 'u:Jinaga.User', 'x:Ban']",
+     "bad"
+    ]
+   ],
+   "why": "The rule is refused at registration, and a replicator that loads its rules from a description fails to load every rule once one is written this way."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "combine(rule, author first) registers: 2 feeds"
+    ],
+    [
+     "The document-first writing is accepted too:"
+    ],
+    [
+     "its feeds are those of every connected writing."
+    ]
+   ],
+   "diff": "The author match is written before the document match, which is the only difference, and the proven definition does not depend on it."
+  },
+  "short": "Rule order decides acceptance"
+ },
+ {
+  "id": "error-repeated-condition-not-collapsed",
+  "kind": "error",
+  "experience": "identity",
+  "title": "jinaga.js builds three feeds for a document list whose deleted condition is written twice, where the proven definition builds two",
+  "say": "A group's undeleted documents mean the same whether the condition 'not deleted' is written once or twice. The proven definition collapses the repeat and gets two feeds either way. jinaga.js keeps the repeat and builds a third feed that crosses the two conditions. Because it decides a read by comparing the read's feeds with each rule's, a rule and the same rule with a condition repeated can end up sharing different reads.",
+  "spec": {
+   "label": "The condition written twice",
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E { x1: Deleted [ x1->document: Document = d ] }",
+     "hl"
+    ],
+    [
+     "        !E { x2: Deleted [ x2->document: Document = d ] }",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "established/repeated-condition-rule",
+   "theorem": "Specification.feedForm (collapse before cutting), jinaga-spec#143",
+   "note": "Reproduced by running jinaga.js's feed builder (df939e5) on both writings. The written-once text is the vector's undeletedDocuments; the twice text is its undeletedTwice. Recorded as jinaga.js#484; its state was not read from GitHub, and the behaviour is still present on main."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 484,
+   "status": "open"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "buildFeeds, condition written twice: 3 feeds"
+    ],
+    [
+     "d, x1"
+    ],
+    [
+     "d [!E x1], x2",
+     "bad"
+    ],
+    [
+     "d [!E x1, !E x2]"
+    ]
+   ],
+   "why": "The second feed, d [!E x1] joined to x2, crosses the two copies of one condition, so a rule written once and a read written twice no longer share the same feeds."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "feeds, condition written twice: 2 feeds"
+    ],
+    [
+     "d, x1"
+    ],
+    [
+     "d [!E x1]"
+    ]
+   ],
+   "diff": "The repeated condition is collapsed before the feeds are built, so the twice-written read has exactly the feeds of the once-written one."
+  },
+  "short": "Repeated condition, extra feed"
+ },
+ {
+  "id": "error-revoked-grant-on-the-match",
+  "kind": "error",
+  "experience": "leak",
+  "title": "jinaga.js serves a read whose access grant sits inside a condition on the document, and sends a revoked user the document",
+  "say": "A project's documents are read by a user who has access to them, unless the access is revoked and unless the document is deleted. The access is written as a condition on the document. The proven definition refuses this writing, because no feed can guard the deletion by the revocation and the revocation by the deletion at once. jinaga.js accepts it and, once the access is revoked, still sends the document and its access to a new subscriber.",
+  "spec": {
+   "label": "Access written inside the document's match",
+   "lines": [
+    [
+     "(p: Project, u: User) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->project: Project = p"
+    ],
+    [
+     "        E {",
+     "hl"
+    ],
+    [
+     "            a: Access [",
+     "hl"
+    ],
+    [
+     "                a->document: Document = d",
+     "hl"
+    ],
+    [
+     "                a->user: User = u",
+     "hl"
+    ],
+    [
+     "                !E { q: Revoked [ q->access: Access = a ] }",
+     "hl"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }",
+     "hl"
+    ],
+    [
+     "        !E { x: Deleted [ x->document: Document = d ] }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/withhold-revoked-grant-on-the-match",
+   "theorem": "Specification.isGrantsOutside (refusal), withholdsP_of_checks (not applicable: the read is refused)",
+   "note": "Frames were computed by running the reference port and jinaga.js's feed builder (df939e5) on each prefix of the graph: lane 1 is cut G's delivery, lane 2 is jinaga.js. Cut G is not a guarantee here, since the spec refuses this read; on the final graph it sends the deletion and jinaga.js sends the revocation instead. Recorded as a finding and not yet filed."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "issue": {
+   "repo": "jinaga.js",
+   "number": null,
+   "status": "not filed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Project 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "User 1",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 2,
+    "t": "Document 2",
+    "at": 2
+   },
+   {
+    "id": 3,
+    "t": "Access 3",
+    "at": 3
+   },
+   {
+    "id": 4,
+    "t": "Revoked 4",
+    "at": 4
+   },
+   {
+    "id": 5,
+    "t": "Deleted 5",
+    "at": 5
+   }
+  ],
+  "edges": [
+   [
+    2,
+    0
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    3,
+    1
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    5,
+    2
+   ]
+  ],
+  "lanes": [
+   "Cut G (the read is refused)",
+   "jinaga.js"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The project and the user are given.</b> Nothing else has arrived.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A document is written.</b> Neither lane sends it: no access grants it to the user yet.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The user is given access to the document.</b> Both send the document and its access: the read now returns the document.",
+    "shows": [
+     "Document 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The access is revoked.</b> The read returns nothing. Both lanes send the revocation, so a new subscriber holds the document and its access, which the revoked user can read.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The document is deleted.</b> A new subscriber now receives different facts from the two lanes. Cut G sends the deletion and drops the revocation, which is why the spec refuses this writing. jinaga.js serves it, sends the revocation and not the deletion, and has handed the document and its access to a user whose access was revoked.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "held",
+       "l": "withheld: not sent"
+      },
+      "5": {
+       "k": "sent",
+       "l": "sent: past a revoked grant"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "leak",
+       "l": "sent past a revoked grant"
+      },
+      "3": {
+       "k": "leak",
+       "l": "sent past a revoked grant"
+      },
+      "4": {
+       "k": "leak",
+       "l": "sent"
+      },
+      "5": {
+       "k": "miss",
+       "l": "not sent"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Revoked access still served"
+ },
+ {
+  "id": "error-grant-writings-accepted",
+  "kind": "error",
+  "experience": "badspec",
+  "title": "jinaga.js accepts the two ways of writing a grant that the spec refuses",
+  "say": "Access to a group's documents can be written in two ways that let a replica read what it should not. The membership can come after the documents it grants, or an access can be written as a condition on its document. The spec refuses both, and tells the developer to write the grant first, as its own match. jinaga.js's validation and validity checks accept both and build feeds for them.",
+  "spec": {
+   "label": "Membership written after the documents it grants",
+   "lines": [
+    [
+     "(g: Group, u: Jinaga.User) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E { x: Deleted [ x->document: Document = d ] }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    m: Member [",
+     "hl"
+    ],
+    [
+     "        m->group: Group = g",
+     "hl"
+    ],
+    [
+     "        m->user: Jinaga.User = u",
+     "hl"
+    ],
+    [
+     "    ]",
+     "hl"
+    ],
+    [
+     "} => d"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "content/grant-written-after-proof, content/grant-on-host-proof",
+   "theorem": "Specification.isGrantsBefore, Specification.isGrantsOutside, Proof.bound",
+   "note": "Both vectors were run through the conformance probe, which calls jinaga.js's validation, its validity check and its feed builder: the first two accept each, and the feed builder returns 2 feeds for the first and 3 for the second. The second writing, an access as a positive condition on its document, is shown on the previous card. Recorded as a finding and not yet filed. The vectors named in the request, such as feeds/grant-pure-product-document-first, are accepted by the spec and do not show this."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "issue": {
+   "repo": "jinaga.js",
+   "number": null,
+   "status": "not filed"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "validateSpecification and wellFormedErrors: accepted"
+    ],
+    [
+     "buildFeeds: 2 feeds"
+    ],
+    [
+     "The membership, a grant of the document, is written",
+     "bad"
+    ],
+    [
+     "after the document, which has a negative condition.",
+     "bad"
+    ]
+   ],
+   "why": "The read is served, and the deletion's feed is built with a grant that comes later in the read."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "Proof.bound: refused, 400"
+    ],
+    [
+     "Write the membership first, and the read is bound:"
+    ],
+    [
+     "m: Member [ ... ]  d: Document [ ... !E Deleted ]"
+    ]
+   ],
+   "diff": "The membership match is written before the document match, so the grant comes before what it grants."
+  },
+  "short": "Refused grant writings accepted"
+ },
+ {
+  "id": "error-given-condition-unreduced",
+  "kind": "error",
+  "experience": "leak",
+  "title": "jinaga.js sends a closed group's items, because its feeds ignore the condition written on the given",
+  "say": "A group's items are read given that the group is not closed. The group is closed, so the read has no result and its items stay on the server. The proven definition moves the condition from the given onto a new first match that the later matches name, so the closure guards every feed. jinaga.js has its own version of that move, which leaves the later matches naming the given (the form the spec had before it was fixed), and the feeds it builds from the specification as written carry no guard from the condition.",
+  "spec": {
+   "label": "Given the group is not closed",
+   "lines": [
+    [
+     "(g: Group ["
+    ],
+    [
+     "    !E { z: Closed [ z->group: Group = g ] }",
+     "hl"
+    ],
+    [
+     "]) {"
+    ],
+    [
+     "    i: Item ["
+    ],
+    [
+     "        i->group: Group = g"
+    ],
+    [
+     "        !E { x: Removed [ x->item: Item = i ] }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => i"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/withhold-closed-group-item",
+   "theorem": "read_reduceGivenConditions, Specification.feeds_withholds (cut G)",
+   "note": "Frames were computed by running the reference port and jinaga.js's feed builder (df939e5) on each prefix of the graph: lane 1 is the port's cut G on the vector's specification, lane 2 is jinaga.js on the specification with the condition left on the given. Giving the feed builder the output of jinaga.js's own step that moves conditions on a given onto a gate instead produces the same frames as lane 1 on this vector, so what leaks is the unmoved specification, not the move's text alone; the recorded finding is that the move still names the given. Recorded as a finding and not yet filed."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "issue": {
+   "repo": "jinaga.js",
+   "number": null,
+   "status": "not filed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Group 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Closed 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Item 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Removed 3",
+    "at": 4
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    3,
+    2
+   ]
+  ],
+  "lanes": [
+   "Proven feeds",
+   "jinaga.js"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The group is given.</b> Nothing else has arrived.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The group is closed.</b> The closure is the fact that excludes the group from the read. The proven feeds send it, so the reader knows the group is closed. jinaga.js builds its feeds without the given's condition and sends nothing.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "miss",
+       "l": "closure not sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>An item is added to the closed group.</b> The group is excluded, so the proven feeds withhold the item. jinaga.js sends it.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "withheld: group closed"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "miss",
+       "l": "closure not sent"
+      },
+      "2": {
+       "k": "leak",
+       "l": "sent: group is closed"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The item is removed.</b> The proven feeds still hold the item and its removal back. jinaga.js sends the removal as well.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "held",
+       "l": "withheld: group closed"
+      },
+      "3": {
+       "k": "held",
+       "l": "withheld: group closed"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "miss",
+       "l": "closure not sent"
+      },
+      "2": {
+       "k": "leak",
+       "l": "sent: group is closed"
+      },
+      "3": {
+       "k": "leak",
+       "l": "sent: group is closed"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Closed group's items leak"
+ },
+ {
+  "id": "error-bookmark-passes-late-commit",
+  "kind": "error",
+  "experience": "stale",
+  "title": "A reader's bookmark passes a document whose save commits later, so the document never reaches the reader",
+  "say": "Two clients save a document into one group at the same time. The database hands out fact ids when a save inserts, and the two saves commit in the opposite order. A reader that polled between the commits holds a bookmark at the higher id, and the lower-numbered document that commits afterward falls behind it. A client that keeps its bookmark never gets that document. jinaga-server fixed this by serializing the saves that assign ids.",
+  "spec": {
+   "label": "A group's documents, read as a feed",
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": null,
+   "theorem": "Cursor.IdsIncrease, Caught, feed_converges",
+   "note": "Derived by hand from the feed query, which keeps sets of facts whose sorted fact ids exceed the bookmark; the fact ids 7 and 8 are illustrative. The proven feeds assume that ids rise with commit order. The fix is the advisory lock in the store's save (commit 3824fce, merged as #244), present on main; the commit predates 43f2ceb, and the issue's own state was not read from GitHub. The Postgres race itself was not run."
+  },
+  "provenance": {
+   "frames": "derived"
+  },
+  "issue": {
+   "repo": "jinaga-server",
+   "number": 203,
+   "status": "closed",
+   "fix": "#244"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Group 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 2,
+    "t": "Document 2",
+    "at": 2
+   },
+   {
+    "id": 1,
+    "t": "Document 1",
+    "at": 3
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ]
+  ],
+  "lanes": [
+   "Proven feeds (a fresh reader)",
+   "jinaga-server (a reader that polled)"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The group is given.</b> Two clients are about to save a document each.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 2 commits first.</b> Its save took fact_id 8 before the other save took 7, but committed earlier. The reader polls and receives it, and the reader's bookmark moves to 8.",
+    "shows": [
+     "Document 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent: id 8"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent: id 8"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 1 commits second, with fact_id 7.</b> A feed returns sets of facts whose position is above the bookmark, and 7 is below 8. A reader that polls with the bookmark never receives Document 1. A reader that starts fresh would.",
+    "shows": [
+     "Document 1",
+     "Document 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent: id 8"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent: id 7"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent: id 8"
+      },
+      "1": {
+       "k": "miss",
+       "l": "never sent: behind the bookmark"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Bookmark skips a late commit"
+ },
+ {
+  "id": "error-second-given-sql-throws",
+  "kind": "error",
+  "experience": "crash",
+  "title": "jinaga-server throws when a read walks from a second given, because its SQL starts from the first given only",
+  "say": "A read has two givens, each with its own chain of facts, and a later match that joins the two chains. Both SQL builders started the query from the first edge's given and then followed the edges in order. The walk from the second given reached an edge with neither end written, and the builder threw. The fix brings an unreached given into the query with a cross join at the point an edge first needs it.",
+  "spec": {
+   "label": "Two givens, each with its own chain",
+   "lines": [
+    [
+     "(a: A, b: B) {"
+    ],
+    [
+     "    x: X [ x->a: A = a ]"
+    ],
+    [
+     "    y: Y [ y->b: B = b ]",
+     "hl"
+    ],
+    [
+     "    z: Z ["
+    ],
+    [
+     "        z->x: X = x"
+    ],
+    [
+     "        z->y: Y = y"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => z"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": null,
+   "theorem": "isConnectedDeep, isProductFree (a read must join its chains)",
+   "note": "Computed by running jinaga-server's SQL builders (sqlFromFeed and resultSqlFromSpecification) on this specification in a scratch worktree of the commit before the fix (bd747fa^, 22 Nov 2026) and on main (43f2ceb). The specification is the issue's shape, not a vector. The issue's own state was not read from GitHub; the fix is merged."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "issue": {
+   "repo": "jinaga-server",
+   "number": 233,
+   "status": "closed",
+   "fix": "bd747fa"
+  },
+  "fail": {
+   "tag": "jinaga-server before bd747fa",
+   "lines": [
+    [
+     "sqlFromFeed: throws",
+     "bad"
+    ],
+    [
+     "resultSqlFromSpecification: throws",
+     "bad"
+    ],
+    [
+     "Neither predecessor nor successor fact has been written",
+     "bad"
+    ]
+   ],
+   "why": "The query is seeded from one given, so the edge from the second given has no written end to join to."
+  },
+  "pass": {
+   "tag": "jinaga-server on main",
+   "lines": [
+    [
+     "sqlFromFeed: SELECT ... FROM public.fact f1",
+     "JOIN public.edge e1 ... JOIN public.fact f2"
+    ],
+    [
+     "CROSS JOIN public.fact f3",
+     "hl"
+    ],
+    [
+     "JOIN public.edge e2 ON e2.predecessor_fact_id = f3.fact_id ..."
+    ]
+   ],
+   "diff": "The second given enters the query with a CROSS JOIN, pinned by its type and hash in the WHERE clause."
+  },
+  "short": "Second given breaks the SQL"
+ },
+ {
+  "id": "error-disconnected-spec-reaches-sql",
+  "kind": "error",
+  "experience": "badspec",
+  "title": "jinaga-server answers a specification whose two chains nothing joins by pairing every row of one with every row of the other",
+  "say": "A specification has two givens, and a chain of facts hangs from each, with nothing joining the chains. The read endpoints passed it to SQL, which cross-joined the givens and returned every pairing of the two chains. The proven definition refuses it before it runs. jinaga-server now refuses it in the parser with a 400, by raising its jinaga dependency to the release that detects a disconnected specification.",
+  "spec": {
+   "label": "Two chains, nothing joins them",
+   "lines": [
+    [
+     "(a: A, b: B) {"
+    ],
+    [
+     "    x: X [ x->a: A = a ]"
+    ],
+    [
+     "    y: Y [ y->b: B = b ]",
+     "bad"
+    ],
+    [
+     "} => { x = x  y = y }"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": null,
+   "theorem": "Proof.bound, isConnectedDeep, isProductFree",
+   "note": "Computed: jinaga-server's SQL builder (sqlFromFeed) in a scratch worktree of the commit before the fix (7fe18b9^, with jinaga 6.16.2) produced the cross join below, and the same text is refused by the parser of jinaga 6.18.0 as on main. The specification is the issue's shape (two givens, successor chains), not a vector; well-formed/two-chains-of-predecessors is the nearest vector. Only the SQL text was produced; no database was run. The issue's own state was not read from GitHub."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "issue": {
+   "repo": "jinaga-server",
+   "number": 250,
+   "status": "closed",
+   "fix": "7fe18b9"
+  },
+  "fail": {
+   "tag": "jinaga-server before 7fe18b9",
+   "lines": [
+    [
+     "parser accepts; sqlFromFeed returns:"
+    ],
+    [
+     "... FROM public.fact f1 JOIN public.edge e1 ... JOIN public.fact f2"
+    ],
+    [
+     "CROSS JOIN public.fact f3",
+     "bad"
+    ],
+    [
+     "JOIN public.edge e2 ON e2.predecessor_fact_id = f3.fact_id ..."
+    ]
+   ],
+   "why": "Every x of the first chain is paired with every y of the second, and the result grows with the number of pairings."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "parser refuses: Disconnected specification detected."
+    ],
+    [
+     "Subgraph 1: ['x:X', 'a:A']"
+    ],
+    [
+     "Subgraph 2: ['y:Y', 'b:B']"
+    ]
+   ],
+   "diff": "The specification is refused before any SQL is generated, and the router answers 400."
+  },
+  "short": "Unjoined chains become a cross join"
+ },
+ {
+  "id": "error-read-without-feeds",
+  "kind": "error",
+  "experience": "leak",
+  "title": "jinaga-server answers a /read that has no feeds, so a caller who knows a document's hash reads its group",
+  "say": "A read starts at a document and walks up to its group by a predecessor path, so no match creates a feed. The server breaks the specification into feeds and asks whether each can be distributed to the caller. With no feeds, nothing is asked and the read succeeds. A caller who is not a member of the group, and who knows the document's hash, receives the group fact. The proven definition refuses a read with no feeds for every caller.",
+  "spec": {
+   "label": "A walk up to the document's group",
+   "lines": [
+    [
+     "(d: Document) {"
+    ],
+    [
+     "    g: Group [",
+     "hl"
+    ],
+    [
+     "        g = d->group: Group",
+     "hl"
+    ],
+    [
+     "    ]",
+     "hl"
+    ],
+    [
+     "} => g"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "fact-read/predecessor-without-feeds",
+   "theorem": "Replicator.readFacts, readFacts_authorized, readFacts_bound",
+   "note": "Computed with the conformance probe's read check, which replays the vector's saves into jinaga.js and decides the read by applying the distribution check to the feed builder's output, as the server's read handler does. It models the handler and does not run jinaga-server's router. The caller is the vector's non-member, user 102. The issue's own state was not read from GitHub; the handler on main still has no check for an empty feed list."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "issue": {
+   "repo": "jinaga-server",
+   "number": 321,
+   "status": "open"
+  },
+  "fail": {
+   "tag": "jinaga-server",
+   "lines": [
+    [
+     "POST /read, document 10, caller with no membership:"
+    ],
+    [
+     "200  [{ d: Document 10, g: Group 1 }]",
+     "bad"
+    ]
+   ],
+   "why": "The feed builder returns no feeds, the distribution check of an empty list succeeds, and the group is returned."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "POST /read, document 10, any caller:"
+    ],
+    [
+     "403  Forbidden",
+     "hl"
+    ]
+   ],
+   "diff": "A read with no feeds is refused, whatever the caller."
+  },
+  "short": "Read with no feeds succeeds"
+ }
+]

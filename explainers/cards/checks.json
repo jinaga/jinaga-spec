@@ -1,0 +1,847 @@
+[
+ {
+  "id": "check-well-formed",
+  "kind": "check",
+  "story": "An employee's office, and a revocation that has to refer to something real.",
+  "title": "A condition that names a label nothing declares is refused when the specification is loaded.",
+  "say": "This query lists an employee's office unless it has been revoked. The revocation condition points at a label called nosuch, which no match declares, so it cannot mean any fact. The well-formedness check walks every label a condition names and refuses the specification before a feed is built from it. The vector keeps the original types (Employee, Office), which are not the running company domain.",
+  "fail": {
+   "tag": "Refused",
+   "lines": [
+    [
+     "(p1: Employee) {"
+    ],
+    [
+     "    u1: Office ["
+    ],
+    [
+     "        u1 = p1->office: Office"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            e: Revoked ["
+    ],
+    [
+     "                e->revoked: Office = nosuch",
+     "bad"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u1"
+    ]
+   ],
+   "why": "The revocation would be matched against a fact that does not exist, so the condition has no defined meaning."
+  },
+  "pass": {
+   "tag": "Accepted",
+   "lines": [
+    [
+     "(p1: Employee) {"
+    ],
+    [
+     "    u1: Office ["
+    ],
+    [
+     "        u1 = p1->office: Office"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            e: Revoked ["
+    ],
+    [
+     "                e->revoked: Office = u1",
+     "hl"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u1"
+    ]
+   ],
+   "diff": "The revocation names u1, the office being listed, instead of nosuch."
+  },
+  "fine": {
+   "vector": "well-formed/existential-joins-an-undefined-label",
+   "theorem": "isWellFormedDeep, isWellFormedDeep_iff",
+   "note": "Derived by running the reference port on the vector and on the fixed writing: its well-formedness check returns false for the vector and true for the fixed writing (label renamed to u1). The vector expects the specification to be not well formed and to break the scope rule. The passing writing is not itself a vector."
+  },
+  "provenance": {
+   "frames": "none"
+  }
+ },
+ {
+  "id": "check-distinct-labels",
+  "kind": "check",
+  "story": "An account with a freeze and a mirror, each named by a condition.",
+  "title": "A specification declares each label once, so a feed never confuses two matches that share a name.",
+  "say": "An account may have no freeze and, beside that, a mirror. Written with the same label y in both conditions, the specification is well formed, because neither y is in scope of the other. A feed that joins the mirror's match with the freeze's match would then see two different facts under one name. The check asks that each label is declared once, and when it is not, the second one is renamed before feeds are cut, as jinaga.js does for repeated labels (jinaga.js#387 and #426, the source of the neighbouring vectors).",
+  "fail": {
+   "tag": "Name repeated",
+   "lines": [
+    [
+     "(p1: Tenant) {"
+    ],
+    [
+     "    a: Account ["
+    ],
+    [
+     "        a->tenant: Tenant = p1"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            y: Freeze [",
+     "bad"
+    ],
+    [
+     "                y->account: Account = a"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "        E {"
+    ],
+    [
+     "            y: Mirror [",
+     "bad"
+    ],
+    [
+     "                y->account: Account = a"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => a"
+    ]
+   ],
+   "why": "Both conditions declare y, so a feed that holds the matches of the positive condition together with the match of the negative one binds one name twice."
+  },
+  "pass": {
+   "tag": "Each name once",
+   "lines": [
+    [
+     "(p1: Tenant) {"
+    ],
+    [
+     "    a: Account ["
+    ],
+    [
+     "        a->tenant: Tenant = p1"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            y: Freeze ["
+    ],
+    [
+     "                y->account: Account = a"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "        E {"
+    ],
+    [
+     "            z: Mirror [",
+     "hl"
+    ],
+    [
+     "                z->account: Account = a",
+     "hl"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => a"
+    ]
+   ],
+   "diff": "The mirror's label is z, and its path condition names z."
+  },
+  "fine": {
+   "vector": "distinct-labels/sibling-conditions-share-a-name",
+   "theorem": "isDistinctLabelsDeep, withDistinctLabels",
+   "note": "Derived by running the reference port on the vector and on the fixed writing: its distinct-labels check is false for the vector and true for the fixed writing. The vector expects that check false, well formed true, and the second y renamed. Here the check does not refuse: loading renames repeats, so this card shows what the rename removes."
+  },
+  "provenance": {
+   "frames": "none"
+  }
+ },
+ {
+  "id": "check-connected",
+  "kind": "check",
+  "story": "A group's documents and the tags on them.",
+  "title": "A query whose matches are not joined to each other is refused, because it returns every pairing.",
+  "say": "The query below asks for a group's documents and the group's tags. Nothing connects a document to a tag except the group, so every document pairs with every tag. The server would compute and send all those pairs. This query is now refused when it is loaded, before it can run. The same refusal covers two chains joined only through a negative condition.",
+  "fail": {
+   "tag": "Refused",
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Deleted ["
+    ],
+    [
+     "                x->document: Document = d"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    t: Tag ["
+    ],
+    [
+     "        t->group: Group = g",
+     "bad"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    document = d"
+    ],
+    [
+     "    tag = t"
+    ],
+    [
+     "}"
+    ]
+   ],
+   "why": "With n documents and T tags the query returns n x T rows, one per pairing, and most pairs mean nothing."
+  },
+  "pass": {
+   "tag": "Accepted",
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Deleted ["
+    ],
+    [
+     "                x->document: Document = d"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    t: Tag ["
+    ],
+    [
+     "        t->document: Document = d",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    document = d"
+    ],
+    [
+     "    tag = t"
+    ],
+    [
+     "}"
+    ]
+   ],
+   "diff": "The tag joins the document, so each tag appears once, beside its own document: T rows."
+  },
+  "fine": {
+   "vector": "well-formed/tagged-documents-product",
+   "theorem": "isProductFree, isBridged, isConnectedDeep, Proof.bound",
+   "note": "Derived by running the reference port on the vector and on the fixed writing: its product check and its join check are false for the vector (the vector expects both false) and true for the fixed writing. Its plain connectivity check is true for both, so a product is caught by the product checks and not by plain connectivity. The row counts are arithmetic on the slider values."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "check": {
+   "slider": true
+  }
+ },
+ {
+  "id": "check-tier",
+  "kind": "check",
+  "story": "Messages in a topic that a reader has not read.",
+  "title": "A read that joins a given inside a condition needs a wider tier than a plain chain.",
+  "say": "Each tier is a syntactic check a client can run, with a theorem about every read it accepts. The chain tier admits a read where each match joins the match before it and each condition names only the match it is written on, with at most one condition per match: 273 of the 362 specifications jinaga.js's tests build feeds for. The polar chain tier (278) admits one positive and one negative condition on a match. The gate chain tier admits a condition on a given, such as a group that is not frozen. The context chain tier (307) admits a first match that also joins a given or an enclosing unknown, so a condition may also name a given. Messages the user has not read name the user inside the condition, which only the context chain tier accepts. Messages nobody has read is the same read without the user and passes at the chain tier.",
+  "fail": {
+   "tag": "Needs the context chain tier",
+   "lines": [
+    [
+     "(u: User, t: Topic) {"
+    ],
+    [
+     "    m: Message ["
+    ],
+    [
+     "        m->topic: Topic = t"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            rd: Read ["
+    ],
+    [
+     "                rd->message: Message = m"
+    ],
+    [
+     "                rd->user: User = u",
+     "bad"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => m"
+    ]
+   ],
+   "why": "The read-receipt condition names the user as well as the message, so chain, polar chain and gate chain refuse it; the context chain tier accepts it."
+  },
+  "pass": {
+   "tag": "Chain tier",
+   "lines": [
+    [
+     "(t: Topic) {"
+    ],
+    [
+     "    m: Message ["
+    ],
+    [
+     "        m->topic: Topic = t"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            rd: Read ["
+    ],
+    [
+     "                rd->message: Message = m"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => m"
+    ]
+   ],
+   "diff": "Without the user, the condition names only the message it is written on."
+  },
+  "fine": {
+   "vector": "context-chain/unread",
+   "theorem": "isChain, isPolarChain, isGateChain, isContextChain, chain_tier, contextChain_tier",
+   "note": "Derived by running the reference port on the vector: its chain, polar chain and gate chain checks are false (the condition names u beyond its host, and rd joins both m and u) and its context chain check is true. The passing writing is the vector with the user removed, which is not a vector; the port accepts it at every tier. Counts are from the expression record in the tiers document (jinaga.js test suite, 2026-12-08)."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "short": "Condition naming a given: wider tier"
+ },
+ {
+  "id": "check-bound-grant-before",
+  "kind": "check",
+  "story": "A group's live documents, shown to a member.",
+  "title": "A membership that grants access to a document must be written before the document.",
+  "say": "This read lists a group's documents that have not been deleted, given the user's membership of the group. The membership joins the user, which the document does not, so it grants access to the document, and the document has a negative condition. When the membership is written after the document, the walk that serves a replica has not reached the grant when it reaches the document, and the read is refused with 400 when a client presents it. Written membership first, the same read is accepted.",
+  "fail": {
+   "tag": "Refused",
+   "lines": [
+    [
+     "(g: Group, u: Jinaga.User) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Deleted ["
+    ],
+    [
+     "                x->document: Document = d"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    m: Member [",
+     "bad"
+    ],
+    [
+     "        m->group: Group = g"
+    ],
+    [
+     "        m->user: Jinaga.User = u"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ],
+   "why": "The grant (membership) comes after the document it grants, so cut G cannot hold it in the document's states."
+  },
+  "pass": {
+   "tag": "Accepted",
+   "lines": [
+    [
+     "(g: Group, u: Jinaga.User) {"
+    ],
+    [
+     "    m: Member [",
+     "hl"
+    ],
+    [
+     "        m->group: Group = g"
+    ],
+    [
+     "        m->user: Jinaga.User = u"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Deleted ["
+    ],
+    [
+     "                x->document: Document = d"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ],
+   "diff": "The membership match is written before the document."
+  },
+  "fine": {
+   "vector": "content/grant-written-after-proof",
+   "theorem": "Specification.isGrantsBefore, isGrantsBefore_iff, Proof.bound",
+   "note": "Derived by running the reference port on the vector and on the swapped writing: its grants-before check and its acceptance check are both false for the vector and both true for the swapped writing, which is not a vector. The vector expects the read to be refused with 400."
+  },
+  "provenance": {
+   "frames": "none"
+  }
+ },
+ {
+  "id": "check-bound-grant-outside",
+  "kind": "check",
+  "story": "A group's documents, shown to a user who has been granted access.",
+  "title": "A grant may not be written as a positive condition on the thing it grants.",
+  "say": "The user's access to a document can be revoked, and the document can be deleted. When the access is written inside the document as a positive condition, the deletion's feed and the access's own feed each hold the other as a guard. A replica would not converge. The read is refused with 400 when a client presents it. Writing the access as a match of its own, after the document it names, removes the cycle. The accepted writing joins one row per access, and is a different read in that sense.",
+  "fail": {
+   "tag": "Refused",
+   "lines": [
+    [
+     "(g: Group, u: Jinaga.User) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        E {"
+    ],
+    [
+     "            a: Access [",
+     "bad"
+    ],
+    [
+     "                a->document: Document = d",
+     "bad"
+    ],
+    [
+     "                a->user: Jinaga.User = u",
+     "bad"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    q: Revoked ["
+    ],
+    [
+     "                        q->access: Access = a"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Deleted ["
+    ],
+    [
+     "                x->document: Document = d"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ],
+   "why": "The access, a grant of the document, sits inside a positive condition on its host, so the deletion's and the access's feeds would guard each other."
+  },
+  "pass": {
+   "tag": "Accepted",
+   "lines": [
+    [
+     "(g: Group, u: Jinaga.User) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Deleted ["
+    ],
+    [
+     "                x->document: Document = d"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    a: Access [",
+     "hl"
+    ],
+    [
+     "        a->document: Document = d"
+    ],
+    [
+     "        a->user: Jinaga.User = u"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            q: Revoked ["
+    ],
+    [
+     "                q->access: Access = a"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ],
+   "diff": "The access is a match of its own, written after the document, not a condition on it."
+  },
+  "fine": {
+   "vector": "content/grant-on-host-proof",
+   "theorem": "Specification.isGrantsOutside, isGrantsOutside_iff, Proof.bound",
+   "note": "Derived by running the reference port on the vector and on the writing with the access as a second match: its grants-outside check and its acceptance check are both false for the vector (refused with 400) and both true for the second writing, which is not a vector. The accepted writing's rows differ: one per access."
+  },
+  "provenance": {
+   "frames": "none"
+  }
+ },
+ {
+  "id": "check-bound-feed",
+  "kind": "check",
+  "story": "A user's memberships beside the documents each member has hidden or restored.",
+  "title": "A read is accepted only if every feed cut from it passes the check the feeds endpoint makes.",
+  "say": "This read passes every other check on its own: well formed, connected, every match has a path condition, and no grant is written after what it grants. One of its feeds does not. The feed that holds the membership with the document's hiding as a filter moves the hiding onto the document, and the membership, which joins the user, becomes a grant of the document written after it. The feeds endpoint would refuse that feed with 400, so the read is refused with 400 too, and an accepted read never has a feed the endpoint refuses. Putting the membership first and the hiding on the document avoids it.",
+  "fail": {
+   "tag": "Refused",
+   "lines": [
+    [
+     "(g: Group, u: Jinaga.User) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    m: Member [",
+     "bad"
+    ],
+    [
+     "        m->group: Group = g"
+    ],
+    [
+     "        m->user: Jinaga.User = u"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Hidden [",
+     "bad"
+    ],
+    [
+     "                x->document: Document = d"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    r: Restored ["
+    ],
+    [
+     "                        r->hidden: Hidden = x"
+    ],
+    [
+     "                        r->member: Member = m"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => m"
+    ]
+   ],
+   "why": "The read itself looks fine, but its restoring feed puts a grant after what it grants and the feeds endpoint refuses that feed."
+  },
+  "pass": {
+   "tag": "Accepted",
+   "lines": [
+    [
+     "(g: Group, u: Jinaga.User) {"
+    ],
+    [
+     "    m: Member [",
+     "hl"
+    ],
+    [
+     "        m->group: Group = g"
+    ],
+    [
+     "        m->user: Jinaga.User = u"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    d: Document [",
+     "hl"
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Hidden ["
+    ],
+    [
+     "                x->document: Document = d"
+    ],
+    [
+     "                !E {"
+    ],
+    [
+     "                    r: Restored ["
+    ],
+    [
+     "                        r->hidden: Hidden = x"
+    ],
+    [
+     "                        r->member: Member = m"
+    ],
+    [
+     "                    ]"
+    ],
+    [
+     "                }"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => m"
+    ]
+   ],
+   "diff": "The membership is first and the hiding is a condition of the document."
+  },
+  "fine": {
+   "vector": "content/feed-not-bindable-proof",
+   "theorem": "Specification.isBindable, Specification.isFeedBindable, Replicator.feed_of_bound",
+   "note": "Derived by running the reference port on the vector and on the passing writing: for the vector the feed check is true of the read and false of one of its feeds, so the read is refused with 400; for the passing writing it is accepted. The passing writing is a different read (the hiding sits on the document, not on the membership) and is not a vector."
+  },
+  "provenance": {
+   "frames": "none"
+  }
+ }
+]
