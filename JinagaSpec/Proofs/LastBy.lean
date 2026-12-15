@@ -82,14 +82,14 @@ theorem lastProjection_labels (q : Projection) : (lastProjection p q).labels = q
     | nil => simp [lastComponents_nil]
     | cons c cs ih => cases c <;> simp [lastComponents, ih, Component.labels]
 
+theorem filter_last_perm {α : Type} (q : α → Bool) (l : List α) : (l.filter (!q ·) ++ l.filter q).Perm l :=
+  List.perm_append_comm.trans (List.filter_append_perm q l)
+
 theorem forall_partition {α : Type} {q : α → Bool} {l : List α} {Q : α → Prop} :
     (∀ x ∈ l.filter (!q ·) ++ l.filter q, Q x) ↔ ∀ x ∈ l, Q x :=
-  forall_congr' fun _ => imp_congr_left (List.perm_append_comm.trans (List.filter_append_perm q l)).mem_iff
+  forall_congr' fun _ => imp_congr_left (filter_last_perm q l).mem_iff
 
 /-! ## It reads what the specification reads -/
-
-theorem filter_last_perm (q : Condition → Bool) (l : List Condition) : (l.filter (!q ·) ++ l.filter q).Perm l :=
-  List.perm_append_comm.trans (List.filter_append_perm q l)
 
 mutual
   theorem lastIn_eval (g : Graph) : ∀ (env : Env) (ms : List Match), evalMatches g env (lastIn p ms) = evalMatches g env ms

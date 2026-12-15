@@ -80,7 +80,7 @@ def Specification.purgeCtx (pcs : List PurgeCondition) (s : Specification) : Gra
 
 /-- **The specification with each match's purge conditions written first**,
 so that a cut has their states to hold for the match's other conditions
-(`guardTrips`). It reads what `s` reads (`purgeOrdered_reads`). -/
+(`guardTrips`). It reads what `s` reads (`lastBy_reads`). -/
 def Specification.purgeOrdered (pcs : List PurgeCondition) (s : Specification) : Specification :=
   s.lastBy fun u c => !c.isPurgeOn pcs u
 
