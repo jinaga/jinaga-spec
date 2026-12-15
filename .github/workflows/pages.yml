@@ -1,0 +1,58 @@
+name: pages
+
+# Builds the explainers in explainers/ on every pull request, and publishes
+# them to GitHub Pages when main changes.
+#
+# To activate: move this file to .github/workflows/pages.yml (a push that
+# creates a workflow file needs the `workflow` scope, which the session that
+# wrote it lacked), and in the repository settings set Pages > Source to
+# "GitHub Actions".
+on:
+  push:
+    branches: [main]
+    paths: ["explainers/**", ".github/workflows/pages.yml"]
+  pull_request:
+    paths: ["explainers/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out jinaga-spec
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Validate the card data
+        run: node explainers/validate.mjs
+
+      - name: Build the site
+        run: node explainers/build.mjs
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

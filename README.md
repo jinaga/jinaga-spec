@@ -4,6 +4,10 @@ A formal specification of Jinaga's specification language and the algorithms
 that transform it, with machine-checked proofs that they are correct, and
 conformance vectors that any implementation can run.
 
+Plain-language explainers, with step-through examples of each check, property
+and library error, are published at <https://jinaga.github.io/jinaga-spec/>
+(sources in [`explainers/`](explainers/)).
+
 Two algorithms are covered end to end:
 
 - **The split** (`splitBeforeFirstSuccessor`), which cuts an authorization rule

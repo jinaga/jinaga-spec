@@ -1,0 +1,188 @@
+[
+ {
+  "id": "fact",
+  "term": "fact",
+  "re": "facts?",
+  "def": "A record that never changes. Each fact points to the facts it was made from: a document points to its group."
+ },
+ {
+  "id": "predecessor",
+  "term": "predecessor and successor",
+  "re": "predecessors?|successors?",
+  "def": "A predecessor is a fact that a fact points to, such as a document's group. A successor is a fact that points back, such as a document's deletion."
+ },
+ {
+  "id": "given",
+  "term": "given",
+  "re": "givens?",
+  "def": "The fact a read starts from, such as a group. The client already holds it."
+ },
+ {
+  "id": "read",
+  "term": "read and specification",
+  "re": "reads?|specifications?",
+  "def": "A query. It starts at a given, walks to related facts through matches, and returns rows."
+ },
+ {
+  "id": "match",
+  "term": "match and unknown",
+  "re": "matches|match|unknowns?",
+  "def": "One step of a read: a new name for a fact, with conditions that tie it to facts already named. In `d: Document [ d->group: Group = g ]`, d is the unknown."
+ },
+ {
+  "id": "condition",
+  "term": "positive and negative condition",
+  "re": "(?:positive|negative|existential) conditions?",
+  "def": "A test on a match. A positive condition (E) needs a fact to exist. A negative condition (!E) needs there to be none, as in a document that is not deleted."
+ },
+ {
+  "id": "projection",
+  "term": "projection",
+  "re": "projections?",
+  "def": "What each row of the result returns, such as the document and its tag."
+ },
+ {
+  "id": "chain",
+  "term": "chain",
+  "re": "chains?",
+  "def": "A read in which each match joins the one before it by one path, and each match has at most one existential condition."
+ },
+ {
+  "id": "polar-chain",
+  "term": "polar chain",
+  "re": "polar chains?",
+  "def": "A chain that allows one positive and one negative condition on a match."
+ },
+ {
+  "id": "gate-chain",
+  "term": "gate chain",
+  "re": "gate chains?",
+  "def": "A chain that also allows a condition on a given, such as a group that is not frozen. The condition moves onto an added match, the gate, that sits between the given and the rest."
+ },
+ {
+  "id": "context-chain",
+  "term": "context chain",
+  "re": "context chains?",
+  "def": "A chain in which the first match of a level can also join the context: the givens or an enclosing unknown, as well as the match before it."
+ },
+ {
+  "id": "tier",
+  "term": "tier",
+  "re": "tiers?",
+  "def": "A level of expressiveness. The tiers are chain, polar chain, gate chain, context chain, several conditions and fork. Each tier accepts more reads than the one below and costs more to prove things about."
+ },
+ {
+  "id": "feed",
+  "term": "feed",
+  "re": "feeds?",
+  "def": "A sub-read that a client subscribes to. A read is cut into feeds, and the feeds together deliver the facts the client needs."
+ },
+ {
+  "id": "cut",
+  "term": "cut and cut G",
+  "re": "cut G|cut as written|dependent cut|cut",
+  "def": "The way a read is divided into feeds. jinaga.js cuts as written, in the order the matches appear. Cut G is the cut that production uses: it sends a fact that excludes a row, such as a deletion, only together with the grants that let the reader see that row."
+ },
+ {
+  "id": "replicator",
+  "term": "replicator and replica",
+  "re": "replicators?|replicas?",
+  "def": "The replicator is the server that holds the whole graph. A replica is a client store that holds only the facts the feeds delivered."
+ },
+ {
+  "id": "exclusion",
+  "term": "exclusion and excluding fact",
+  "re": "exclusions?|excluding facts?|excluded",
+  "def": "An exclusion removes a row from a read, as a deletion removes a document. The fact that does it is the excluding fact. An excluded entity is one whose exclusion stands."
+ },
+ {
+  "id": "witness",
+  "term": "witness",
+  "re": "witnesses|witness",
+  "def": "A fact that settles a condition. A deletion is the witness of the condition that a document is not deleted."
+ },
+ {
+  "id": "host",
+  "term": "host",
+  "re": "hosts?",
+  "def": "The match that a condition is written on. A grant gives access to its host."
+ },
+ {
+  "id": "grant",
+  "term": "grant",
+  "re": "grants?",
+  "def": "A match that gives the reader access to another match, such as a membership that gives access to a document. A grant travels with what it grants: a client receives a document's deletion only if its membership lets it see the document."
+ },
+ {
+  "id": "restoring-feed",
+  "term": "restoring feed",
+  "re": "restoring feeds?",
+  "def": "A feed that sends the fact that undoes an exclusion, such as a restore that undoes a deletion."
+ },
+ {
+  "id": "withhold",
+  "term": "withhold and defer",
+  "re": "withh[eo]ld(?:s|ing)?|deferred|deferral",
+  "def": "To not send a fact because the reader may not see it. Facts of an excluded entity are deferred until the exclusion is cancelled."
+ },
+ {
+  "id": "monotone-cover",
+  "term": "monotone cover",
+  "re": "monotone cover",
+  "def": "Facts delivered earlier, together with facts delivered now, still cover the read. This is why a replica converges."
+ },
+ {
+  "id": "purge",
+  "term": "purge and trigger",
+  "re": "purged?|purges|triggers?",
+  "def": "A purge removes the facts that follow a purge condition's trigger and keeps the trigger. Cancelling an order purges it, and the cancellation is the trigger."
+ },
+ {
+  "id": "inverse",
+  "term": "inverse",
+  "re": "inverses?",
+  "def": "The read run backwards: from a new fact, it finds the rows that fact can add or remove. A result on screen is updated from it."
+ },
+ {
+  "id": "candidate",
+  "term": "candidate",
+  "re": "candidates?",
+  "def": "A row that a new fact may add or remove. The inverse finds candidates, and the read then rechecks each one."
+ },
+ {
+  "id": "bookmark",
+  "term": "bookmark",
+  "re": "bookmarks?",
+  "def": "A replica's position in a feed's log. The next page starts after it."
+ },
+ {
+  "id": "canonical",
+  "term": "canonical form and skeleton",
+  "re": "canonical forms?|canonical|skeletons?",
+  "def": "A normal form of a read that does not depend on the order it was written in. Two writings with the same form share one feed identity."
+ },
+ {
+  "id": "product",
+  "term": "product feed",
+  "re": "product feeds?|products?",
+  "def": "A feed whose matches are not joined to each other, so every pairing of rows appears: every document with every tag."
+ },
+ {
+  "id": "connected",
+  "term": "joined and connected",
+  "re": "joined|connected",
+  "def": "A match is joined when a path condition ties it to another match. A read is connected when every match is tied to a given through joins."
+ },
+ {
+  "id": "split",
+  "term": "split",
+  "re": "splits?|head and tail|head|tail",
+  "def": "Cutting a read into a head that runs in memory and a tail that runs in the store."
+ },
+ {
+  "id": "vector",
+  "term": "vector and port",
+  "re": "vectors?|ports?",
+  "def": "A vector is a test case with a specification, a graph and the expected result. The port is the reference implementation in TypeScript that runs the vectors."
+ }
+]

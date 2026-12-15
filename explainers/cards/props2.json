@@ -1,0 +1,2347 @@
+[
+ {
+  "id": "withhold-revoked-membership",
+  "kind": "property",
+  "title": "Feeds that pass the check withhold a document whose only membership is revoked",
+  "say": "A read asks for the documents of a company's projects, joined to the user's membership of the project unless that membership is revoked. The user's only membership is revoked, so no row of the read reaches the document. The feeds send the project, the membership and the revocation, which the client needs to see that the membership is revoked, and they hold the document back. The proof shows this for every feed set that passes the withhold check, not only here.",
+  "spec": {
+   "label": "Documents of a company's projects, through a membership not revoked",
+   "lines": [
+    [
+     "(c: Company, u: User) {"
+    ],
+    [
+     "    p: Project ["
+    ],
+    [
+     "        p->company: Company = c"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->project: Project = p"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    m: Membership ["
+    ],
+    [
+     "        m->project: Project = p"
+    ],
+    [
+     "        m->user: User = u"
+    ],
+    [
+     "        !E {",
+     "hl"
+    ],
+    [
+     "            x: Revoked [",
+     "hl"
+    ],
+    [
+     "                x->membership: Membership = m",
+     "hl"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/withhold-product-revoked-membership",
+   "theorem": "withholdsP_of_checks, withholdPChecks, grantFeeds",
+   "note": "Delivered facts at each step were computed by running the reference port's proven feeds on each prefix of the vector graph. What the query shows was taken from the vector (its results are empty); the withhold check passes on this vector. The jinaga.js feed builder, run the same way, sends the document at the last step."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Company 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "User 1",
+    "at": 2,
+    "given": true
+   },
+   {
+    "id": 2,
+    "t": "Project 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Membership 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Revoked 4",
+    "at": 5
+   },
+   {
+    "id": 5,
+    "t": "Document 5",
+    "at": 6
+   }
+  ],
+  "edges": [
+   [
+    2,
+    0
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    3,
+    1
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    5,
+    2
+   ]
+  ],
+  "lanes": [
+   "Proven feeds"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The company.</b> The client already holds it: it is a given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The user.</b> The client holds it too.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A project is created.</b> No document or membership exists yet, so nothing needs to be sent.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The user becomes a member of the project.</b> No document exists, so nothing is needed yet.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not needed yet"
+      },
+      "3": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The membership is revoked.</b> The feed that excludes revoked memberships sends the project, the membership and the revocation, so the client can tell the membership is revoked.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A document is written in the project.</b> It is read only through a row whose membership is not revoked. The only membership is revoked, so the document is withheld.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "5": {
+       "k": "held",
+       "l": "withheld: membership revoked"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Revoked membership withholds document"
+ },
+ {
+  "id": "page-is-local",
+  "kind": "property",
+  "title": "A replica holding only the delivered facts gets the same results from each feed as the replicator",
+  "say": "A user reads a company's projects that the user is a member of, and their documents. The replicator holds two projects, but only project 4 has a membership for the user. The feeds deliver project 4, the membership and document 6, and nothing about project 2. The replica, holding just those and the givens, runs each feed on its own graph and gets the same solutions as the replicator at every step.",
+  "spec": {
+   "label": "Projects the user is a member of, and their documents",
+   "lines": [
+    [
+     "(c: Company, u: User) {"
+    ],
+    [
+     "    p: Project ["
+    ],
+    [
+     "        p->company: Company = c"
+    ],
+    [
+     "        E {",
+     "hl"
+    ],
+    [
+     "            m: Membership [",
+     "hl"
+    ],
+    [
+     "                m->project: Project = p",
+     "hl"
+    ],
+    [
+     "                m->user: User = u",
+     "hl"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->project: Project = p"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/withhold-project-without-membership",
+   "theorem": "grantFeeds_local",
+   "note": "Computed by running the reference port: at each prefix of the graph the proven feeds deliver a set of facts, the replica is those facts, their predecessors and the givens, and every feed was evaluated on both graphs. They agreed at all seven steps, and so did the read's rows."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Company 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "User 1",
+    "at": 2,
+    "given": true
+   },
+   {
+    "id": 2,
+    "t": "Project 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Document 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Project 4",
+    "at": 5
+   },
+   {
+    "id": 5,
+    "t": "Membership 5",
+    "at": 6
+   },
+   {
+    "id": 6,
+    "t": "Document 6",
+    "at": 7
+   }
+  ],
+  "edges": [
+   [
+    2,
+    0
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    4,
+    0
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    5,
+    1
+   ],
+   [
+    6,
+    4
+   ]
+  ],
+  "lanes": [
+   "Replicator",
+   "Replica"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The company.</b> Both the replicator and the replica hold it: it is a given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The user.</b> A given too.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Project 2 is created.</b> The replicator holds it. The user has no membership, so no feed sends it and the replica does not hold it.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "holds"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 3 is written in project 2.</b> The replicator holds it. The replica does not. Both find no rows.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "3": {
+       "k": "sent",
+       "l": "holds"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not delivered"
+      },
+      "3": {
+       "k": "held",
+       "l": "not delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Project 4 is created.</b> Held by the replicator only. Still no row.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "3": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "4": {
+       "k": "sent",
+       "l": "holds"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not delivered"
+      },
+      "3": {
+       "k": "held",
+       "l": "not delivered"
+      },
+      "4": {
+       "k": "held",
+       "l": "not delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The user becomes a member of project 4.</b> The feeds are joined, so nothing is sent until the project's document arrives. Both find no rows.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "3": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "4": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "5": {
+       "k": "sent",
+       "l": "holds"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not delivered"
+      },
+      "3": {
+       "k": "held",
+       "l": "not delivered"
+      },
+      "4": {
+       "k": "held",
+       "l": "not delivered"
+      },
+      "5": {
+       "k": "held",
+       "l": "not delivered"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 6 is written in project 4.</b> The feeds now send project 4, the membership and document 6. The replica holds them and finds the row the replicator finds, document 6. It never received project 2 or document 3.",
+    "shows": [
+     "Document 6"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "3": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "4": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "5": {
+       "k": "sent",
+       "l": "holds"
+      },
+      "6": {
+       "k": "sent",
+       "l": "holds"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not delivered"
+      },
+      "3": {
+       "k": "held",
+       "l": "not delivered"
+      },
+      "4": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "5": {
+       "k": "sent",
+       "l": "delivered"
+      },
+      "6": {
+       "k": "sent",
+       "l": "delivered"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Replica agrees with replicator"
+ },
+ {
+  "id": "feeds-canonical-duplicate-free",
+  "kind": "property",
+  "title": "A condition written twice gives the same feeds as written once, and no feed uses a label twice",
+  "say": "A read asks for a group's documents unless deleted, and the deletion condition is written twice, with the labels x and y. Written once, the read means the same. Both writings give two feeds with the same identities. Neither feed uses a label twice, so the twice-written condition does not add a feed of its own. A client and a server that write the read differently still ask for, and serve, the same feeds.",
+  "spec": {
+   "label": "The deletion condition written twice",
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            x: Deleted ["
+    ],
+    [
+     "                x->document: Document = d"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "        !E {",
+     "hl"
+    ],
+    [
+     "            y: Deleted [",
+     "hl"
+    ],
+    [
+     "                y->document: Document = d",
+     "hl"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/repeated-negative-condition",
+   "theorem": "grantFeeds_canonical, grantFeeds_nodup",
+   "note": "Computed by running the reference port on both writings (the vector's text and its rewritten text): each gives two feeds with equal identities (a hash of the feed, computed with stand-in start facts) and equal delivered facts at every step. The theorems prove each feed is canonical and uses each label once; that the two writings give equal identities is checked here and by the vector, not stated by these theorems."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Group 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Document 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Document 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Deleted 3",
+    "at": 4
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    3,
+    1
+   ]
+  ],
+  "lanes": [
+   "Condition written twice",
+   "Condition written once"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The group.</b> The client holds it: it is a given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 1 is written.</b> Both writings give feeds that send it.",
+    "shows": [
+     "Document 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 2 is written.</b> Sent by both.",
+    "shows": [
+     "Document 1",
+     "Document 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 1 is deleted.</b> Both writings send the deletion. The query shows only document 2.",
+    "shows": [
+     "Document 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Repeated condition, same feeds"
+ },
+ {
+  "id": "rule-shares-read-feed-serves-it",
+  "kind": "property",
+  "title": "A subscription to a feed that a rule shares is served or refused by that rule, never answered as a bad request",
+  "say": "A user subscribes to a group's documents. A rule shares that read with the group's current members. The user is a member, so the subscription is served. When the membership is removed the same stream answers 403, and when the removal is undone it serves the page again. At no step is the feed answered as malformed, because the rule's own feeds cover the read.",
+  "spec": {
+   "label": "The feed, and the rule that shares it",
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "}"
+    ],
+    [
+     "Rule: the document feed is shared with the group's current members",
+     "dim"
+    ],
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    m: Member ["
+    ],
+    [
+     "        m->group: Group = g"
+    ],
+    [
+     "        !E {",
+     "hl"
+    ],
+    [
+     "            r: Removal [",
+     "hl"
+    ],
+    [
+     "                r->member: Member = m",
+     "hl"
+    ],
+    [
+     "                !E {",
+     "hl"
+    ],
+    [
+     "                    s: Restore [",
+     "hl"
+    ],
+    [
+     "                        s->removal: Removal = r",
+     "hl"
+    ],
+    [
+     "                    ]",
+     "hl"
+    ],
+    [
+     "                }",
+     "hl"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    u: Jinaga.User ["
+    ],
+    [
+     "        u = m->user: Jinaga.User"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feed-stream/membership-removed",
+   "theorem": "Rule.grantShares_read, Replicator.feed_of_bound",
+   "note": "The answers (200, 403, 200) are the vector's expected answers; the reference port's stream runner reproduces all twelve feed-stream vectors. Facts of other users and groups in the vector were left out of the picture. The theorems prove the feed is never answered 400 and that the rule's feeds cover it; the 403 and 200 come from the rule's user query, shown by this vector rather than proved here."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 1,
+    "t": "Group 1",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 102,
+    "t": "User 102",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 10,
+    "t": "Document 10",
+    "at": 2
+   },
+   {
+    "id": 45,
+    "t": "Member 45",
+    "at": 3
+   },
+   {
+    "id": 46,
+    "t": "Removal 46",
+    "at": 5
+   },
+   {
+    "id": 47,
+    "t": "Restore 47",
+    "at": 6
+   }
+  ],
+  "edges": [
+   [
+    10,
+    1
+   ],
+   [
+    45,
+    1
+   ],
+   [
+    45,
+    102
+   ],
+   [
+    46,
+    45
+   ],
+   [
+    47,
+    46
+   ]
+  ],
+  "lanes": [
+   "Eve's feed stream"
+  ],
+  "steps": [
+   {
+    "cap": "<b>A group and a user.</b> The client already holds the group; the user is a reader.",
+    "shows": [],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "102": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A document is written in the group.</b> Nobody has subscribed to the feed yet.",
+    "shows": [],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "102": {
+       "k": "given",
+       "l": "given"
+      },
+      "10": {
+       "k": "held",
+       "l": "no subscription yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The user joins the group as a member.</b> Still no subscription.",
+    "shows": [],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "102": {
+       "k": "given",
+       "l": "given"
+      },
+      "10": {
+       "k": "held",
+       "l": "no subscription yet"
+      },
+      "45": {
+       "k": "held",
+       "l": "wakes the stream"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The user subscribes to the feed.</b> The rule's feeds cover this read, so the endpoint does not answer 400 (bad request). The rule shares the read and names the user as a member: answer 200, with the document.",
+    "shows": [
+     "Document 10"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "102": {
+       "k": "given",
+       "l": "given"
+      },
+      "10": {
+       "k": "sent",
+       "l": "sent: 200"
+      },
+      "45": {
+       "k": "held",
+       "l": "wakes the stream"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The membership is removed.</b> The rule no longer names the user. The stream wakes and the answer is 403: the endpoint refuses, it does not report a bad request.",
+    "shows": [],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "102": {
+       "k": "given",
+       "l": "given"
+      },
+      "10": {
+       "k": "held",
+       "l": "refused: 403"
+      },
+      "45": {
+       "k": "held",
+       "l": "wakes the stream"
+      },
+      "46": {
+       "k": "held",
+       "l": "wakes the stream"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The removal is undone.</b> The rule names the user again, the stream wakes and serves the document.",
+    "shows": [
+     "Document 10"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "102": {
+       "k": "given",
+       "l": "given"
+      },
+      "10": {
+       "k": "sent",
+       "l": "sent: 200"
+      },
+      "45": {
+       "k": "held",
+       "l": "wakes the stream"
+      },
+      "46": {
+       "k": "held",
+       "l": "wakes the stream"
+      },
+      "47": {
+       "k": "held",
+       "l": "wakes the stream"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Shared feed never a bad request"
+ },
+ {
+  "id": "placement-keeps-results",
+  "kind": "property",
+  "title": "Moving a condition on a given out of a match leaves the rows of the read unchanged",
+  "say": "A read asks for a project's tasks unless done, and unless the sprint is frozen, given a plan for the project in the sprint. The freeze names only the sprint, which is a given, so the freeze condition can move out of the task's match onto a separate match on the sprint. The read means the same in both forms. At every step the form as written and the form with the condition moved read the same rows and the same facts.",
+  "spec": {
+   "label": "Tasks unless done, unless the sprint is frozen",
+   "lines": [
+    [
+     "(p: Project, s: Sprint) {"
+    ],
+    [
+     "    l: Plan ["
+    ],
+    [
+     "        l->project: Project = p"
+    ],
+    [
+     "        l->sprint: Sprint = s"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    t: Task ["
+    ],
+    [
+     "        t->project: Project = p"
+    ],
+    [
+     "        !E {",
+     "hl"
+    ],
+    [
+     "            f: Freeze [",
+     "hl"
+    ],
+    [
+     "                f->sprint: Sprint = s",
+     "hl"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }",
+     "hl"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            d: Done ["
+    ],
+    [
+     "                d->task: Task = t"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => t"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/dependent-unestablished-writing",
+   "theorem": "placeGivens_reads, Replicator.placeGivens_readsOf",
+   "note": "Computed by running the reference port: its rewrite that moves conditions onto the givens on the vector's specification, then the read's evaluator on both forms at every prefix of the graph. No freeze is ever written in this graph, so the moved condition never excludes anything here; the card shows equal rows and equal facts, not the condition acting."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Project 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Sprint 1",
+    "at": 2,
+    "given": true
+   },
+   {
+    "id": 2,
+    "t": "Plan 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Task 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Done 4",
+    "at": 5
+   },
+   {
+    "id": 5,
+    "t": "Task 5",
+    "at": 6
+   }
+  ],
+  "edges": [
+   [
+    2,
+    0
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    0
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    5,
+    0
+   ]
+  ],
+  "lanes": [
+   "Read as written",
+   "Condition moved onto the given"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The project.</b> A given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>The sprint.</b> A given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>A plan for the project in the sprint.</b> No task yet, so no row.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not in a row"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not in a row"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Task 3 is created.</b> Both forms read it: the plan, the task, and no freeze or completion on it.",
+    "shows": [
+     "Task 3"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "read"
+      },
+      "3": {
+       "k": "sent",
+       "l": "read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "read"
+      },
+      "3": {
+       "k": "sent",
+       "l": "read"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Task 3 is completed.</b> Both forms drop it, and no row remains.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not in a row"
+      },
+      "3": {
+       "k": "held",
+       "l": "not in a row"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in a row"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "held",
+       "l": "not in a row"
+      },
+      "3": {
+       "k": "held",
+       "l": "not in a row"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in a row"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Task 5 is created.</b> Both forms read it and give the same row.",
+    "shows": [
+     "Task 5"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "read"
+      },
+      "3": {
+       "k": "held",
+       "l": "not in a row"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in a row"
+      },
+      "5": {
+       "k": "sent",
+       "l": "read"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "given",
+       "l": "given"
+      },
+      "2": {
+       "k": "sent",
+       "l": "read"
+      },
+      "3": {
+       "k": "held",
+       "l": "not in a row"
+      },
+      "4": {
+       "k": "held",
+       "l": "not in a row"
+      },
+      "5": {
+       "k": "sent",
+       "l": "read"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Condition moved onto a given"
+ },
+ {
+  "id": "tier-feeds-joined-and-cover",
+  "kind": "property",
+  "title": "Each feed joins its excluding fact to its document, and a replica holding the feeds reads the read's rows, in either writing",
+  "say": "A read asks for a group's documents unless archived and unless deleted. Cut as written, each feed joins its excluding fact to the document it excludes, so none pairs every document with every deletion. The conditions can be written before the group path or after it. In both writings the feeds send the same facts at each step, and a client holding only those facts reads the rows the server reads.",
+  "spec": {
+   "label": "Documents unless archived and unless deleted",
+   "lines": [
+    [
+     "(g: Group) {"
+    ],
+    [
+     "    d: Document ["
+    ],
+    [
+     "        d->group: Group = g"
+    ],
+    [
+     "        !E {",
+     "hl"
+    ],
+    [
+     "            y: Archived [",
+     "hl"
+    ],
+    [
+     "                y->document: Document = d",
+     "hl"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }",
+     "hl"
+    ],
+    [
+     "        !E {",
+     "hl"
+    ],
+    [
+     "            x: Deleted [",
+     "hl"
+    ],
+    [
+     "                x->document: Document = d",
+     "hl"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => d"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "feeds/archived-or-deleted",
+   "theorem": "tierBy_linked, tierBy_cover",
+   "note": "Computed by running the reference port's feed builder on the vector's text and on its first reordering (conditions before the path); each of the 3 feeds was checked to be joined and the read was checked to be in the tier. Delivered facts, the replica's rows and the replicator's rows agreed at every step. The vector's other two reorderings and the chain, polar chain and context chain vectors (which have no graphs) were not run."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Group 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Document 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Document 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Document 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Deleted 4",
+    "at": 5
+   },
+   {
+    "id": 5,
+    "t": "Archived 5",
+    "at": 6
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    3,
+    0
+   ],
+   [
+    4,
+    1
+   ],
+   [
+    5,
+    2
+   ]
+  ],
+  "lanes": [
+   "Feeds as written",
+   "Conditions written first"
+  ],
+  "steps": [
+   {
+    "cap": "<b>The group.</b> The client holds it: it is a given.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 1 is written.</b> The feed of documents sends it.",
+    "shows": [
+     "Document 1"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 2 is written.</b> Sent.",
+    "shows": [
+     "Document 1",
+     "Document 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 3 is written.</b> Sent.",
+    "shows": [
+     "Document 1",
+     "Document 2",
+     "Document 3"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 1 is deleted.</b> The feed that joins each deletion to its document sends the deletion. The client's own read drops document 1.",
+    "shows": [
+     "Document 2",
+     "Document 3"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 2 is archived.</b> The archive feed sends it. The replica reads only document 3, as the replicator does.",
+    "shows": [
+     "Document 3"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "5": {
+       "k": "sent",
+       "l": "sent"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": "given"
+      },
+      "1": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "2": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "3": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "4": {
+       "k": "sent",
+       "l": "sent"
+      },
+      "5": {
+       "k": "sent",
+       "l": "sent"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Joined feeds, either writing"
+ },
+ {
+  "id": "pipelines-ignore-arrival-order",
+  "kind": "property",
+  "title": "A pipeline gives the same output when the same rows arrive in a different order",
+  "say": "Rows of a table arrive as additions and one removal, and a pipeline groups them by category and gives each group its total and count. One order applies the operations as listed. The other applies them shuffled, with the removal still after the addition it removes. Midway the two outputs differ, since different rows have arrived. After the last operation both orders leave the input holding the same rows, and the output is the same.",
+  "spec": {
+   "label": "Pipeline from the vector: group by category, then total and count",
+   "lines": [
+    [
+     "createPipeline(root: rows { cat: string, v: number })"
+    ],
+    [
+     "  .groupBy(cat) as groups",
+     "hl"
+    ],
+    [
+     "  .sum(rows.v) as total",
+     "hl"
+    ],
+    [
+     "  .count(rows) as n",
+     "hl"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "cascade/group-sum-count",
+   "theorem": "ops_order_independent, tiers_order_independent (Proofs/Cascade)",
+   "note": "The two orders are the vector's first and second. The outputs at each step were derived by hand from the operations (sum and count of the rows each category holds), not by running the pipeline library, and the final output matches the vector's expected output. The theorem applies to operation lists that each leave the input holding the same rows."
+  },
+  "provenance": {
+   "frames": "derived"
+  },
+  "nodes": [
+   {
+    "id": 1,
+    "t": "Add 1 a:5",
+    "at": 1
+   },
+   {
+    "id": 2,
+    "t": "Add 2 a:3",
+    "at": 1
+   },
+   {
+    "id": 3,
+    "t": "Add 3 b:7",
+    "at": 1
+   },
+   {
+    "id": 4,
+    "t": "Remove 1",
+    "at": 1
+   },
+   {
+    "id": 5,
+    "t": "Add 4 b:1",
+    "at": 1
+   }
+  ],
+  "edges": [
+   [
+    4,
+    1
+   ]
+  ],
+  "lanes": [
+   "Order A (as listed)",
+   "Order B (shuffled)"
+  ],
+  "steps": [
+   {
+    "cap": "<b>1 of 5 operations applied in each order.</b> Order A's output: a: total 5, n 1. Order B's output: b: total 7, n 1.",
+    "shows": [
+     "a: total 5, n 1"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "2": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "3": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "4": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "5": {
+       "k": "held",
+       "l": "not applied yet"
+      }
+     },
+     {
+      "1": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "2": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "3": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "4": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "5": {
+       "k": "held",
+       "l": "not applied yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>2 of 5 operations applied in each order.</b> Order A's output: a: total 8, n 2. Order B's output: b: total 8, n 2.",
+    "shows": [
+     "a: total 8, n 2"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "2": {
+       "k": "sent",
+       "l": "applied #2"
+      },
+      "3": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "4": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "5": {
+       "k": "held",
+       "l": "not applied yet"
+      }
+     },
+     {
+      "1": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "2": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "3": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "4": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "5": {
+       "k": "sent",
+       "l": "applied #2"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>3 of 5 operations applied in each order.</b> Order A's output: a: total 8, n 2; b: total 7, n 1. Order B's output: a: total 5, n 1; b: total 8, n 2.",
+    "shows": [
+     "a: total 8, n 2",
+     "b: total 7, n 1"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "2": {
+       "k": "sent",
+       "l": "applied #2"
+      },
+      "3": {
+       "k": "sent",
+       "l": "applied #3"
+      },
+      "4": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "5": {
+       "k": "held",
+       "l": "not applied yet"
+      }
+     },
+     {
+      "1": {
+       "k": "sent",
+       "l": "applied #3"
+      },
+      "2": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "3": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "4": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "5": {
+       "k": "sent",
+       "l": "applied #2"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>4 of 5 operations applied in each order.</b> Order A's output: a: total 3, n 1; b: total 7, n 1. Order B's output: a: total 8, n 2; b: total 8, n 2.",
+    "shows": [
+     "a: total 3, n 1",
+     "b: total 7, n 1"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "2": {
+       "k": "sent",
+       "l": "applied #2"
+      },
+      "3": {
+       "k": "sent",
+       "l": "applied #3"
+      },
+      "4": {
+       "k": "sent",
+       "l": "applied #4"
+      },
+      "5": {
+       "k": "held",
+       "l": "not applied yet"
+      }
+     },
+     {
+      "1": {
+       "k": "sent",
+       "l": "applied #3"
+      },
+      "2": {
+       "k": "sent",
+       "l": "applied #4"
+      },
+      "3": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "4": {
+       "k": "held",
+       "l": "not applied yet"
+      },
+      "5": {
+       "k": "sent",
+       "l": "applied #2"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>5 of 5 operations applied in each order.</b> Order A's output: a: total 3, n 1; b: total 8, n 2. Order B's output: a: total 3, n 1; b: total 8, n 2. The two orders end with the same output.",
+    "shows": [
+     "a: total 3, n 1",
+     "b: total 8, n 2"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "2": {
+       "k": "sent",
+       "l": "applied #2"
+      },
+      "3": {
+       "k": "sent",
+       "l": "applied #3"
+      },
+      "4": {
+       "k": "sent",
+       "l": "applied #4"
+      },
+      "5": {
+       "k": "sent",
+       "l": "applied #5"
+      }
+     },
+     {
+      "1": {
+       "k": "sent",
+       "l": "applied #3"
+      },
+      "2": {
+       "k": "sent",
+       "l": "applied #4"
+      },
+      "3": {
+       "k": "sent",
+       "l": "applied #1"
+      },
+      "4": {
+       "k": "sent",
+       "l": "applied #5"
+      },
+      "5": {
+       "k": "sent",
+       "l": "applied #2"
+      }
+     }
+    ]
+   }
+  ],
+  "short": "Same output in any order"
+ }
+]

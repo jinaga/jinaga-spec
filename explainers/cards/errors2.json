@@ -1,0 +1,1972 @@
+[
+ {
+  "id": "error-child-specification-unchecked",
+  "kind": "error",
+  "title": "A child specification that reuses its parent's given name passed the validity check",
+  "say": "A root's items are listed, and each item's notes are fetched by a child specification. Here the child names its note p1, the same name as the root's given, so the name is ambiguous. Before the fix, the library's validity check passed it and only the text parser noticed, so a specification built as an object skipped the rule.",
+  "spec": {
+   "label": "Child reuses the given p1",
+   "lines": [
+    [
+     "(p1: Root) {"
+    ],
+    [
+     "    u1: Item ["
+    ],
+    [
+     "        u1->root: Root = p1"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    notes = {"
+    ],
+    [
+     "        p1: Note [",
+     "bad"
+    ],
+    [
+     "            p1->item: Item = u1"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => p1"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "well-formed/child-redeclares-a-given",
+   "theorem": "isWellFormedDeep_iff, feeds_cover, feeds_defer",
+   "note": "Behaviour before the fix is quoted from the issue, since the checkout is past the fix. On the current checkout, wellFormedErrors on the vector's object answers The name 'p1' has already been used, run with the conformance probe's wellformed script logic. The feed theorems assume every descendant specification is valid."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "experience": "badspec",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 428,
+   "status": "closed",
+   "fix": "#431"
+  },
+  "fail": {
+   "tag": "jinaga.js before #431",
+   "lines": [
+    [
+     "(p1: Root) {"
+    ],
+    [
+     "    u1: Item ["
+    ],
+    [
+     "        u1->root: Root = p1"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    notes = {"
+    ],
+    [
+     "        p1: Note [",
+     "bad"
+    ],
+    [
+     "            p1->item: Item = u1"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => p1"
+    ],
+    [
+     "}"
+    ]
+   ],
+   "why": "The check looked only at the top-level matches, so the child's note reused the given's name and the object passed."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "(p1: Root) {"
+    ],
+    [
+     "    u1: Item ["
+    ],
+    [
+     "        u1->root: Root = p1"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    notes = {"
+    ],
+    [
+     "        n: Note [",
+     "hl"
+    ],
+    [
+     "            n->item: Item = u1"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => n"
+    ],
+    [
+     "}"
+    ]
+   ],
+   "diff": "The child names its note n, so no name is declared twice. The proven check covers every descendant specification, and jinaga.js now does too."
+  },
+  "short": "Child reuses a given's name"
+ },
+ {
+  "id": "error-existential-must-join-its-unknown",
+  "kind": "error",
+  "title": "The parser refused a condition that does not join its own match, so printed specifications could not be read back",
+  "say": "An item is shown while its root has no lock. The lock condition joins the root, not the item. Every other part of the library handled this specification and printed it faithfully, but the parser refused the printed text. A rule of this shape could not be written, and a replicator could not receive it as text.",
+  "spec": {
+   "label": "Item shown while its root has no lock",
+   "lines": [
+    [
+     "(r: Root) {"
+    ],
+    [
+     "    b: Item ["
+    ],
+    [
+     "        b->root: Root = r"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            a: Lock ["
+    ],
+    [
+     "                a->root: Root = r"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => b"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": null,
+   "theorem": "WellFormed, isWellFormed_iff",
+   "note": "The refusal message is quoted from the issue, since the checkout is past the fix (#453). On the current checkout parseSpecification accepts the text and describeSpecification prints it unchanged, which was run on the current checkout. The proven validity definition never required the condition to join its unknown."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "experience": "badspec",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 434,
+   "status": "closed",
+   "fix": "#453"
+  },
+  "fail": {
+   "tag": "jinaga.js before #453",
+   "lines": [
+    [
+     "(r: Root) {"
+    ],
+    [
+     "    b: Item ["
+    ],
+    [
+     "        b->root: Root = r"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            a: Lock ["
+    ],
+    [
+     "                a->root: Root = r"
+    ],
+    [
+     "            ]",
+     "bad"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => b"
+    ]
+   ],
+   "why": "The parser threw because the condition's match joins only the given r, though every other function accepted it."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "(r: Root) {"
+    ],
+    [
+     "    b: Item ["
+    ],
+    [
+     "        b->root: Root = r"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            a: Lock ["
+    ],
+    [
+     "                a->root: Root = r"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => b"
+    ]
+   ],
+   "diff": "Same text: the proven definition accepts a condition that joins only a given, and jinaga.js now does too."
+  },
+  "short": "Parser refuses a printed condition"
+ },
+ {
+  "id": "error-parser-accepts-disconnected",
+  "kind": "error",
+  "title": "The parser accepted a specification whose two chains nothing joins, so a store would build every pairing",
+  "say": "The query asks for every employee of one office and every employee of another, with nothing relating the two lists. Run as written, the store pairs each employee of the first office with each of the second. A replica that parsed this text from outside handed it straight to its store. The independent parts belong in child specifications.",
+  "spec": {
+   "label": "Two chains, no join",
+   "lines": [
+    [
+     "(o1: Office, o2: Office) {"
+    ],
+    [
+     "    e1: Employee [",
+     "hl"
+    ],
+    [
+     "        e1->office: Office = o1"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    e2: Employee [",
+     "hl"
+    ],
+    [
+     "        e2->office: Office = o2"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    a = e1"
+    ],
+    [
+     "    b = e2"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": null,
+   "theorem": "isConnectedDeep, Connected.lean",
+   "note": "Behaviour before the fix is quoted from the issue, since the checkout is past #442. The current parser, run for this card, throws DisconnectedSpecificationError on this text and accepts the child-specification writing. The port's isConnectedDeep on the object answers false."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "experience": "badspec",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 436,
+   "status": "closed",
+   "fix": "#442"
+  },
+  "fail": {
+   "tag": "jinaga.js before #442",
+   "lines": [
+    [
+     "(o1: Office, o2: Office) {"
+    ],
+    [
+     "    e1: Employee [",
+     "hl"
+    ],
+    [
+     "        e1->office: Office = o1"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    e2: Employee [",
+     "hl"
+    ],
+    [
+     "        e2->office: Office = o2"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    a = e1"
+    ],
+    [
+     "    b = e2"
+    ],
+    [
+     "}"
+    ]
+   ],
+   "why": "The parser returned it, so a store built every pairing of the two employee sets."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "(o1: Office, o2: Office) { } => {"
+    ],
+    [
+     "    a = {",
+     "hl"
+    ],
+    [
+     "        e1: Employee ["
+    ],
+    [
+     "            e1->office: Office = o1"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => e1"
+    ],
+    [
+     "    b = {"
+    ],
+    [
+     "        e2: Employee [",
+     "hl"
+    ],
+    [
+     "            e2->office: Office = o2"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => e2"
+    ],
+    [
+     "}"
+    ]
+   ],
+   "diff": "Each chain moves into its own child specification under a root with no matches, so every match is joined to its chain."
+  },
+  "short": "Parser accepts two unjoined chains"
+ },
+ {
+  "id": "error-locale-component-order",
+  "kind": "error",
+  "title": "The same specification printed in a different order on two replicas, so it got two hashes",
+  "say": "A specification names four components. One replica sorts the names by its language's rules for text, another by character code. They print the same specification in two orders, and the printed text is what gets hashed and used as a bookmark key. One meaning gets two identities.",
+  "spec": {
+   "label": "Four components with names differing in case",
+   "lines": [
+    [
+     "(user: Jinaga.User) { } => {"
+    ],
+    [
+     "    username = user.publicKey",
+     "hl"
+    ],
+    [
+     "    userName = user.publicKey",
+     "hl"
+    ],
+    [
+     "    Zone = user.publicKey",
+     "hl"
+    ],
+    [
+     "    alpha = user.publicKey",
+     "hl"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": null,
+   "theorem": "Describe.lean sorts by String.le (code point)",
+   "note": "Both orders were computed in Node: localeCompare gives alpha username userName Zone, a character-code comparison gives Zone alpha userName username, and the current jinaga.js prints the second. The earlier printer's behaviour is quoted from the issue. Locale order can differ between hosts."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "experience": "identity",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 438,
+   "status": "closed",
+   "fix": "#440"
+  },
+  "fail": {
+   "tag": "jinaga.js before #440",
+   "lines": [
+    [
+     "components, in order printed:"
+    ],
+    [
+     "alpha  username  userName  Zone",
+     "bad"
+    ]
+   ],
+   "why": "localeCompare follows the host's collation, so the text and its hash depend on which replica prints it."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "components, in order printed:"
+    ],
+    [
+     "Zone  alpha  userName  username",
+     "hl"
+    ]
+   ],
+   "diff": "Character-code order, which jinaga.net and the spec's printer use and which jinaga.js prints now."
+  },
+  "short": "Same specification, two hashes"
+ },
+ {
+  "id": "error-given-condition-feeds",
+  "kind": "error",
+  "title": "A client following the feeds is never sent the Close that shuts the group",
+  "say": "Items of a group are shown unless the group has a Close fact. The condition is written on the given. jinaga.js builds its feeds without it, so no feed carries Close. When the group is closed, the client never learns of it and keeps receiving the group's items.",
+  "spec": {
+   "label": "Items of a group that is not closed",
+   "lines": [
+    [
+     "(g: Group ["
+    ],
+    [
+     "    !E {",
+     "hl"
+    ],
+    [
+     "        d: Close [",
+     "hl"
+    ],
+    [
+     "            d->group: Group = g",
+     "hl"
+    ],
+    [
+     "        ]",
+     "hl"
+    ],
+    [
+     "    }",
+     "hl"
+    ],
+    [
+     "]) {"
+    ],
+    [
+     "    a: Item ["
+    ],
+    [
+     "        a->group: Group = g"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => a"
+    ]
+   ]
+  },
+  "nodes": [
+   {
+    "id": 1,
+    "t": "Group 1",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 2,
+    "t": "Item 2",
+    "at": 2
+   },
+   {
+    "id": 3,
+    "t": "Close 3",
+    "at": 3
+   },
+   {
+    "id": 4,
+    "t": "Item 4",
+    "at": 4
+   }
+  ],
+  "edges": [
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    1
+   ],
+   [
+    4,
+    1
+   ]
+  ],
+  "lanes": [
+   "Proven feeds",
+   "jinaga.js"
+  ],
+  "steps": [
+   {
+    "cap": "The <b>group</b> exists. Nothing else has arrived.",
+    "shows": [],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": ""
+      }
+     },
+     {
+      "1": {
+       "k": "given",
+       "l": ""
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Item 2</b> arrives. Both lanes send it.",
+    "shows": [
+     "Item 2"
+    ],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": ""
+      },
+      "2": {
+       "k": "sent",
+       "l": ""
+      }
+     },
+     {
+      "1": {
+       "k": "given",
+       "l": ""
+      },
+      "2": {
+       "k": "sent",
+       "l": ""
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Close 3</b> arrives and the group shuts. The proven feeds send the Close and withhold the item. jinaga.js sends neither the Close nor a withdrawal.",
+    "shows": [],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": ""
+      },
+      "2": {
+       "k": "held",
+       "l": "withheld: group closed"
+      },
+      "3": {
+       "k": "sent",
+       "l": "closes the gate"
+      }
+     },
+     {
+      "1": {
+       "k": "given",
+       "l": ""
+      },
+      "2": {
+       "k": "leak",
+       "l": "sent while closed"
+      },
+      "3": {
+       "k": "miss",
+       "l": "never sent"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Item 4</b> arrives after the close. The proven feeds withhold it. jinaga.js sends it.",
+    "shows": [],
+    "lanes": [
+     {
+      "1": {
+       "k": "given",
+       "l": ""
+      },
+      "2": {
+       "k": "held",
+       "l": "withheld: group closed"
+      },
+      "3": {
+       "k": "sent",
+       "l": "closes the gate"
+      },
+      "4": {
+       "k": "held",
+       "l": "withheld: group closed"
+      }
+     },
+     {
+      "1": {
+       "k": "given",
+       "l": ""
+      },
+      "2": {
+       "k": "leak",
+       "l": "sent while closed"
+      },
+      "3": {
+       "k": "miss",
+       "l": "never sent"
+      },
+      "4": {
+       "k": "leak",
+       "l": "sent while closed"
+      }
+     }
+    ]
+   }
+  ],
+  "fine": {
+   "vector": "gate/given-condition",
+   "theorem": "gate_tier, gateGivenConditions (Gate.lean), feeds_cover",
+   "note": "The graph (group, item, close, item) was made for this card from the vector's specification. Delivered facts were computed by running the reference port and jinaga.js on each prefix of the graph. jinaga.js's feed builder, run on the specification with the condition moved onto a match, agrees with the proven lane. What the query shows was derived by hand."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "experience": "stale",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 449,
+   "status": "open"
+  },
+  "short": "Close never sent to the client"
+ },
+ {
+  "id": "error-invert-unused-given",
+  "kind": "error",
+  "title": "Inverting a specification with an unused given crashes with a bare Error",
+  "say": "A subscription names two givens, a root and a second item, but the query only reads the root's items. The library turns every given into a match when it inverts, and the unused one joins nothing. The inversion throws a plain Error, and the server's websocket handler runs it on specifications that clients send.",
+  "spec": {
+   "label": "p2 is never used",
+   "lines": [
+    [
+     "(p1: R, p2: A) {",
+     "bad"
+    ],
+    [
+     "    u: A ["
+    ],
+    [
+     "        u->r: R = p1"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u"
+    ]
+   ]
+  },
+  "fine": {
+   "vector": "inverse/unused-given",
+   "theorem": "usedGivens, invertSpecification (Inverse.lean), candidates_complete",
+   "note": "The inverse vector runner was run against jinaga.js, which reports that inverting threw: The labels with types [A] are not connected to the rest of the graph. The inverse shown on the right is the vector's expected inverse."
+  },
+  "provenance": {
+   "frames": "none"
+  },
+  "experience": "crash",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 450,
+   "status": "open"
+  },
+  "fail": {
+   "tag": "jinaga.js",
+   "lines": [
+    [
+     "(p1: R, p2: A) {",
+     "bad"
+    ],
+    [
+     "    u: A ["
+    ],
+    [
+     "        u->r: R = p1"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u"
+    ],
+    [
+     "throws Error: The labels with types [A]",
+     "bad"
+    ],
+    [
+     "are not connected to the rest of the graph",
+     "bad"
+    ]
+   ],
+   "why": "The unused given p2 becomes a match nothing connects, and the tree-pruning step throws instead of returning an inverse."
+  },
+  "pass": {
+   "tag": "Proven definition",
+   "lines": [
+    [
+     "(p1: R, p2: A, __f: A) {"
+    ],
+    [
+     "    u: A ["
+    ],
+    [
+     "        u = __f"
+    ],
+    [
+     "        u->r: R = p1",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => u"
+    ]
+   ],
+   "diff": "The inverse is built over the used givens and the arriving fact, so p2 stays a given and nothing is left unconnected."
+  },
+  "short": "Inverse crashes on an unused given"
+ },
+ {
+  "id": "error-feed-structure-differs",
+  "kind": "error",
+  "title": "jinaga.js builds different feeds from the proven ones, and they diverge while a deleted event is restored",
+  "say": "An event is shown with its name unless it was deleted and the delete was not restored. Both builders end up delivering the same facts. In between they differ: after the delete is restored, the proven feeds still send the event and the delete, and jinaga.js sends neither. The feed shapes differ too, and the distribution check compares shapes.",
+  "spec": {
+   "label": "Event with a name, unless deleted and not restored",
+   "lines": [
+    [
+     "(t: Tenant) {"
+    ],
+    [
+     "    e: Event ["
+    ],
+    [
+     "        e->tenant: Tenant = t"
+    ],
+    [
+     "        !E {"
+    ],
+    [
+     "            d: Delete ["
+    ],
+    [
+     "                d->event: Event = e"
+    ],
+    [
+     "                !E {",
+     "hl"
+    ],
+    [
+     "                    x: Restore [",
+     "hl"
+    ],
+    [
+     "                        x->delete: Delete = d",
+     "hl"
+    ],
+    [
+     "                    ]",
+     "hl"
+    ],
+    [
+     "                }",
+     "hl"
+    ],
+    [
+     "            ]"
+    ],
+    [
+     "        }"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    n: Name ["
+    ],
+    [
+     "        n->event: Event = e"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    event = e"
+    ],
+    [
+     "    name = n"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Tenant 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Event 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Delete 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Restore 3",
+    "at": 4
+   },
+   {
+    "id": 4,
+    "t": "Name 4",
+    "at": 5
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    4,
+    1
+   ]
+  ],
+  "lanes": [
+   "Proven feeds",
+   "jinaga.js"
+  ],
+  "steps": [
+   {
+    "cap": "The <b>tenant</b> exists.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Event 1</b> arrives. It has no name yet, so neither lane sends it.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Delete 2</b> arrives. Both lanes send the event and the delete, which are what lets a client see the exclusion.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "sent",
+       "l": ""
+      },
+      "2": {
+       "k": "sent",
+       "l": ""
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "sent",
+       "l": ""
+      },
+      "2": {
+       "k": "sent",
+       "l": ""
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Restore 3</b> arrives and undoes the delete. The proven feeds keep the event and the delete. jinaga.js sends neither.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "sent",
+       "l": ""
+      },
+      "2": {
+       "k": "sent",
+       "l": ""
+      },
+      "3": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "miss",
+       "l": "not sent"
+      },
+      "2": {
+       "k": "miss",
+       "l": "not sent"
+      },
+      "3": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Name 4</b> arrives. The row appears, and both lanes now send the same four facts.",
+    "shows": [
+     "Event 1 with Name 4"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "sent",
+       "l": ""
+      },
+      "2": {
+       "k": "sent",
+       "l": ""
+      },
+      "3": {
+       "k": "sent",
+       "l": ""
+      },
+      "4": {
+       "k": "sent",
+       "l": ""
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "sent",
+       "l": ""
+      },
+      "2": {
+       "k": "sent",
+       "l": ""
+      },
+      "3": {
+       "k": "sent",
+       "l": ""
+      },
+      "4": {
+       "k": "sent",
+       "l": ""
+      }
+     }
+    ]
+   }
+  ],
+  "fine": {
+   "vector": "feeds/not-exists-restored",
+   "theorem": "feeds_cover, feeds_defer, buildFeeds_feedShape",
+   "note": "Delivered facts were computed by running the reference port and jinaga.js on each prefix of the graph. What the query shows was derived by hand. jinaga.js's second feed carries a not-exists Restore filter on the delete, where the proven feed for the same facts has no filter. The issue does not claim a result is lost, and here the final sets are equal."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "experience": "identity",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 463,
+   "status": "open"
+  },
+  "short": "Feeds diverge during a restore"
+ },
+ {
+  "id": "error-inverse-misses-removal",
+  "kind": "error",
+  "title": "A subscriber is never told that a task was finished and its row should disappear",
+  "say": "A screen lists open tasks beside the root's notes. When a task is marked done, its row should go. The server's websocket handler registers jinaga.js's inverses for the subscription, and none of them reports the removal. The row stays on screen until something else advances the bookmark. The purge manager uses the same inversion.",
+  "spec": {
+   "label": "Open tasks beside notes",
+   "lines": [
+    [
+     "(r: Root) {"
+    ],
+    [
+     "    t: Task ["
+    ],
+    [
+     "        t->root: Root = r"
+    ],
+    [
+     "        !E {",
+     "hl"
+    ],
+    [
+     "            x: Done [",
+     "hl"
+    ],
+    [
+     "                x->task: Task = t",
+     "hl"
+    ],
+    [
+     "            ]",
+     "hl"
+    ],
+    [
+     "        }",
+     "hl"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "    x: Note ["
+    ],
+    [
+     "        x->root: Root = r"
+    ],
+    [
+     "    ]"
+    ],
+    [
+     "} => {"
+    ],
+    [
+     "    t = t"
+    ],
+    [
+     "    x = x"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "nodes": [
+   {
+    "id": 0,
+    "t": "Root 0",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 1,
+    "t": "Task 1",
+    "at": 2
+   },
+   {
+    "id": 2,
+    "t": "Note 2",
+    "at": 3
+   },
+   {
+    "id": 3,
+    "t": "Done 3",
+    "at": 4
+   }
+  ],
+  "edges": [
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    3,
+    1
+   ]
+  ],
+  "lanes": [
+   "Proven inverses",
+   "jinaga.js inverses"
+  ],
+  "steps": [
+   {
+    "cap": "The <b>root</b> exists. No row.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Task 1</b> arrives. There is no note yet, so no row.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "held",
+       "l": "no row yet"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "held",
+       "l": "no row yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Note 2</b> arrives. The row appears, and both lanes report the addition.",
+    "shows": [
+     "Task 1 with Note 2"
+    ],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "sent",
+       "l": "row added"
+      },
+      "2": {
+       "k": "sent",
+       "l": "row added"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "sent",
+       "l": "row added"
+      },
+      "2": {
+       "k": "sent",
+       "l": "row added"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Done 3</b> arrives and the row should go. The proven inverses report it. jinaga.js's inverses report nothing, so the row stays.",
+    "shows": [],
+    "lanes": [
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "held",
+       "l": "row removed"
+      },
+      "2": {
+       "k": "held",
+       "l": "row removed"
+      },
+      "3": {
+       "k": "sent",
+       "l": "reports the removal"
+      }
+     },
+     {
+      "0": {
+       "k": "given",
+       "l": ""
+      },
+      "1": {
+       "k": "leak",
+       "l": "row never removed"
+      },
+      "2": {
+       "k": "leak",
+       "l": "row never removed"
+      },
+      "3": {
+       "k": "miss",
+       "l": "not reported"
+      }
+     }
+    ]
+   }
+  ],
+  "fine": {
+   "vector": "inverse/reused-label",
+   "theorem": "candidates_complete (Stream.lean), exact_correct (Exact.lean)",
+   "note": "Computed: after each arrival, jinaga.js's inverses and the vector's proven inverses were read on an in-memory store holding the prefix. Only the proven inverses report the removal at Done 3. That the websocket handler and the purge manager use jinaga.js's inversion was read from the source, as was the effect on a subscriber, and neither was run."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "experience": "stale",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 471,
+   "status": "open"
+  },
+  "short": "Removed row never reported"
+ },
+ {
+  "id": "error-swapped-givens-reader",
+  "kind": "error",
+  "title": "A reader is admitted because swapping two same-type givens makes the rule name them",
+  "say": "Documents have a primary and a secondary group, and the rule shares each document with the primary group's owner. Alice owns the primary group and Mallory owns the secondary one. Mallory asks for the document with the groups in the right order. jinaga.js also tries the groups swapped, finds Mallory as the owner of the swapped primary, and admits him.",
+  "spec": {
+   "label": "Shared with the owner of the primary group",
+   "lines": [
+    [
+     "distribution {"
+    ],
+    [
+     "    share (a: Group, b: Group) {"
+    ],
+    [
+     "        d: Document ["
+    ],
+    [
+     "            d->primary: Group = a"
+    ],
+    [
+     "            d->secondary: Group = b"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => d"
+    ],
+    [
+     "    with (a: Group, b: Group) {"
+    ],
+    [
+     "        u: Jinaga.User ["
+    ],
+    [
+     "            u = a->owner: Jinaga.User"
+    ],
+    [
+     "        ]",
+     "hl"
+    ],
+    [
+     "    } => u",
+     "hl"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "nodes": [
+   {
+    "id": 100,
+    "t": "User 100",
+    "at": 1
+   },
+   {
+    "id": 101,
+    "t": "User 101",
+    "at": 1
+   },
+   {
+    "id": 4,
+    "t": "Group 4",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 5,
+    "t": "Group 5",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 15,
+    "t": "Document 15",
+    "at": 2
+   }
+  ],
+  "edges": [
+   [
+    4,
+    100
+   ],
+   [
+    5,
+    101
+   ],
+   [
+    15,
+    4
+   ],
+   [
+    15,
+    5
+   ]
+  ],
+  "lanes": [
+   "Proven feeds",
+   "jinaga.js"
+  ],
+  "steps": [
+   {
+    "cap": "<b>Alice</b> (user 100) owns group 4 and <b>Mallory</b> (user 101) owns group 5. Mallory asks to read documents of groups 4 and 5. No document exists yet.",
+    "shows": [],
+    "lanes": [
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "101": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "5": {
+       "k": "given",
+       "l": ""
+      }
+     },
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "101": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "5": {
+       "k": "given",
+       "l": ""
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 15</b> arrives, primary group 4, secondary group 5. The rule shares it with Alice only. The proven lane refuses Mallory. jinaga.js admits him and sends the document.",
+    "shows": [],
+    "lanes": [
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "101": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "5": {
+       "k": "given",
+       "l": ""
+      },
+      "15": {
+       "k": "held",
+       "l": "withheld: read refused"
+      }
+     },
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "101": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "5": {
+       "k": "given",
+       "l": ""
+      },
+      "15": {
+       "k": "leak",
+       "l": "sent to Mallory"
+      }
+     }
+    ]
+   }
+  ],
+  "fine": {
+   "vector": "fact-read/swapped-givens",
+   "theorem": "read_authorized (SEC-1), assignmentOf (Skeleton.lean)",
+   "note": "Computed: jinaga.js's distribution check and in-memory store read, run after each fact, for Mallory's read. The proven lane is the vector's expected 403 for that read, which the port's fact-read runner (40 of 40) reproduces. The proven read was not run per prefix. What the query shows was derived by hand."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "experience": "leak",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 477,
+   "status": "open"
+  },
+  "short": "Swapped givens admit a reader"
+ },
+ {
+  "id": "error-dropped-identity-skeleton",
+  "kind": "error",
+  "title": "A query that returns another group's documents is covered by a rule that shares only this group's",
+  "say": "The rule shares a group's documents that sit in one of the group's archives, with the group's owner. Alice owns the group. The query leaves out the equality that ties the archived document to the group's own, so it also returns another group's document in the same archive. jinaga.js drops the equality when it summarizes the rule, so the query looks identical to the rule and Alice receives that document.",
+  "spec": {
+   "label": "Rule: the group's documents in its archive, shared with the owner",
+   "lines": [
+    [
+     "distribution {"
+    ],
+    [
+     "    share (g: Group) {"
+    ],
+    [
+     "        d: Document ["
+    ],
+    [
+     "            d->group: Group = g"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "        e: Document ["
+    ],
+    [
+     "            e->archive: Archive->group: Group = g"
+    ],
+    [
+     "            e = d",
+     "hl"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => e"
+    ],
+    [
+     "    with (g: Group) {"
+    ],
+    [
+     "        u: Jinaga.User ["
+    ],
+    [
+     "            u = g->owner: Jinaga.User"
+    ],
+    [
+     "        ]"
+    ],
+    [
+     "    } => u"
+    ],
+    [
+     "}"
+    ]
+   ]
+  },
+  "nodes": [
+   {
+    "id": 100,
+    "t": "User 100",
+    "at": 1
+   },
+   {
+    "id": 4,
+    "t": "Group 4",
+    "at": 1,
+    "given": true
+   },
+   {
+    "id": 6,
+    "t": "Archive 6",
+    "at": 2
+   },
+   {
+    "id": 16,
+    "t": "Document 16",
+    "at": 3
+   },
+   {
+    "id": 101,
+    "t": "User 101",
+    "at": 4
+   },
+   {
+    "id": 5,
+    "t": "Group 5",
+    "at": 4
+   },
+   {
+    "id": 17,
+    "t": "Document 17",
+    "at": 5
+   }
+  ],
+  "edges": [
+   [
+    4,
+    100
+   ],
+   [
+    6,
+    4
+   ],
+   [
+    16,
+    4
+   ],
+   [
+    16,
+    6
+   ],
+   [
+    5,
+    101
+   ],
+   [
+    17,
+    5
+   ],
+   [
+    17,
+    6
+   ]
+  ],
+  "lanes": [
+   "Proven feeds",
+   "jinaga.js"
+  ],
+  "steps": [
+   {
+    "cap": "<b>Alice</b> (user 100) owns group 4. She asks for the documents in the group's archives, without the equality, a query the rule does not cover.",
+    "shows": [],
+    "lanes": [
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      }
+     },
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Archive 6</b> of group 4 arrives.",
+    "shows": [],
+    "lanes": [
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "6": {
+       "k": "held",
+       "l": "not a result row"
+      }
+     },
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "6": {
+       "k": "held",
+       "l": "not a result row"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 16</b>, in group 4 and archive 6, arrives. The rule shares this one. jinaga.js sends it for the query as well.",
+    "shows": [],
+    "lanes": [
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "6": {
+       "k": "held",
+       "l": "not a result row"
+      },
+      "16": {
+       "k": "held",
+       "l": "not a result row"
+      }
+     },
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "6": {
+       "k": "held",
+       "l": "not a result row"
+      },
+      "16": {
+       "k": "sent",
+       "l": "in the rule"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Group 5</b>, owned by another user, arrives.",
+    "shows": [],
+    "lanes": [
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "6": {
+       "k": "held",
+       "l": "not a result row"
+      },
+      "16": {
+       "k": "held",
+       "l": "not a result row"
+      },
+      "101": {
+       "k": "held",
+       "l": "not needed yet"
+      },
+      "5": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     },
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "6": {
+       "k": "held",
+       "l": "not a result row"
+      },
+      "16": {
+       "k": "sent",
+       "l": "in the rule"
+      },
+      "101": {
+       "k": "held",
+       "l": "not needed yet"
+      },
+      "5": {
+       "k": "held",
+       "l": "not needed yet"
+      }
+     }
+    ]
+   },
+   {
+    "cap": "<b>Document 17</b>, in group 5 but in the same archive 6, arrives. The rule does not share it with Alice. jinaga.js sends it.",
+    "shows": [],
+    "lanes": [
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "6": {
+       "k": "held",
+       "l": "not a result row"
+      },
+      "16": {
+       "k": "held",
+       "l": "not a result row"
+      },
+      "101": {
+       "k": "held",
+       "l": "not needed yet"
+      },
+      "5": {
+       "k": "held",
+       "l": "not needed yet"
+      },
+      "17": {
+       "k": "held",
+       "l": "withheld: read refused"
+      }
+     },
+     {
+      "100": {
+       "k": "given",
+       "l": ""
+      },
+      "4": {
+       "k": "given",
+       "l": ""
+      },
+      "6": {
+       "k": "held",
+       "l": "not a result row"
+      },
+      "16": {
+       "k": "sent",
+       "l": "in the rule"
+      },
+      "101": {
+       "k": "held",
+       "l": "not needed yet"
+      },
+      "5": {
+       "k": "held",
+       "l": "not needed yet"
+      },
+      "17": {
+       "k": "leak",
+       "l": "not shared by the rule"
+      }
+     }
+    ]
+   }
+  ],
+  "fine": {
+   "vector": "fact-read/dropped-identity",
+   "theorem": "read_authorized (SEC-1), SkeletonEdge.role : Option Name",
+   "note": "The query read by Alice is: (g: Group) { d: Document [ d->group: Group = g ] e: Document [ e->archive: Archive->group: Group = g ] } => e. Computed: jinaga.js's distribution check and in-memory store read, run after each fact. Its read returns both documents once document 17 exists. The proven lane is the vector's expected 403, reproduced by the port's fact-read runner but not run per prefix. Archive 6 is not a result row, so neither lane marks it sent. What the query shows was derived by hand."
+  },
+  "provenance": {
+   "frames": "computed"
+  },
+  "experience": "leak",
+  "issue": {
+   "repo": "jinaga.js",
+   "number": 478,
+   "status": "open"
+  },
+  "short": "Rule covers a broader query"
+ }
+]
