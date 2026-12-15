@@ -122,6 +122,10 @@ export const conditionPaths = (c: Condition): any[] => c.type === "path" ? [c]
 export const passesRoot = (pcs: PurgeCondition[], c: Condition): boolean =>
     conditionPaths(c).some(p => innerRoles(p).some(r => isRootType(pcs, r.predecessorType)));
 
+/** No match of a purge condition is of a root's type (`isUnchained`). */
+export const isUnchained = (pcs: PurgeCondition[]): boolean =>
+    pcs.every(pc => pc.matches.every(m => !isRootType(pcs, m.unknown.type)));
+
 /** The match carries each purge condition on its type (`Match.carriesPurge`). */
 const carriesPurge = (pcs: PurgeCondition[], m: Match): boolean =>
     pcs.every(pc => !pc.given.some(l => l.label.type === m.unknown.type) || negatives(m).some(ns => isInstance(pc, m.unknown, ns)));

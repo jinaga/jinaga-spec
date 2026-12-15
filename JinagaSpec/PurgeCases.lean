@@ -41,6 +41,11 @@ def noteFlagPurge : PurgeCondition :=
   spec [("cu", "Customer")] [unknown "a" "Note" [path [r "customer" "Customer"] "cu"],
     unknown "d" "Flag" [path [r "customer" "Customer"] "cu"]] (.composite [])
 
+/-- A cancellation is disputed: its root, the cancellation, is the trigger
+of `cancelPurge`, so `[cancelPurge, disputePurge]` is not unchained. -/
+def disputePurge : PurgeCondition :=
+  spec [("c", "Cancelled")] [unknown "d" "Disputed" [path [r "cancelled" "Cancelled"] "c"]] (.composite [])
+
 /-- An order is cancelled unless the cancellation is revoked: an existential
 condition, so not of #20's shape (`PurgeCondition.isShaped`). -/
 def revocablePurge : PurgeCondition :=
@@ -230,6 +235,17 @@ def purgeCases : List PurgeCase := [
         ⟨3, "Line", [("order", 1)]⟩] },
     pcs := [cancelPurge], root := 1, spares := false,
     givenUp := "not a guarded read: a path passes through the order's type" },
+  { feed := {
+      name := "purge-trigger-is-root",
+      description := "Negative vector of `isUnchained` (jinaga-spec#165 T19b): a store's orders unless cancelled, and a cancellation is purged once disputed, so the cancellation is both a trigger and a root. The read is guarded, and its feeds send the cancellation, but never its dispute: the dispute's match is inside a purge condition, which no read guards.",
+      source := "jinaga/jinaga-spec#165",
+      spec := spec [("s", "Store")] [unknown "o" "Order" [path [r "store" "Store"] "s",
+        notExists [unknown "c" "Cancelled" [path [r "order" "Order"] "o"]]]] (fact "o"),
+      givens := [("s", 0)],
+      graph := [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩,
+        ⟨3, "Disputed", [("cancelled", 2)]⟩] },
+    pcs := [cancelPurge, disputePurge], root := 1,
+    givenUp := "the purge conditions are not unchained: the cancellation is a trigger and a root" },
   -- The purge conditions' checks (`isShaped`, `isTopped`) and the graph's (`sparesTriggers`).
   { feed := {
       name := "purge-condition-not-topped",

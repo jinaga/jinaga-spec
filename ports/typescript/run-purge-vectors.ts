@@ -9,12 +9,13 @@
 // graph, and the hypothesis `purgeSpares` agree. Where `spares` holds, the
 // feeds deliver from the purged graph what they deliver from the graph
 // (`purge_withheld`); where it does not, they send a fact the purge removes.
-// The T19b checks (guarded read, shaped and topped purge conditions, the
-// roots, purge on save, `sparesTriggers`) agree, the feeds of each guarded read
-// deliver the triggers of every root they deliver, and a vector is marked
-// as outside the guarantee (`givenUp`) exactly when the read is not guarded,
-// `purgeSpares` fails, a purge condition is not shaped or not topped, or the
-// graph breaks `sparesTriggers`.
+// The T19b checks (guarded read, shaped, topped and unchained purge
+// conditions, the roots, purge on save, `sparesTriggers`) agree, under
+// unchained purge conditions the feeds of each guarded read deliver the
+// triggers of every root they deliver, and a vector is marked as outside the
+// guarantee (`givenUp`) exactly when the read is not guarded, `purgeSpares`
+// fails, a purge condition is not shaped or not topped, the purge conditions
+// are not unchained, or the graph breaks `sparesTriggers`.
 // jinaga.js has no purge input to `buildFeeds`, so this runner reads no
 // jinaga.js.
 
@@ -23,7 +24,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deliverAll, permitted, withholdPChecks, withholdsPOn } from "./grant.ts";
 import { same as eq } from "./withhold.ts";
-import { deliversTriggers, feedsUnder, isGuardedRead, isShaped, isTopped, purge, purgeForm, purgeKeeps, purgeRoots, purgeSpares,
+import { deliversTriggers, feedsUnder, isGuardedRead, isUnchained, isShaped, isTopped, purge, purgeForm, purgeKeeps, purgeRoots, purgeSpares,
     purgeTags, roots, sparesTriggers, triggers } from "./purge.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,6 +57,7 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
         deliversTriggers: deliversTriggers(pcs, fs, g, env),
         roots: ids(roots(g, pcs)),
         sparesTriggers: sparesTriggers(g, pcs),
+        unchained: isUnchained(pcs),
         purgedRoots: ids(purgeRoots(g, pcs).map((f: any) => f.id)),
     };
     for (const [key, value] of Object.entries(got)) {
@@ -75,8 +77,8 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
         failures++;
         console.log(`FAIL ${v.name}: spares fails, but the feeds send nothing the purge removes`);
     }
-    // Trigger delivery for guarded reads: the feeds of a guarded read deliver every trigger of each root they deliver.
-    if (got.guardedRead === true && got.deliversTriggers !== true) {
+    // Trigger delivery: under unchained purge conditions, the feeds of a guarded read deliver every trigger of each root they deliver.
+    if (got.guardedRead === true && got.unchained === true && got.deliversTriggers !== true) {
         failures++;
         console.log(`FAIL ${v.name}: a guarded read, but its feeds deliver a root without its triggers`);
     }
@@ -84,7 +86,7 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     // conditions fails: the read is guarded, the purge spares what it permits, the purge conditions are
     // shaped and topped, and the graph spares the triggers.
     const inside = got.guardedRead === true && got.spares === true && (got.shaped as boolean[]).every(x => x) &&
-        (got.topped as boolean[]).every(x => x) && got.sparesTriggers === true;
+        (got.topped as boolean[]).every(x => x) && got.unchained === true && got.sparesTriggers === true;
     if (inside !== !(typeof v.givenUp === "string" && v.givenUp !== "")) {
         failures++;
         console.log(`FAIL ${v.name}: ${inside ? "inside" : "outside"} the guarantee, but givenUp is ${JSON.stringify(v.givenUp)}`);

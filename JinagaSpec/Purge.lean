@@ -290,6 +290,18 @@ def Match.isGuardedBy (pcs : List PurgeCondition) (m : Match) : Bool :=
     (m.conditions.all (fun c => c.isPurgeOn pcs m.unknown || !(deepConditions [c]).any (isRootType pcs ·.unknown.type)) ||
       unitConditionsOk pcs m.unknown m.conditions)
 
+/-- **No trigger is a root**: no match of a purge condition is of a root's
+type. Where one is, a trigger has triggers of its own, which no feed of a
+guarded read sends (`purge-trigger-is-root`): its match sits inside a
+purge condition, which no read guards. Checked where the policy loads the
+purge conditions (`isUnchained_iff`). -/
+def isUnchained (pcs : List PurgeCondition) : Bool :=
+  pcs.all fun pc => pc.matchList.all (!isRootType pcs ·.unknown.type)
+
+/-- What `isUnchained` decides. -/
+def Unchained (pcs : List PurgeCondition) : Prop :=
+  ∀ pc ∈ pcs, ∀ m ∈ pc.matchList, ¬ RootType pcs m.unknown.type
+
 /-- **A guarded read** under the purge conditions `pcs`: no given of a
 root's type, and every match of the read and of each child specification
 guarded (`Match.isGuardedBy`). Decided from the read's text and the purge

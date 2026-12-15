@@ -166,6 +166,9 @@ theorem Match.isGuardedBy_iff {pcs : List PurgeCondition} {m : Match} : m.isGuar
     List.all_eq_true, Bool.not_eq_true', List.any_eq_false, List.any_eq_true, isRootType_iff, not_exists, not_and,
     Match.carriesPurge_iff, unitConditionsOk_iff, and_assoc]
 
+theorem isUnchained_iff {pcs : List PurgeCondition} : isUnchained pcs = true ↔ Unchained pcs := by
+  simp [isUnchained, Unchained, ← isRootType_iff]
+
 theorem Specification.isGuardedRead_iff {pcs : List PurgeCondition} {s : Specification} :
     s.isGuardedRead pcs = true ↔ s.GuardedRead pcs := by
   simp only [Specification.isGuardedRead, Specification.GuardedRead, Bool.and_eq_true, List.all_eq_true,

@@ -1054,7 +1054,7 @@ stop all break `sparesTriggers`. -/
 def guardedOnCases : IO UInt32 := do
   for c in purgeCases do
     let ok := deliversTriggers c.pcs (c.feed.spec.feedsUnder c.pcs) c.feed.graph c.feed.env
-    if c.feed.spec.isGuardedRead c.pcs && !ok then throw <| IO.userError s!"{c.feed.name}: a guarded read withholds a trigger"
+    if c.feed.spec.isGuardedRead c.pcs && isUnchained c.pcs && !ok then throw <| IO.userError s!"{c.feed.name}: a guarded read withholds a trigger"
     if c.feed.name.startsWith "purge-guard-root-in" && ok then
       throw <| IO.userError s!"{c.feed.name} no longer shows clause (b) is needed"
   for (n, pcs, h1, _) in arrivalOrders do
@@ -1076,7 +1076,7 @@ def guardedOnCases : IO UInt32 := do
   for c in purgeCases do
     let t := c.feed.spec.purgeForm c.pcs
     let inside := c.feed.spec.isGuardedRead c.pcs && purgeSpares t (t.purgeTags c.pcs) c.pcs c.feed.graph c.feed.env c.root &&
-      c.pcs.all (·.isShaped) && c.pcs.all (·.isTopped) && c.feed.graph.sparesTriggers c.pcs
+      c.pcs.all (·.isShaped) && c.pcs.all (·.isTopped) && isUnchained c.pcs && c.feed.graph.sparesTriggers c.pcs
     unless inside == c.givenUp.isEmpty do throw <| IO.userError s!"{c.feed.name}: givenUp does not match its conditions"
   -- `S` needs `purgeSpares` at the other roots: a line of the order is removed, its note purged, and `S`,
   -- which does not guard the line, never sends the removal (seed 130 of `check-feeds guarded`, cut down).

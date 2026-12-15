@@ -37,6 +37,7 @@
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,
+  "unchained": true,
   "triggers": [2],
   "topped": [true],
   "sparesTriggers": true,

@@ -2090,6 +2090,7 @@ def purgeVector (c : PurgeCase) : Json :=
       ("deliversTriggers", Json.bool (deliversTriggers c.pcs fs g env)),
       ("roots", ids (g.roots c.pcs)),
       ("sparesTriggers", Json.bool (g.sparesTriggers c.pcs)),
+      ("unchained", Json.bool (isUnchained c.pcs)),
       ("purgedRoots", ids ((g.purgeRoots c.pcs).map (·.id)))])]
 
 def main (args : List String) : IO Unit := do
