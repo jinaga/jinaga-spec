@@ -275,7 +275,33 @@ theorem feedsUnder_nodup (hwf : ∀ d ∈ s.descendants, WellFormed d) : ∀ f �
 theorem feedsUnder_nil (s : Specification) : s.feedsUnder [] = s.feeds := by
   have hk : ∀ w : Specification, w.purgeCtx [] = w.grantCtx := fun w => by
     simp [Specification.purgeCtx, Specification.purgeTags, Match.purgeNegatives, Specification.grantCtx]
-  rw [Specification.feedsUnder, purgeOrdered_nil, hk]; rfl
+  rw [Specification.feedsUnder, Specification.purgeForm, purgeOrdered_nil, hk]; rfl
 end
+
+/-! ## Purged facts are not in feeds -/
+
+theorem purgeSpares_iff {t : Specification} {pg : List Name} {pcs : List PurgeCondition} {g : Graph} {env : Env}
+    {r : FactId} : purgeSpares t pg pcs g env r = true ↔ ∀ φ ∈ t.permitted g env pg, g.purgeKeeps pcs r φ = true :=
+  List.all_eq_true
+
+/-- **Purged facts are not in feeds**: feeds that withhold what the form `t`
+does not permit under the purge conditions `pg` names deliver nothing the
+purge of `r` removes, where it spares what `t` permits, and deliver the same
+from the purged graph. -/
+theorem purge_withheld {t : Specification} {Fs : List Specification} {pg : List Name} (h : WithholdsP t Fs pg)
+    {pcs : List PurgeCondition} {g : Graph} {env : Env} {r : FactId} (hs : purgeSpares t pg pcs g env r = true) :
+    (∀ φ ∈ deliver Fs g env, g.purgeKeeps pcs r φ = true) ∧
+      ∀ f ∈ Fs, ∀ φ, φ ∈ deliver [f] (g.purge pcs r) env ↔ φ ∈ deliver [f] g env :=
+  ⟨fun φ hφ => purgeSpares_iff.1 hs φ ((h g env).1 φ hφ), (h g env).2 _ (purgeSpares_iff.1 hs)⟩
+
+/-- **Cut G under purge conditions withholds purged facts**, where its check
+passes (`withholdPChecks`, under the form's purge tags) and the purge spares
+what the read permits. -/
+theorem feedsUnder_purge {pcs : List PurgeCondition} {s : Specification}
+    (h : withholdPChecks (s.purgeForm pcs) (s.feedsUnder pcs) ((s.purgeForm pcs).purgeTags pcs) = true)
+    {g : Graph} {env : Env} {r : FactId} (hs : purgeSpares (s.purgeForm pcs) ((s.purgeForm pcs).purgeTags pcs) pcs g env r = true) :
+    (∀ φ ∈ deliver (s.feedsUnder pcs) g env, g.purgeKeeps pcs r φ = true) ∧
+      ∀ f ∈ s.feedsUnder pcs, ∀ φ, φ ∈ deliver [f] (g.purge pcs r) env ↔ φ ∈ deliver [f] g env :=
+  purge_withheld (withholdsP_of_checks h) hs
 
 end JinagaSpec

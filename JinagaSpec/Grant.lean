@@ -66,6 +66,14 @@ def GrantCtx.hostNeeds (k : GrantCtx) (L : List Match) (m : Match) : List Match 
   let ns := Nat.repeat step L.length []
   L.filter fun x => x.unknown.name != m.unknown.name && ns.contains x.unknown.name
 
+/-- **The purge conditions guarding the condition `ns`** of the unit `m`
+(jinaga-spec#165 T19): those written on the match `ns` is written on, unless
+`ns` is one itself. A context of `ns` is permitted only where each passes,
+as `guardTrips` cuts it. -/
+def GrantCtx.purgeGuards (k : GrantCtx) (m : Match) (ns : List Match) : List (List Match) :=
+  if isPurgeLevel k.purges ns then [] else
+    ((flatten [m]).filter (·.negatives.contains ns)).flatMap (·.negatives.filter (isPurgeLevel k.purges))
+
 /-- The witness contexts of the level `L`, after its matches `before`
 (`contextsIn` with the grants): the host and what it permits with it
 (`GrantCtx.hostNeeds`), in the level's order, then the level of one of its
@@ -73,16 +81,21 @@ negative conditions and, or not, a context below one of that condition's
 own; guarded by the negative conditions of what the host permits with it,
 and those of the contexts below. With `plain`, also each *plain* context,
 `contextsIn`'s with what the host permits added to its prefix: where the
-witness of a guard is evaluated (`withholdPChecks`), not what is permitted. -/
+witness of a guard is evaluated (`withholdPChecks`), not what is permitted;
+and the host guarded by the purge conditions of a condition
+(`GrantCtx.purgeGuards`), where a guarded condition's witness is. -/
 def grantContextsIn (plain : Bool) (k : GrantCtx) (before : List Match) : List Match → List PContext
   | [] => []
   | m :: rest =>
     let nd := k.hostNeeds (before ++ m :: rest) m
     let pre := (before ++ m :: rest).filter fun x => x.unknown.name == m.unknown.name || nd.any (·.unknown.name == x.unknown.name)
-    let below : List (List Match × List (List Match)) := (if plain then [([], [])] else []) ++
+    let below : List (List Match × List (List Match)) :=
+      (if plain then ([], []) :: (negativesOf [m]).filterMap fun ns =>
+        if k.purgeGuards m ns = [] then none else some ([], k.purgeGuards m ns) else []) ++
       (negativesOf [m]).attach.flatMap fun ⟨ns, _⟩ =>
-        (level ns, []) :: (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
-          ((level ns', negativesOf ns') :: contextsIn plain [] ns').map fun (c, gs) => (level ns ++ c, gs)
+        ((level ns, []) :: (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
+          ((level ns', negativesOf ns') :: contextsIn plain [] ns').map fun (c, gs) => (level ns ++ c, gs)).map
+            fun (c, gs) => (c, k.purgeGuards m ns ++ gs)
     below.map (fun (c, gs) => (level pre, c, negativesOf nd ++ gs)) ++ grantContextsIn plain k (before ++ [m]) rest
 
 /-- The contexts of a level: its row, guarded by every negative condition of
@@ -99,41 +112,38 @@ def childGrantContexts (plain : Bool) (k : GrantCtx) (E : List Match) : Projecti
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
-/-- The contexts of what `s` permits, its plain ones with `plain`. -/
-def Specification.permittedContextsBy (plain : Bool) (s : Specification) : List PContext :=
-  grantLevelContexts plain s.grantCtx s.matchList ++ childGrantContexts plain s.grantCtx s.matchList s.projection
+/-- The contexts of what `s` permits, its plain ones with `plain`, under the
+purge conditions `pg` names (`GrantCtx.purges`). -/
+def Specification.permittedContextsBy (plain : Bool) (s : Specification) (pg : List Name := []) : List PContext :=
+  let k := { s.grantCtx with purges := pg }
+  grantLevelContexts plain k s.matchList ++ childGrantContexts plain k s.matchList s.projection
 
 /-- Every context of what `s` permits. -/
-abbrev Specification.permittedContexts : Specification → List PContext := Specification.permittedContextsBy false
+abbrev Specification.permittedContexts (s : Specification) (pg : List Name := []) : List PContext :=
+  s.permittedContextsBy false pg
 
 /-- **What the read permits**: every given, every fact a context binds where
 each of its guards passes, and the ancestors of each, on `g`. -/
-def Specification.permitted (s : Specification) (g : Graph) (env : Env) : List FactId :=
-  g.ancestorsOf (s.given.filterMap (env ·.name) ++ s.permittedContexts.flatMap fun (pre, w, gs) =>
+def Specification.permitted (s : Specification) (g : Graph) (env : Env) (pg : List Name := []) : List FactId :=
+  g.ancestorsOf (s.given.filterMap (env ·.name) ++ (s.permittedContexts pg).flatMap fun (pre, w, gs) =>
     ((evalMatches g env (pre ++ w)).filter fun σ => gs.all (passes g σ)).flatMap fun σ =>
       ((pre ++ w).map (·.unknown.name)).filterMap σ)
 
-/-- Every fact a witness level of a context binds, its guards ignored: what a
-purge must spare for a negative condition to stay decided. -/
-def Specification.witnessed (s : Specification) (g : Graph) (env : Env) : List FactId :=
-  s.permittedContexts.flatMap fun (pre, w, _) =>
-    (evalMatches g env (pre ++ w)).flatMap fun σ => (w.map (·.unknown.name)).filterMap σ
-
 /-- **The feeds withhold what the form `t` does not permit** (priority 2, as
-the user decided it): each delivers only permitted facts, and delivers from
-any part of `g` that keeps what is permitted and what witness levels bind
-what it delivers from `g`. -/
-def WithholdsP (t : Specification) (Fs : List Specification) : Prop :=
-  ∀ (g : Graph) (env : Env), (∀ φ ∈ deliver Fs g env, φ ∈ t.permitted g env) ∧
-    ∀ keep : FactId → Bool, (∀ φ ∈ t.permitted g env, keep φ = true) → (∀ φ ∈ t.witnessed g env, keep φ = true) →
+the user decided it), under the purge conditions `pg` names: each delivers
+only permitted facts, and delivers from any part of `g` that keeps what is
+permitted what it delivers from `g`. -/
+def WithholdsP (t : Specification) (Fs : List Specification) (pg : List Name := []) : Prop :=
+  ∀ (g : Graph) (env : Env), (∀ φ ∈ deliver Fs g env, φ ∈ t.permitted g env pg) ∧
+    ∀ keep : FactId → Bool, (∀ φ ∈ t.permitted g env pg, keep φ = true) →
       ∀ f ∈ Fs, ∀ φ, φ ∈ deliver [f] (g.part keep) env ↔ φ ∈ deliver [f] g env
 
 /-- `WithholdsP` at one graph, environment and part, decided: the check the
 screens and vectors run. -/
-def withholdsPOn (t : Specification) (Fs : List Specification) (g : Graph) (env : Env) (keep : FactId → Bool) : Bool :=
-  let r := t.permitted g env
-  let w := t.witnessed g env
-  (deliver Fs g env).all r.contains && withholdsOn Fs g env (fun φ => keep φ || r.contains φ || w.contains φ)
+def withholdsPOn (t : Specification) (Fs : List Specification) (g : Graph) (env : Env) (keep : FactId → Bool)
+    (pg : List Name := []) : Bool :=
+  let r := t.permitted g env pg
+  (deliver Fs g env).all r.contains && withholdsOn Fs g env (fun φ => keep φ || r.contains φ)
 
 /-! ## A sufficient check of what a read permits
 
@@ -145,14 +155,14 @@ witness level as one, backs the feeds' labels and filters. -/
 
 /-- Each context of what `t` permits, its prefix and witness level as one
 list of matches, with its guards. -/
-def Specification.permittedReps (t : Specification) : List (List Match × List (List Match)) :=
-  t.permittedContexts.map fun (pre, w, gs) => (pre ++ w, gs)
+def Specification.permittedReps (t : Specification) (pg : List Name := []) : List (List Match × List (List Match)) :=
+  (t.permittedContexts pg).map fun (pre, w, gs) => (pre ++ w, gs)
 
 /-- The contexts in which a guard's witness may be evaluated: each context
 of what `t` permits, its plain ones included (`permittedContextsBy`), its
 prefix and witness level as one. -/
-def Specification.permittedCtxs (t : Specification) : List (List Match × List (List Match)) :=
-  (t.permittedContextsBy true).map fun (pre, w, gs) => (pre ++ w, gs)
+def Specification.permittedCtxs (t : Specification) (pg : List Name := []) : List (List Match × List (List Match)) :=
+  (t.permittedContextsBy true pg).map fun (pre, w, gs) => (pre ++ w, gs)
 
 /-- The contexts of `ctxs` that keep a witness context in `ctxs` for each
 guard, `n` times over: after as many rounds as there are contexts, those left
@@ -166,10 +176,10 @@ def closedPart (reps : List (List Match × List (List Match))) :
 permit** (`withholdsP_of_checks`): `withholdChecks` with the contexts of
 what `t` permits, its witness contexts the hygienic contexts of
 `permittedCtxs` that are witness-closed among themselves (`closedPart`). -/
-def withholdPChecks (t : Specification) (Fs : List Specification) : Bool :=
+def withholdPChecks (t : Specification) (Fs : List Specification) (pg : List Name := []) : Bool :=
   let G0 := t.given.map (·.name)
-  let reps := t.permittedReps
-  let cand := t.permittedCtxs.filter (contextOK G0)
+  let reps := t.permittedReps pg
+  let cand := (t.permittedCtxs pg).filter (contextOK G0)
   let ctxs := closedPart reps cand.length cand
   reps.all (contextOK G0) && ctxs.all (contextOK G0) && witnessClosed reps ctxs &&
     Fs.all fun f => backedBy reps ctxs f.matchList && feedOK G0 f.matchList

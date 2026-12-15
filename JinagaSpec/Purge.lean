@@ -113,12 +113,16 @@ so that a cut has their states to hold for the match's other conditions
 def Specification.purgeOrdered (pcs : List PurgeCondition) (s : Specification) : Specification :=
   { s with matchList := purgeFirstMatches pcs s.matchList, projection := purgeFirstProjection pcs s.projection }
 
+/-- The form cut under the purge conditions `pcs`: each match's purge
+conditions first, renamed apart. -/
+def Specification.purgeForm (pcs : List PurgeCondition) (s : Specification) : Specification :=
+  withDistinctLabels (s.purgeOrdered pcs)
+
 /-- **Cut G under the purge conditions `pcs`** (T19): renamed apart, each
 match's purge conditions first, each guarding the other conditions on its
 match. -/
 def Specification.feedsUnder (pcs : List PurgeCondition) (s : Specification) : List Specification :=
-  let w := withDistinctLabels (s.purgeOrdered pcs)
-  buildFeedsBy (.grant (w.purgeCtx pcs)) w
+  buildFeedsBy (.grant ((s.purgeForm pcs).purgeCtx pcs)) (s.purgeForm pcs)
 
 /-! ## Triggers and the purge -/
 
@@ -142,5 +146,13 @@ def Graph.purgeKeeps (g : Graph) (pcs : List PurgeCondition) (r id : FactId) : B
 /-- **The purge of `r`** (jinaga-spec#20): the graph without the strict
 descendants of `r`, but every trigger and its ancestors. -/
 def Graph.purge (g : Graph) (pcs : List PurgeCondition) (r : FactId) : Graph := g.part (g.purgeKeeps pcs r)
+
+/-- **The purge of `r` spares what the form `t` permits** under the purge
+conditions `pg` names, on `g`: the hypothesis of the purge theorem
+(`purge_withheld`), decided (`purgeSpares_iff`). It is the read's part of
+jinaga-spec#20: a read that keeps each root it reads guarded permits no fact
+the purge removes. -/
+def purgeSpares (t : Specification) (pg : List Name) (pcs : List PurgeCondition) (g : Graph) (env : Env) (r : FactId) : Bool :=
+  (t.permitted g env pg).all (g.purgeKeeps pcs r)
 
 end JinagaSpec
