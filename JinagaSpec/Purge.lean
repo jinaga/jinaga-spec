@@ -68,7 +68,7 @@ def Condition.isPurgeOn (pcs : List PurgeCondition) (u : Label) : Condition → 
 every depth, its child specifications' included: each the first match of
 its level (`purgeTag`). In a form renamed apart, each names one condition. -/
 def Specification.purgeTags (pcs : List PurgeCondition) (s : Specification) : List Name :=
-  (deepMatches (s.matchList ++ (s.projection.paths.map (·.1)).flatten)).flatMap fun x =>
+  s.allMatches.flatMap fun x =>
     (x.negatives.filter fun ns => (Condition.existential false ns).isPurgeOn pcs x.unknown).map purgeTag
 
 /-- The grant context of `s` under the purge conditions `pcs`: cut G with
@@ -120,9 +120,8 @@ def Graph.purge (g : Graph) (pcs : List PurgeCondition) (r : FactId) : Graph := 
 
 /-- **The purge of `r` spares what the form `t` permits** under the purge
 conditions `pg` names, on `g`: the hypothesis of the purge theorem
-(`purge_withheld`), decided (`purgeSpares_iff`). It is the read's part of
-jinaga-spec#20: a read that keeps each root it reads guarded permits no fact
-the purge removes. -/
+(`purge_withheld`), decided (`purgeSpares_iff`). No check on the read's text
+implies it (`purge-untyped-descendant`, `purge-two-valued-role`). -/
 def purgeSpares (t : Specification) (pg : List Name) (pcs : List PurgeCondition) (g : Graph) (env : Env) (r : FactId) : Bool :=
   (t.permitted g env pg).all (g.purgeKeeps pcs r)
 

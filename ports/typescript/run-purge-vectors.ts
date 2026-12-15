@@ -16,20 +16,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deliverAll, permitted, withholdPChecks, withholdsPOn } from "./grant.ts";
+import { same as eq } from "./withhold.ts";
 import { feedsUnder, purge, purgeForm, purgeKeeps, purgeSpares, purgeTags, triggers } from "./purge.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "purge");
 
 const ids = (xs: Iterable<number>) => [...new Set(xs)].sort((a, b) => a - b);
-/** Structural equality, object keys in any order. */
-const eq = (a: unknown, b: unknown): boolean => {
-    if (a === b) return true;
-    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-    if (Array.isArray(a) !== Array.isArray(b)) return false;
-    const ka = Object.keys(a), kb = Object.keys(b);
-    return ka.length === kb.length && ka.every(k => eq((a as any)[k], (b as any)[k]));
-};
 
 let failures = 0, count = 0;
 for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()) {

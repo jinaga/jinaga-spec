@@ -8,27 +8,18 @@
 // is never guarded, so its trigger is always sent.
 
 import type { Condition, Label, Match, Specification } from "./well-formed.ts";
-import { deepMatches, grantCtx, negatives, projectionPaths, purgeTag, walkFeedsBy } from "./feed-builder.ts";
+import { allMatches, grantCtx, negatives, purgeTag, walkFeedsBy } from "./feed-builder.ts";
 import type { GrantCtx } from "./feed-builder.ts";
 import { evalMatches } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { ancestorsOf } from "./withhold.ts";
+import { ancestorsOf, same } from "./withhold.ts";
 import { relabelMatches } from "./writings.ts";
 import { permitted } from "./grant.ts";
 import { lastBy } from "./chain.ts";
 
 /** A purge condition: a specification whose given is the root (`PurgeCondition`). */
 export type PurgeCondition = Specification;
-
-/** Structural equality (`Match.beqList`). */
-const same = (a: unknown, b: unknown): boolean => {
-    if (a === b) return true;
-    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-    if (Array.isArray(a) !== Array.isArray(b)) return false;
-    const ka = Object.keys(a), kb = Object.keys(b);
-    return ka.length === kb.length && ka.every(k => same((a as any)[k], (b as any)[k]));
-};
 
 /** The negative condition `ns`, written on the match whose unknown is `u`, is `pc` (`PurgeCondition.isInstance`). */
 export const isInstance = (pc: PurgeCondition, u: Label, ns: Match[]): boolean => {
@@ -48,7 +39,7 @@ const isPurgeOn = (pcs: PurgeCondition[], u: Label, c: Condition): boolean =>
 
 /** The labels of the purge conditions written on `s`, at every depth (`Specification.purgeTags`). */
 export const purgeTags = (pcs: PurgeCondition[], s: Specification): string[] =>
-    deepMatches([...s.matches, ...projectionPaths(s.projection).flat()])
+    allMatches(s)
         .flatMap(x => negatives(x).filter(ns => isPurgeOn(pcs, x.unknown, { type: "existential", exists: false, matches: ns })).map(purgeTag));
 
 /** Cut G with each purge condition guarding its root's other conditions (`Specification.purgeCtx`). */

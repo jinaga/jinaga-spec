@@ -241,11 +241,14 @@ export const deepMatches = (ms: Match[]): Match[] =>
 export const projectionPaths = (p: Specification["projection"]): Match[][] =>
     [[], ...children(p).flatMap(c => projectionPaths(c.projection).map(x => [...c.matches, ...x]))];
 
+/** Every match of `s` at every depth (`Specification.allMatches`). */
+export const allMatches = (s: Specification): Match[] => deepMatches([...s.matches, ...projectionPaths(s.projection).flat()]);
+
 /** The givens and gates of `s`, its gates read from every match at every depth (`Specification.grantCtx`). */
 export const grantCtx = (s: Specification): GrantCtx => {
     const givens = s.given.map(g => g.label.name);
     const gates: [string, string][] = [];
-    for (const m of deepMatches([...s.matches, ...projectionPaths(s.projection).flat()])) {
+    for (const m of allMatches(s)) {
         const cs = paths(m).conditions;
         if (cs.length !== 1) continue;
         const pc = cs[0] as any;

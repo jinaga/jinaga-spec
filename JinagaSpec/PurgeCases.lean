@@ -8,7 +8,7 @@ Each case is a read, the model's purge conditions (jinaga-spec#20), a graph
 and the root whose purge is checked. `Vectors.lean` writes, for each, cut G
 under the purge conditions (`Specification.feedsUnder`), what each feed
 delivers, what the read permits under them, whether `withholdPChecks` and
-`purgeSpares` pass, and what the purge keeps. `CheckFeeds.lean` screens the
+`purgeSpares` pass, and what the purge keeps. `CheckPurge.lean` screens the
 statements and the guard's mutants on them.
 -/
 namespace JinagaSpec

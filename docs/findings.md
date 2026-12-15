@@ -8775,7 +8775,7 @@ because convergence after the replica's own purge is false.
   `IndexedDBStore.purgeDescendants` is not implemented (returns 0). The
   spec's candidate drops each such fact (`saveMutants`, "purge only the
   roots a saved fact triggers", caught by 21 histories). Not filed.
-* **Proved by screening, not by proof: purge on save keeps the store free
+* **Screened true, not proved: purge on save keeps the store free
   of purged facts, closed, and its feeds free of purged facts, for every
   read.** On each purge vector's graph replayed in three orders (in order,
   triggers last, triggers first) and on a late hold with a note, the store
@@ -8814,7 +8814,7 @@ because convergence after the replica's own purge is false.
   invariant of the replicator's store implies it, since the fact is stale
   on the replica. Purge on save moves the gap from requirement 3 to
   requirement 1; it does not close it. The options, with their cost, are in
-  `docs/tiers.md`, T19, "Purge on save". Not chosen.
+  `docs/tiers.md`, T19, "Purge on save". Superseded by T19b (purge records).
 * **False: the purge of each root, as jinaga-spec#20 defines it, does not
   depend on arrival order** (`orderDependence`, asserted). Two roots, an
   order with a cancellation as trigger and a batch with a closing; the
@@ -8823,7 +8823,7 @@ because convergence after the replica's own purge is false.
   `[1, 2, 3, 6]`; with line 4 received last, after the closing purged the
   cancellation, it keeps `[1, 2, 3, 4, 6]`: the order holds no trigger any
   more, so nothing purges line 4. A purge that spares every held root's
-  triggers and their ancestors (global protection, screened in scratch)
+  triggers and their ancestors (global protection, `global` in `arrivalOrders`, asserted)
   gives `[1, 2, 3, 5, 6]` both ways, but changes #20 (the cancellation
   outlives its batch's purge), and is still order-dependent for a purge
   condition whose two matches join only through the given (a customer's
@@ -8847,8 +8847,10 @@ conditions. Details and options: `docs/tiers.md`, T19, "Trigger fetching".
 
 * **With trigger fetching, the four convergence counterexamples of purge on
   save converge**, under every purge screened.
-* **False: convergence with a store of facts alone, for one purge
-  condition.** Line 3 of order 1, order 1 cancelled (2), order 7 cancelled
+* **Argued (not screened for every store): no store of facts alone gives
+  convergence, arrival-order independence and #20's purge of every root
+  whose trigger it saved, for one purge condition.** The two concrete
+  savers fail asserted histories. Line 3 of order 1, order 1 cancelled (2), order 7 cancelled
   by a fact (8) that also points at line 3, line 9 of order 7 last. A
   replica reading order 1's lines holds the same facts whether 8 exists or
   not, so it purges line 3. A replicator that keeps 8 keeps line 3
@@ -8856,7 +8858,8 @@ conditions. Details and options: `docs/tiers.md`, T19, "Trigger fetching".
   under "every trigger spared"); one that drops 8 holds what it would had
   order 7 never been cancelled, so it keeps line 9 only when it arrives
   last (`[1, 2, 7]` against `[1, 2, 7, 9]`, asserted under #20's purge of
-  each root on the store). The second branch has its own convergence
+  each root on the store), or else does not purge line 9 though it saved
+  order 7's trigger. The second branch has its own convergence
   counterexample: a trigger purged by another root (orders 1 and 7, order
   1's cancellation also pointing at order 7): the purge of order 7 removes
   it, order 1's trigger read is then empty, and the replica keeps the line
@@ -8893,7 +8896,7 @@ conditions. Details and options: `docs/tiers.md`, T19, "Trigger fetching".
   (`probe.mts purge-save`, above), so they show both failures. They would
   need: a purge record per root, purge on every save (dropping a late fact
   a record purges), a record request per held root, and replicas that
-  apply it. Not filed: the design is not chosen.
+  apply it. Not filed: T19b specifies it first.
 
 ## Where the proof effort went
 

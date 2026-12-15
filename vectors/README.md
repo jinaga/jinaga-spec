@@ -1375,6 +1375,6 @@ vectors fix the feeds, not a refusal. `ports/typescript/run-purge-vectors.ts`
 
 Purge on save and trigger fetching (a replica reading each held root's
 purge condition) are screened on these graphs' histories in
-`check-feeds purge`, not written as vectors: no design is chosen
-(`docs/tiers.md`, T19, "Trigger fetching"). Replicator and replica history
-vectors wait for that choice.
+`check-feeds purge`, not written as vectors (`docs/tiers.md`, T19,
+"Trigger fetching"). Replicator and replica history vectors come with
+purge records, T19b.

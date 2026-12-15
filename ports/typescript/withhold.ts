@@ -114,8 +114,9 @@ export const details = (s: Specification, feeds: Specification[], g: Graph, env:
 
 /* ---------------- A sufficient check (`withholdChecks`) ---------------- */
 
-/** Structural equality of matches, conditions and lists of them (`==`, `Match.beqList`). */
-const same = (a: unknown, b: unknown): boolean => {
+/** Structural equality of matches, conditions and lists of them (`==`, `Match.beqList`),
+ * object keys in any order. Shared with ./purge.ts and ./run-purge-vectors.ts. */
+export const same = (a: unknown, b: unknown): boolean => {
     if (a === b) return true;
     if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
     if (Array.isArray(a) !== Array.isArray(b)) return false;

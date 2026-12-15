@@ -436,6 +436,11 @@ mutual
     | .existential _ ms :: cs => deepMatches ms ++ deepConditions cs
 end
 
+/-- Every match of `s` at every depth: its matches, inside their conditions,
+and in its child specifications (`deepMatches`). -/
+abbrev Specification.allMatches (s : Specification) : List Match :=
+  deepMatches (s.matchList ++ (s.projection.paths.map (·.1)).flatten)
+
 /-- The givens and gates of `s`, its gates read from every match at every
 depth: the top level, inside conditions, and in each child specification
 (`Projection.paths`). A match bound by a bare path to an earlier gate is a
@@ -446,7 +451,7 @@ label names it alone, wherever it is declared. -/
 def Specification.grantCtx (s : Specification) : GrantCtx :=
   let gs := s.given.map (·.name)
   { givens := gs
-    gates := (deepMatches (s.matchList ++ (s.projection.paths.map (·.1)).flatten)).foldl (fun gates m => match m.paths.conditions with
+    gates := s.allMatches.foldl (fun gates m => match m.paths.conditions with
       | [.path pc] =>
         if !(pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty) then gates
         else if gs.contains pc.labelRight then gates ++ [(m.unknown.name, pc.labelRight)]

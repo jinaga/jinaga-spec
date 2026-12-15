@@ -506,5 +506,5 @@ that they send a fact the purge removes. It reads no jinaga.js, whose `buildFeed
 takes no purge condition; `probe.mts purge` in the `jinaga-conformance`
 skill compares jinaga.js's feeds on the same vectors. Purge on save,
 trigger fetching and purge records are screened in `check-feeds purge`
-only; nothing of them is ported until a design is chosen.
+only; nothing of them is ported. Purge records are ported with T19b.
 

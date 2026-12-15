@@ -34,11 +34,25 @@ last checked; check the issue before acting on one.
      Trigger fetching (explored next, 2026-12-15) closes those four, but no
      store of facts alone both converges and ignores arrival order, even
      for one purge condition; a purge record per root passes every screen.
-     Open, for the user to decide: which option (`docs/tiers.md`, T19,
-     "Trigger fetching").
+     Decided (2026-12-15): T19 lands as it stands, with no purge guarantee
+     in production; purge records are the next stage, T19b
+     (`docs/tiers.md`, T19, "Trigger fetching").
   4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
      what a withholding rule permits is a load matter, measured and
      documented, not refused.
+- **T19 lands as it stands; purge records are T19b** (decided by the user
+  2026-12-15, jinaga-spec#165). T19 gives no purge guarantee in
+  production: the replicator's policy carries no purge conditions, and
+  `feedsUnder_purge` holds under `withholdPChecks` and `purgeSpares`. T19b
+  is purge records: each root's purge decided on every save (every fact the
+  store has saved, not the store as purged); a per-root record of the ids
+  its purge spares, kept after the facts; a record read permitted by
+  `/load`'s reach (holding a hash is not permission); `isTopped` checked on
+  purge conditions. It starts with a proposed change to jinaga-spec#20.
+  Why: with trigger fetching, no store of facts alone gives convergence,
+  arrival-order independence and #20's purge (argued; the two concrete
+  savers fail asserted histories), and the record design passes every
+  screen (`docs/tiers.md`, T19, "Trigger fetching").
 - **A grant travels with what it grants** (design (d), decided by the user
   2026-12-12, jinaga-spec#165 T18). A match's *grants* are the other
   matches of its level that join a given it and the matches it needs do not
@@ -227,8 +241,8 @@ last checked; check the issue before acting on one.
   an order is sent only for an order that is not cancelled, and the trigger
   itself is always sent (`withhold-purge-sibling-condition`). T19 states
   it (`Purge.lean`, `guardTrips`): each match's purge conditions are walked
-  first and guard its other conditions. Rejected: the guard both ways and
-  the trigger withheld (both break monotone cover).
+  first and guard its other conditions. Rejected: the guard both ways (monotone
+  cover fails) and the guard reversed (P and the purge statement fail).
 - **Nested negative filters are a later stage** (decided 2026-12-11).
   Deleted, restored, deleted again (`withhold-deleted-again`) is a known gap
   of `Withholds`: `Passes` looks one level deep, so every cut sends the
@@ -661,7 +675,8 @@ last checked; check the issue before acting on one.
   stronghold (a check on the read with an unconditional purge theorem)
   stopped: no check on the read's text implies `purgeSpares`; the options
   (the model's roles in the policy, the crude refusal, the per-graph
-  hypothesis, a change to #20) await the user. Open as well: passing a
+  hypothesis, a change to #20) were superseded by purge on save and then
+  by T19b. Open as well: passing a
   policy's purge conditions to the replicator's cuts, the rule side under
   them, hosted deferral and tier linkage of `feedsUnder`. See
   `docs/tiers.md`, T19. Purge on save, explored next (2026-12-15), keeps
@@ -669,9 +684,8 @@ last checked; check the issue before acting on one.
   convergence after the replica's own purge is false and #20's purge
   depends on arrival order (counterexamples in `check-feeds purge`);
   jinaga.js and jinaga-server keep a purged fact that arrives after its
-  trigger (`probe.mts purge-save`, not filed). Stopped for the user's
-  choice among four options with their cost (`docs/tiers.md`, T19,
-  "Purge on save"). Trigger fetching, explored next (2026-12-15): a replica
+  trigger (`probe.mts purge-save`, not filed). Stopped; its options are
+  superseded by T19b (`docs/tiers.md`, T19, "Purge on save"). Trigger fetching, explored next (2026-12-15): a replica
   reads the purge condition of each root it holds. With a store of facts
   alone it fails convergence or arrival-order independence on six facts
   and one purge condition; a purge record per root (the ids each root's
@@ -679,8 +693,8 @@ last checked; check the issue before acting on one.
   root) passes every screen, 10,000 random graphs included, for purge
   conditions `isTopped` decides. Holding a root's hash is not permission
   (as for `/load`); a policy-load check needs roles, a per-request one
-  does not. Stopped for the user's choice (`docs/tiers.md`, T19, "Trigger
-  fetching"). Nothing in the spec changed.
+  does not. Decided: T19 lands as it stands and purge records become T19b
+  (`docs/tiers.md`, T19, "Trigger fetching"). Nothing in the spec changed.
 - jinaga-spec#165 T18, withholding (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t18-withholding`, after T17. Stated:
   `Withholds s Fs` (`Withhold.lean`), of the placed form
