@@ -5090,7 +5090,9 @@ facts are not in feeds apart from triggers, (4) share only what 1 to 3 need.
   carries each purge condition on its type, as a negative condition on it;
   (b) every other condition on the match reaches no match of a root type, at
   any depth. A *secondary read* is a read given a root (it breaks (a)); it
-  is served only for a root a guarded read returned.
+  is permitted by a distribution rule whose own read is guarded, so the
+  rule permits no root with a trigger (the bounded oracle below), with no
+  state per reader.
 * **Purge conditions**, checked where the policy loads them:
   `PurgeCondition.isShaped` (#20's shape: one given with no conditions, and
   only path conditions; `isShaped_iff`) and `PurgeCondition.isTopped`
