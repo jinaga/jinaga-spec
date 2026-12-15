@@ -134,6 +134,41 @@ def Condition.isPositive : Condition → Bool
 /-- The conditions with the positive ones moved last, each part in its order. -/
 def positivesLast (cs : List Condition) : List Condition := cs.filter (!·.isPositive) ++ cs.filter (·.isPositive)
 
+/-! ## Moving the conditions a predicate selects last
+
+One rewriting serves two forms: each match's positive conditions moved last
+(`Specification.positivesLast`, T2) and each match's purge conditions moved
+first (`Specification.purgeOrdered`, T19), which moves the others last. -/
+
+mutual
+  /-- Each match's conditions that `p` selects, given the match's unknown,
+  moved after its others, each part in its order, at every depth. -/
+  def lastIn (p : Label → Condition → Bool) : List Match → List Match
+    | [] => []
+    | .mk u cs :: rest => .mk u ((lastEach p cs).filter (!p u ·) ++ (lastEach p cs).filter (p u)) :: lastIn p rest
+
+  def lastEach (p : Label → Condition → Bool) : List Condition → List Condition
+    | [] => []
+    | .path pc :: cs => .path pc :: lastEach p cs
+    | .existential e ms :: cs => .existential e (lastIn p ms) :: lastEach p cs
+end
+
+mutual
+  def lastProjection (p : Label → Condition → Bool) : Projection → Projection
+    | .fact l => .fact l
+    | .composite cs => .composite (lastComponents p cs)
+
+  def lastComponents (p : Label → Condition → Bool) : List Component → List Component
+    | [] => []
+    | .specification n ms q :: cs => .specification n (lastIn p ms) (lastProjection p q) :: lastComponents p cs
+    | c :: cs => c :: lastComponents p cs
+end
+
+/-- The specification with each match's conditions that `p` selects moved
+last, at every depth and in every child specification. -/
+def Specification.lastBy (p : Label → Condition → Bool) (s : Specification) : Specification :=
+  { s with matchList := lastIn p s.matchList, projection := lastProjection p s.projection }
+
 /-- The number of existential conditions of the polarity `e` among the
 conditions: positive if `e`, negative if not. -/
 def polarCount (e : Bool) (cs : List Condition) : Nat :=

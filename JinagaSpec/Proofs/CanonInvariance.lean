@@ -1245,15 +1245,6 @@ theorem existentials_scoped : ∀ {A : List Name} {ms : List Match}, ScopedMatch
 
 /-! ## Labels declared once -/
 
-theorem nodup_flatMap_of_mem {α β : Type} {f : α → List β} : ∀ {l : List α}, (l.flatMap f).Nodup →
-    ∀ {a : α}, a ∈ l → (f a).Nodup
-  | [], _, _, h => absurd h List.not_mem_nil
-  | _ :: _, h, _, ha => by
-    rw [List.flatMap_cons] at h
-    rcases List.mem_cons.1 ha with rfl | ha
-    · exact (List.nodup_append.1 h).1
-    · exact nodup_flatMap_of_mem (List.nodup_append.1 h).2.1 ha
-
 theorem declared_existential {e : Bool} {ns : List Match} :
     declaredConditions [.existential e ns] = declaredMatches ns := by
   simp [declaredConditions]

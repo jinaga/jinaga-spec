@@ -87,9 +87,9 @@ contexts of what the read permits (`Specification.permittedContextsBy`,
 T18c). Cut G, production since T18b, passes the check on every bound read
 screened (`CheckFeeds.lean`, `docs/tiers.md`, T18c): checked, not proved. -/
 
-theorem mem_permitted_of_rep {t : Specification} {g : Graph} {env : Env} {p : List Match × List (List Match)}
-    (hp : p ∈ t.permittedReps) {ρ : Env} (hρ : ρ ∈ evalMatches g env p.1) (hps : ∀ ns ∈ p.2, Passes g ρ ns)
-    {x : Name} (hx : x ∈ names p.1) {id : FactId} (hid : ρ x = some id) : id ∈ t.permitted g env := by
+theorem mem_permitted_of_rep {t : Specification} {g : Graph} {env : Env} {pg : List Name} {p : List Match × List (List Match)}
+    (hp : p ∈ t.permittedReps pg) {ρ : Env} (hρ : ρ ∈ evalMatches g env p.1) (hps : ∀ ns ∈ p.2, Passes g ρ ns)
+    {x : Name} (hx : x ∈ names p.1) {id : FactId} (hid : ρ x = some id) : id ∈ t.permitted g env pg := by
   obtain ⟨⟨pre, w, gs⟩, hc, rfl⟩ := List.mem_map.1 hp
   refine self_mem_ancestorsOf (List.mem_append_right _ (List.mem_flatMap.2 ⟨_, hc, List.mem_flatMap.2 ⟨ρ,
     List.mem_filter.2 ⟨hρ, List.all_eq_true.2 fun ns hns => passes_iff.2 (hps ns hns)⟩,
@@ -97,18 +97,18 @@ theorem mem_permitted_of_rep {t : Specification} {g : Graph} {env : Env} {p : Li
 
 /-- **The check is sound: feeds that pass `withholdPChecks t` withhold what
 the form `t` does not permit, on every graph.** -/
-theorem withholdsP_of_checks {t : Specification} {Fs : List Specification} (h : withholdPChecks t Fs = true) :
-    WithholdsP t Fs := by
+theorem withholdsP_of_checks {t : Specification} {Fs : List Specification} {pg : List Name}
+    (h : withholdPChecks t Fs pg = true) : WithholdsP t Fs pg := by
   simp only [withholdPChecks] at h
   generalize closedPart _ _ _ = ctxs at h
   simp only [Bool.and_eq_true, List.all_eq_true] at h
   obtain ⟨⟨⟨hokr, hok⟩, hcl⟩, hF⟩ := h
   have hokr' := fun p hp => ctxOK_of_contextOK (hokr p hp)
   have hok' := fun p hp => ctxOK_of_contextOK (hok p hp)
-  have hfeed : ∀ f ∈ Fs, Backed t.permittedReps ctxs f.matchList ∧ _ := fun f hf =>
+  have hfeed : ∀ f ∈ Fs, Backed (t.permittedReps pg) ctxs f.matchList ∧ _ := fun f hf =>
     have ⟨hb, ho⟩ := hF f hf; ⟨backed_of_backedBy hb, feedOK_sound ho⟩
   intro g env
-  refine ⟨fun φ hφ => ?_, fun keep hkp _ f hf φ => ?_⟩
+  refine ⟨fun φ hφ => ?_, fun keep hkp f hf φ => ?_⟩
   · obtain ⟨f, hf, hφ⟩ := List.mem_flatMap.1 hφ
     obtain ⟨tu, htu, hφ⟩ := List.mem_flatten.1 hφ
     obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 htu
@@ -121,7 +121,7 @@ theorem withholdsP_of_checks {t : Specification} {Fs : List Specification} (h : 
     obtain ⟨ρ, hρ, aρ⟩ := eval_of_sat ok.inScope (hs.of_paths hpF) (agree_of_eval hτ hfr)
     exact mem_permitted_of_rep hp hρ (fun ns hns => passes_agree aρ (ok.guards ns hns) (hG ns hns _ _ hs)) hxp
       (by rw [← aρ x (List.mem_append_right _ hxp)]; exact hid)
-  · have hkept : ∀ id ∈ t.permitted g env, KeptBy g keep id := fun id hid a ha =>
+  · have hkept : ∀ id ∈ t.permitted g env pg, KeptBy g keep id := fun id hid a ha =>
       hkp a (ha.elim (· ▸ hid) fun ha => ancestorsOf_complete ha hid)
     obtain ⟨hb, hsh, hsc, hnd, hfr⟩ := hfeed f hf
     simp only [deliver, Specification.tuples, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_flatten,

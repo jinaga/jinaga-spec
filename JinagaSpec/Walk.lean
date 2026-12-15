@@ -63,7 +63,7 @@ mutual
     | [] => k P
     | m :: rest =>
       negWalk dep (fun Q => levelWalk dep k kg X Q (before ++ [m]) rest) (kg || deepWalks rest)
-        (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m))
+        (Cut.unit dep.purges X P (dep.hostsOf before) m (dep.hostOf before m))
         (P ++ level [m]) (negativesOf [m])
   termination_by ms => (sizeOf ms, 0)
   decreasing_by level_decreasing

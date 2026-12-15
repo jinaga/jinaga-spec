@@ -8656,6 +8656,248 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   on the established vectors, so they are recorded as the spec's decisions,
   not as divergences.
 
+### Purge conditions guard their root's other conditions (jinaga-spec#165, T19, 2026-12-15)
+
+* **Decided and proved: a root's purge condition guards the root's other
+  conditions, one way, and its trigger is always sent.** The cut takes
+  the purge conditions by their labels (`GrantCtx.purges`) and walks each
+  match's purge conditions first (`Specification.purgeOrdered`); each other
+  excluding feed on the match holds the purge condition's state
+  (`guardTrips`). `Specification.feedsUnder` has cover, monotone cover, the
+  page, canonical feeds and labels once (`feedsUnder_cover`, `_monotone`,
+  `_local`, `_canonical`, `_nodup`), and with no purge conditions it is
+  production's cut (`feedsUnder_nil`). Purged facts are not in feeds:
+  `purge_withheld` from `WithholdsP` under the purge tags and the hypothesis
+  `purgeSpares` (decided by `purgeSpares_iff`, negative vector
+  `purge-unguarded-root`), and `feedsUnder_purge` from the check.
+* **Rejected: the guard in both directions**, which withholds the trigger
+  while the root is otherwise excluded. On `purge-sibling-guarded`, an
+  order cancelled and held is sent neither feed, so a replica that held
+  the order reads it forever: monotone cover, the page, P and the purge
+  statement fail (`check-feeds` mutant). **Rejected: the guard reversed**
+  (the trigger withheld while the root is otherwise excluded, the other
+  conditions unguarded): P and the purge statement fail; it is what
+  jinaga.js does when the purge condition is written last. **Rejected:
+  guarding as written** (no reorder): the hold-first writing sends the hold
+  of a cancelled order (`purge-sibling-hold-first`, `purge-with-grants`).
+  **Rejected for P: dropping the purge guard** (`GrantCtx.purgeGuards`):
+  P then permits the hold of a cancelled order, `purgeSpares` fails on
+  `purge-sibling-guarded`, `-hold-first` and `purge-with-grants`, and the
+  purge theorem says nothing about the reads the guard protects. (The
+  earlier mutant "the trigger withheld" filtered the purge condition's feed
+  by itself, which empties it on every graph; it was replaced.)
+* **False: a check on the read's text makes the purge statement hold on
+  every graph** (review of T19, 2026-12-15). Each of the review's four
+  reads passes `isWellFormedDeep`, `isRootedDeep`, carries the purge
+  condition on every match of the root's type, passes `withholdPChecks`
+  under the purge tags and jinaga.js's `testSpecificationForCompliance`,
+  and `feedsUnder` still sends a fact the purge of order 1 removes:
+  `purge-positive-sibling` (the payment, joined into the order's level, is
+  sent with the trigger by the purge condition's own feed),
+  `purge-root-as-given` (a given carries no condition), `purge-line-by-product`
+  (the line is reached through its product, never its order), and
+  `purge-in-negative` (the hold is a witness of a depth-2 restoration,
+  which the guard does not reach). Two more show that no check on the
+  read's text can close the gap: `purge-untyped-descendant` (the guarded
+  read of `purge-sibling-guarded`, on a graph where a live order also
+  points at the cancelled one by a role the read never walks) and
+  `purge-two-valued-role` (a hold whose role `order` names a live order and
+  a cancelled one, sent through the live one). The purge removes every
+  strict descendant by any role, and a `Graph` constrains no role's type or
+  arity, so on some graph any fact a read delivers is purged. All seven are
+  negative vectors of `purgeSpares`. A sound check needs the model's roles
+  (and their arity) as input, with a hypothesis that the graph conforms;
+  the options and their cost are in `docs/tiers.md`, T19. Measured among
+  the guarded reads (18 established, 72 probe C, 1 family): the shapes
+  decidable from the text refuse 1, 10 and 0; refusing every match below a
+  root's type in the read's own roles refuses 1, 28 and 1. Stopped before
+  building one: the choice is the user's.
+* **`WithholdsP` is stronger.** T18 asked the part to keep what witness
+  levels bind (`witnessed`) as well as what is permitted; the proof never
+  read that, so the hypothesis and the definition are gone.
+* **jinaga.js guards by the written order** (confirmed with
+  `probe.mts purge`, added to the `jinaga-conformance` skill, at jinaga.js
+  df939e5). Its `buildFeeds` reads no purge condition; the condition
+  written first guards the one written after. On
+  `purge-sibling-hold-first` its feeds, read on the vector's graph by the
+  port's semantics, deliver `[1, 3]` where the spec's deliver `[1, 2]`: the
+  hold of the cancelled order (3), which the purge removes and the purge
+  form does not permit, and not the cancellation (2), the trigger, while the
+  order is held. On `purge-with-grants` they deliver `[2, 3, 5, 6, 7]`
+  against `[2, 3, 4, 6, 7]`: the flag of the deleted document, and not the
+  deletion. A replica that purged the order is resent its hold, and one that
+  has not purged never learns of the cancellation while the hold stands.
+  Theorems: `feedsUnder_purge` (the hold is withheld), `feedsUnder_monotone`
+  (the trigger must be sent). Not filed.
+* **jinaga.js accepts reads that leak purged facts** (`probe.mts purge` and
+  `testSpecificationForCompliance`, jinaga.js df939e5). Its compliance check
+  reads only a specification's top-level matches, rejecting a match of a
+  purged type without the purge condition, or a path through the purged
+  type; it compares roles by name and type and conditions position by
+  position. It passes every read of the six new negative vectors, and its
+  feeds deliver, on each vector's graph, the fact the purge removes: the
+  payment and the hold (`purge-positive-sibling`), the hold
+  (`purge-root-as-given`, `purge-in-negative`), the line
+  (`purge-line-by-product`), the second order (`purge-untyped-descendant`)
+  and the two-order hold (`purge-two-valued-role`). A peer that purged the
+  order is resent what it removed. Not filed.
+* **Not proved**: hosted deferral and tier linkage of `feedsUnder`; the
+  purge statement for every read a check admits, which is false without
+  the model's roles (above); the replicator's policy does not yet carry
+  purge conditions, so production's feeds are unchanged.
+
+### Purge on save (jinaga-spec#165, T19, explored 2026-12-15)
+
+The user's next idea: the replicator purges when it saves, and drops an
+arriving fact that a trigger it already holds would purge, so no store
+holds a purged fact and requirement 3 becomes a property of the store.
+Screened in `check-feeds purge` (`savePurged`, a candidate in the test
+file, not the spec) before stating anything; stopped at the stop condition,
+because convergence after the replica's own purge is false.
+
+* **jinaga.js and jinaga-server purge only when a trigger is saved, and
+  keep a purged fact that arrives later** (confirmed with
+  `probe.mts purge-save`, added to the `jinaga-conformance` skill: jinaga.js
+  df939e5 with its `MemoryStore`, and jinaga-server 43f2ceb with its
+  `PostgresStore` against Postgres 16 and the `PurgeManager` of its jinaga
+  6.18.0). `FactManager.save` runs `PurgeManager.triggerPurge` on the facts
+  it added: it runs each purge condition's inverse from each added fact,
+  and purges a root only when an added fact is one of its triggers
+  (`purgeDescendants`, sparing every trigger of the root's purge
+  conditions and their ancestors). A fact that is not a trigger is never
+  checked against the triggers the store holds. Replaying each purge
+  vector's graph one fact per save, the store matches the purge when the
+  triggers arrive last, and holds the purged fact when they arrive first or
+  in the graph's order, on 10 of the 11 vectors (the eleventh purges
+  nothing): the hold, the payment, the line, the second order, the
+  two-order hold, the flag. So both stores depend on arrival order, and a
+  replica sent a purged fact after the trigger keeps it. jinaga.js's
+  `IndexedDBStore.purgeDescendants` is not implemented (returns 0). The
+  spec's candidate drops each such fact (`saveMutants`, "purge only the
+  roots a saved fact triggers", caught by 21 histories). Not filed.
+* **Screened true, not proved: purge on save keeps the store free
+  of purged facts, closed, and its feeds free of purged facts, for every
+  read.** On each purge vector's graph replayed in three orders (in order,
+  triggers last, triggers first) and on a late hold with a note, the store
+  holds no fact a held trigger purges, holds every predecessor, and neither
+  cut G under the purge conditions nor production's cut (`s.feeds`, with
+  no guard) sends a fact the vector's purge removes, the seven negative
+  vectors included. Mutants caught: no purge, jinaga.js's (above), a purge
+  that removes the trigger and its ancestors, and one that drops a late
+  fact but keeps its successor (`purge-sibling-guarded (late successor)`,
+  where the store is then not closed).
+* **False: convergence after the replica's own purge.** Statement tried: a
+  replica holding, with their predecessors, what the feeds delivered before
+  the trigger and what they deliver from the purged store, purged by the
+  triggers it holds, reads what the replicator reads. Counterexamples
+  (`convergenceCounterexamples`, asserted in `check-feeds purge`), each a
+  store, a read, then the trigger saved:
+  - smallest: `(o: Order) { h: Hold [h->order: Order = o] } => h` given
+    order 1, facts order 1 and hold 3, then cancellation 2. The replicator
+    purges the hold and reads nothing; the read's feeds never carry the
+    cancellation, so the replica keeps the hold and reads it;
+  - the line by its product (`purge-line-by-product`'s read): the line is
+    purged, the replica keeps it;
+  - `purge-untyped-descendant`'s read, every match guarded, with the
+    cancelled order 1 in another store and order 5 pointing at it by
+    `split`: the replicator purges order 5, the replica, which never sees
+    order 1's cancellation, keeps reading it. No check on the read's text
+    rules this out, for the reason the purge statement needed
+    `purgeSpares` (above);
+  - a paid order (`purge-positive-sibling`'s read): the purge removes the
+    payment, the cancellation's feed joins the payment, so the trigger is
+    withheld from then on and the replica keeps reading the order. The
+    screen's "trigger withheld" fails on that vector in every order.
+  The hypothesis convergence needs is that the read's feeds deliver the
+  triggers of every purged root above a fact they delivered before. It is
+  a property of the graph; no check on the read's text decides it, and no
+  invariant of the replicator's store implies it, since the fact is stale
+  on the replica. Purge on save moves the gap from requirement 3 to
+  requirement 1; it does not close it. The options, with their cost, are in
+  `docs/tiers.md`, T19, "Purge on save". Superseded by T19b (purge records).
+* **False: the purge of each root, as jinaga-spec#20 defines it, does not
+  depend on arrival order** (`orderDependence`, asserted). Two roots, an
+  order with a cancellation as trigger and a batch with a closing; the
+  cancellation also points at the batch and at line 3 of the order, and
+  line 4 is the order's other line. Received in one batch the store keeps
+  `[1, 2, 3, 6]`; with line 4 received last, after the closing purged the
+  cancellation, it keeps `[1, 2, 3, 4, 6]`: the order holds no trigger any
+  more, so nothing purges line 4. A purge that spares every held root's
+  triggers and their ancestors (global protection, `global` in `arrivalOrders`, asserted)
+  gives `[1, 2, 3, 5, 6]` both ways, but changes #20 (the cancellation
+  outlives its batch's purge), and is still order-dependent for a purge
+  condition whose two matches join only through the given (a customer's
+  note and flag: `[1, 2, 4, 5]` against `[1, 2, 3, 4, 5]`). Order
+  independence would need global protection and purge conditions whose
+  every result lies below one of its facts; neither was stated or proved.
+* **The guard earns nothing for requirement 3 under purge on save**
+  (screened): production's cut without the guard sends no purged fact from
+  a purged store, on every history above. It still matters to a replicator
+  that does not purge on save, which is jinaga.js and jinaga-server today.
+  Not removed: the choice among the options comes first.
+
+### Trigger fetching (jinaga-spec#165, T19, explored 2026-12-15)
+
+The user's design: every replica purges on save, and a replica that holds
+a fact of a purge condition's root type reads that root's purge condition,
+given the root, so it learns the trigger of every root above a fact it
+holds, with no model of roles. Screened in `check-feeds purge` and
+`check-feeds trigger` (test file only), mutants first; stopped at the stop
+conditions. Details and options: `docs/tiers.md`, T19, "Trigger fetching".
+
+* **With trigger fetching, the four convergence counterexamples of purge on
+  save converge**, under every purge screened.
+* **Argued (not screened for every store): no store of facts alone gives
+  convergence, arrival-order independence and #20's purge of every root
+  whose trigger it saved, for one purge condition.** The two concrete
+  savers fail asserted histories. Line 3 of order 1, order 1 cancelled (2), order 7 cancelled
+  by a fact (8) that also points at line 3, line 9 of order 7 last. A
+  replica reading order 1's lines holds the same facts whether 8 exists or
+  not, so it purges line 3. A replicator that keeps 8 keeps line 3
+  (closure) and diverges from it (`lineBelowAnotherTrigger`, asserted
+  under "every trigger spared"); one that drops 8 holds what it would had
+  order 7 never been cancelled, so it keeps line 9 only when it arrives
+  last (`[1, 2, 7]` against `[1, 2, 7, 9]`, asserted under #20's purge of
+  each root on the store), or else does not purge line 9 though it saved
+  order 7's trigger. The second branch has its own convergence
+  counterexample: a trigger purged by another root (orders 1 and 7, order
+  1's cancellation also pointing at order 7): the purge of order 7 removes
+  it, order 1's trigger read is then empty, and the replica keeps the line
+  the replicator purged (`triggerPurgedByAnother`).
+* **False: #20's purge of each root, decided on the store as purged, is
+  independent of arrival order, for any nonempty set of purge conditions**:
+  the history above has one, and `[1, 7, 8]` against `[1, 3, 7, 8]` on five
+  facts. A condition on the purge conditions cannot exclude it: it needs a
+  cancellation of one order that points at another order, or at a fact
+  below it, by a role no purge condition names.
+* **Screened true, not proved: a purge record.** Each root's purge decided
+  on every fact saved, the store keeping per purged root the ids its purge
+  spares, and the trigger read returning that record: convergence,
+  the store invariant and requirement 3 on every vector history and named
+  history, and convergence and arrival-order independence on 10,000 random
+  graphs of untyped roles (#20's purge of each root on the store fails
+  convergence on 16 and depends on the schedule on 29; sparing every
+  trigger fails convergence on 20). Order independence needs purge
+  conditions whose every result lies below one of its facts (`isTopped`,
+  decided from the text); a customer's note and flag joined only through
+  the customer defeat it. Every purge condition jinaga.js's and
+  jinaga.net's tests admit passes `isTopped`.
+* **Holding a root's hash is not permission to read its triggers.** The
+  spec's `/load` (`Replicator.load`, `Session.refresh`) already loads a fact
+  only for a reader a page named it or a successor to, and drops it on
+  revocation; a hash is computed from content, so a root with few fields
+  can be guessed. As a feed of facts, the trigger read sends triggers the
+  read does not permit on 3 of 11 purge vectors. The check the design
+  asked for at policy load ("a rule that shares a fact below a root shares
+  its triggers") needs roles; per request, `/load`'s reach decides it from
+  the pages the rules admitted.
+* **jinaga.js and jinaga-server** purge a root only when one of its
+  triggers is saved, decided on the store, and keep no record
+  (`probe.mts purge-save`, above), so they show both failures. They would
+  need: a purge record per root, purge on every save (dropping a late fact
+  a record purges), a record request per held root, and replicas that
+  apply it. Not filed: T19b specifies it first.
+
 ## Where the proof effort went
 
 | file | what it proves |

@@ -39,6 +39,10 @@ SHOW=1 npx tsx $P canonical ../../vectors/content   # ...and print each pair
 npx tsx $P read ../../vectors/fact-read             # POST /read as jinaga-server#321 answers it
 npx tsx $P intersect ../../vectors/fact-read        # refused reads whose intersected feeds serve facts (jinaga-spec#93)
 npx tsx $P feedhash ../../vectors/feed-identity     # jinaga.js computeFeedHash per pair, against `same` (jinaga-spec#115)
+npx tsx $P purge ../../vectors/purge                # jinaga.js buildFeeds on each purge vector: purged facts sent, triggers withheld
+npx tsx $P purge-save ../../vectors/purge           # the graph saved in three orders through PurgeManager: purged facts kept
+PG=postgres://user:pass@localhost/throwaway PG_RESET_PUBLIC=1 JINAGA_SERVER=../../../jinaga-server \
+  npx tsx $P purge-save ../../vectors/purge         # ...with jinaga-server's PostgresStore; drops and recreates schema public, so it refuses without PG_RESET_PUBLIC=1
 ```
 
 The `feedhash` check runs jinaga.js's `computeFeedHash`

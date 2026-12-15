@@ -145,6 +145,35 @@ export const holdersOf = (matches: Match[]): [string, string[]][] => {
     return fl.flatMap((x, i) => negatives(x).map(() => [x.unknown.name, es[i]] as [string, string[]]));
 };
 
+/* ---------------- The purge guard (jinaga-spec#165 T19) ---------------- */
+
+/** The condition of level `ns` is one of the purge conditions `pg` names (`isPurgeLevel`). */
+export const isPurgeLevel = (pg: string[], ns: Match[]): boolean => ns.length > 0 && pg.includes(ns[0].unknown.name);
+
+/** The tag a purge condition's state is held by (`purgeTag`). */
+export const purgeTag = (ns: Match[]): string => ns.length > 0 ? ns[0].unknown.name : "";
+
+type Trip = [[string, string[]], Match[]];
+
+/**
+ * A unit's conditions, each purge condition guarding the other conditions on
+ * its match (`guardTrips`): a purge condition's state is tagged with its own
+ * label and held wherever a state of its match is, and by each other
+ * condition on its match; never by another purge condition on it.
+ */
+export const guardTrips = (pg: string[], T: Trip[]): Trip[] => {
+    const tags: [string, string][] = T.filter(t => isPurgeLevel(pg, t[1])).map(t => [t[0][0], purgeTag(t[1])]);
+    const held = (y: string) => tags.filter(([x]) => x === y).map(([, c]) => c);
+    const expand = (pr: string[]) => pr.filter(y => !tags.some(([, c]) => c === y)).flatMap(y => [y, ...held(y)]);
+    return T.map(t => isPurgeLevel(pg, t[1])
+        ? [[purgeTag(t[1]), expand(t[0][1])], t[1]] as Trip
+        : [[t[0][0], [...expand(t[0][1]), ...held(t[0][0])]], t[1]] as Trip);
+};
+
+/** The purge conditions a cut guards with (`Cutting.purges`). */
+const purgesOf = (dependent: Cutting): string[] =>
+    typeof dependent === "object" ? dependent.grant.purges ?? [] : [];
+
 /**
  * What an excluding feed at a unit's negative condition holds before the
  * condition's level (`Cut`): the unit (`host`); `baseOf(seed)`, the level's
@@ -202,21 +231,24 @@ export const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut
 /* ---------------- Grants (jinaga-spec#165, T18) ---------------- */
 
 /** The givens of a form, and each gate with the given it is bound to (`GrantCtx`). */
-export type GrantCtx = { givens: string[]; gates: [string, string][] };
+export type GrantCtx = { givens: string[]; gates: [string, string][]; purges?: string[] };
 
 /** Every match of `ms`, each followed by those of its conditions at any depth (`deepMatches`). */
-const deepMatches = (ms: Match[]): Match[] =>
+export const deepMatches = (ms: Match[]): Match[] =>
     ms.flatMap(m => [m, ...m.conditions.flatMap((c: any) => c.type === "existential" ? deepMatches(c.matches) : [])]);
 
 /** The match lists of each path from the projection to a child specification (`Projection.paths`, first components). */
-const projectionPaths = (p: Specification["projection"]): Match[][] =>
+export const projectionPaths = (p: Specification["projection"]): Match[][] =>
     [[], ...children(p).flatMap(c => projectionPaths(c.projection).map(x => [...c.matches, ...x]))];
+
+/** Every match of `s` at every depth (`Specification.allMatches`). */
+export const allMatches = (s: Specification): Match[] => deepMatches([...s.matches, ...projectionPaths(s.projection).flat()]);
 
 /** The givens and gates of `s`, its gates read from every match at every depth (`Specification.grantCtx`). */
 export const grantCtx = (s: Specification): GrantCtx => {
     const givens = s.given.map(g => g.label.name);
     const gates: [string, string][] = [];
-    for (const m of deepMatches([...s.matches, ...projectionPaths(s.projection).flat()])) {
+    for (const m of allMatches(s)) {
         const cs = paths(m).conditions;
         if (cs.length !== 1) continue;
         const pc = cs[0] as any;
@@ -225,7 +257,7 @@ export const grantCtx = (s: Specification): GrantCtx => {
         const g = givens.includes(pc.labelRight) ? pc.labelRight : gates.find(([x]) => x === pc.labelRight)?.[1];
         if (g !== undefined) gates.push([m.unknown.name, g]);
     }
-    return { givens, gates };
+    return { givens, gates, purges: [] };
 };
 
 /** The givens the path conditions of `ms` join, a gate counting as its given (`GrantCtx.reach`). */
@@ -319,7 +351,9 @@ function* levelWalk(dependent: Cutting, k: Walk, kg: boolean, X: Match[], P: Mat
         const keep = needed(seed, hosts).flatMap(h => declaredMatches([h]));
         return [...X, ...P.filter(x => keep.includes(x.unknown.name)), ...level([m])];
     };
-    const cut: Cut = { holders: holdersOf([m]), states: [], host: hostOfCut(dependent, before, m), baseOf };
+    const trips: Trip[] = holdersOf([m]).map((h, i) => [h, negativesOf([m])[i]]);
+    const holders = guardTrips(purgesOf(dependent), trips).map(t => t[0]);
+    const cut: Cut = { holders, states: [], host: hostOfCut(dependent, before, m), baseOf };
     yield* negWalk(dependent, Q => levelWalk(dependent, k, kg, X, Q, [...before, m], rest), kg || deepWalks(rest), cut, [...P, ...level([m])], negativesOf([m]));
 }
 

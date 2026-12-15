@@ -75,6 +75,8 @@ import JinagaSpec.Serve
 import JinagaSpec.Withhold
 import JinagaSpec.Grant
 import JinagaSpec.GrantFeeds
+import JinagaSpec.Purge
+import JinagaSpec.PurgeCases
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.Projections
 import JinagaSpec.Proofs.Page
@@ -159,6 +161,8 @@ import JinagaSpec.Proofs.DependentDefer
 import JinagaSpec.Proofs.Withhold
 import JinagaSpec.Proofs.Grant
 import JinagaSpec.Proofs.GrantCheck
+import JinagaSpec.Proofs.DependentGuard
+import JinagaSpec.Proofs.Purge
 import JinagaSpec.Proofs.WithholdContexts
 import JinagaSpec.Proofs.PlacedForm
 import JinagaSpec.Proofs.DependentCover

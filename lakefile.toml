@@ -26,6 +26,12 @@ root = "Check"
 name = "check-inverse"
 root = "CheckInverse"
 
+[[lean_lib]]
+name = "CheckFeeds"
+
+[[lean_lib]]
+name = "CheckPurge"
+
 [[lean_exe]]
 name = "check-feeds"
-root = "CheckFeeds"
+root = "CheckFeedsMain"

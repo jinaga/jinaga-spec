@@ -33,7 +33,7 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
     -- the condition's level, written so that each feed after it is cut as written
     obtain ⟨n', hcn, hkn, hT⟩ : ∃ n', Corr RM t.2 n' ∧ KeepsScope t.2 n' ∧ ∀ (Q' : List Match) (G0' : List Name) rest,
         Hygiene G0' Q' (n' :: rest) →
-        LevelRel id (cutAt .dependent (walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m m)
+        LevelRel id (cutAt .dependent (walkCut (Cut.unit [] X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m m)
           (hs1.map fun q => (q.1.2, q.2))) (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m])
           (hs1.map fun q => (q.1.2, q.2))) t.2 ++ level t.2) (Q' ++ level n') →
         ∃ F', (F' = Q' ++ level n' ∨ ∃ N ∈ negativesOf n',
@@ -86,7 +86,7 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
       List.contains_iff_mem.2 ((hq2 _).2 (htight _ (List.mem_map_of_mem hr)))
     -- cut where the condition depends, `m'`'s feed is cut as written
     have hQ' : P' ++ (Bs''.map (·.2)).flatten ++ level [m'] ≠ [] := by simp [level_ne_nil]
-    have hcut : ∀ dep, dep = .written ∨ dep = .dependent → cutAt dep (walkCut (Cut.unit P' (P' ++ (Bs''.map (·.2)).flatten)
+    have hcut : ∀ dep, dep = .written ∨ dep = .dependent → cutAt dep (walkCut (Cut.unit dep.purges P' (P' ++ (Bs''.map (·.2)).flatten)
         (dep.hostsOf (Bs''.map (·.1))) m' (dep.hostOf (Bs''.map (·.1)) m')) (H1.map fun q => (q.1.2, q.2))) (walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2)))
           qq.1.2 =
         walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2)) := by
@@ -94,14 +94,14 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
       · rfl
       rw [hostsOf_plain (fun _ h => by cases h)]
       show (walkCut _ _).feed = _
-      rw [unit_feed ht' H1 rfl, hH1]
+      rw [unit_feed (pg := Cutting.dependent.purges) ((guardTrips_nil _).trans ht') H1 rfl, hH1]
       simp only [Cut.unit, Cutting.hostOf]
       rw [keep_eq hy' hu'', List.filter_eq_self.2 hneed]
     -- the two excluding feeds are related
-    have hrel : LevelRel id ((walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m m)
+    have hrel : LevelRel id ((walkCut (Cut.unit [] X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m m)
           (hs1.map fun q => (q.1.2, q.2))).feed)
         (walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2))) := by
-      rw [unit_feed ht hs1 h1]
+      rw [unit_feed ((guardTrips_nil _).trans ht) hs1 h1]
       have hf1 : hs1.filter (fun r => t.1.2.contains r.1.1.1) =
           (hs1 ++ (t, none) :: T2.map (·, none)).filter (fun r => t.1.2.contains r.1.1.1) :=
         (filter_prior (A := hs1) (b := (t, none)) hS.2.1 (by simp [ht, h1, Function.comp_def])).symm

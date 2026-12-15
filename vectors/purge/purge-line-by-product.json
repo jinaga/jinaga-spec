@@ -1,0 +1,76 @@
+{"text":
+ "(p: Product) {\n    l: Line [\n        l->product: Product = p\n    ]\n} => l\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "l"},
+  "matches":
+  [{"unknown": {"type": "Line", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+      "labelRight": "p"}]}],
+  "given": [{"label": {"type": "Product", "name": "p"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#165",
+ "root": 1,
+ "purgeConditions":
+ [{"text":
+   "(o: Order) {\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
+   "specification":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Cancelled", "name": "c"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+        "labelRight": "o"}]}],
+    "given": [{"label": {"type": "Order", "name": "o"}, "conditions": []}]}}],
+ "name": "purge-line-by-product",
+ "graph":
+ [{"type": "Product", "predecessors": [], "id": 0},
+  {"type": "Store", "predecessors": [], "id": 4},
+  {"type": "Order", "predecessors": [{"role": "store", "id": 4}], "id": 1},
+  {"type": "Cancelled", "predecessors": [{"role": "order", "id": 1}], "id": 2},
+  {"type": "Line",
+   "predecessors": [{"role": "order", "id": 1}, {"role": "product", "id": 0}],
+   "id": 3}],
+ "givens": {"p": 0},
+ "expected":
+ {"withholdsP": true,
+  "withholdPChecks": true,
+  "triggers": [2],
+  "spares": false,
+  "purgeTags": [],
+  "purgeForm":
+  {"text":
+   "(p: Product) {\n    l: Line [\n        l->product: Product = p\n    ]\n} => l\n",
+   "specification":
+   {"projection": {"type": "fact", "label": "l"},
+    "matches":
+    [{"unknown": {"type": "Line", "name": "l"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+        "labelRight": "p"}]}],
+    "given": [{"label": {"type": "Product", "name": "p"}, "conditions": []}]}},
+  "permitted": [0, 1, 3, 4],
+  "kept": [0, 1, 2, 4],
+  "feeds":
+  [{"text":
+    "(p: Product) {\n    l: Line [\n        l->product: Product = p\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Line", "name": "l"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+         "labelRight": "p"}]}],
+     "given":
+     [{"label": {"type": "Product", "name": "p"}, "conditions": []}]}}],
+  "deliveredFromPurge": [],
+  "delivered": [3]},
+ "description":
+ "Negative vector of `purgeSpares`: a product's lines. A line points at an order and a product; the read reaches it through the product and never names the order, so nothing in its text says the line descends from a purgeable root. The line of the cancelled order is sent, and the purge removes it. Whether a line descends from an order is a fact of the model's roles, not of the read."}

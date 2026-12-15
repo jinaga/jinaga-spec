@@ -76,7 +76,7 @@ mutual
         levelFeeds .written k X P before ms = levelFeeds .written k X' P before' ms
     | k, X, X', P, before, before', [] => by simp [levelFeeds]
     | k, X, X', P, before, before', m :: rest => by
-      rw [levelFeeds, levelFeeds, negFeeds_written _ _ (Cut.unit X' P (Cutting.written.hostsOf before') m m)]
+      rw [levelFeeds, levelFeeds, negFeeds_written _ _ (Cut.unit Cutting.written.purges X' P (Cutting.written.hostsOf before') m m)]
       exact congrArg (negFeeds .written · _ _ _) (funext fun Q => levelFeeds_written k X X' Q _ _ rest)
   termination_by _ _ _ _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing

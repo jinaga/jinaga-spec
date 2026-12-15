@@ -145,7 +145,7 @@ theorem buildFeedsBy_erase (dep : Cutting) (s : Specification) : buildFeedsBy de
   simp only [buildFeedsBy, Specification.erase, h]; rfl
 
 theorem Specification.grantCtx_erase (s : Specification) : s.erase.grantCtx = s.grantCtx := by
-  unfold Specification.grantCtx Specification.erase; rw [Projection.paths_erase]
+  unfold Specification.grantCtx Specification.allMatches Specification.erase; rw [Projection.paths_erase]
 
 theorem Specification.feeds_erase (s : Specification) : s.erase.feeds = s.feeds := by
   simp only [Specification.feeds, withDistinctLabels_erase, buildFeedsBy_erase, Specification.grantCtx_erase]

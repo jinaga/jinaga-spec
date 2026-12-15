@@ -18,7 +18,8 @@
     "established": "tsx run-established-vectors.ts",
     "chain": "tsx run-chain-vectors.ts",
     "gate": "tsx run-gate-vectors.ts",
-    "context-chain": "tsx run-context-chain-vectors.ts"
+    "context-chain": "tsx run-context-chain-vectors.ts",
+    "purge": "tsx run-purge-vectors.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

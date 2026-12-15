@@ -1325,3 +1325,56 @@ reader and Eve are served, and a document wakes both) and
 refused 403 alike, with no challenge).
 `ports/typescript/run-feed-stream-vectors.ts` (`npm run feed-stream`) runs
 them.
+
+## `purge/<name>.json`
+
+A read, the purge conditions of its model (jinaga-spec#20), a graph and a
+root, and what cut G under the purge conditions does with them
+(`Specification.feedsUnder`, `JinagaSpec/Purge.lean`, jinaga-spec#165 T19,
+`docs/tiers.md`), from the cases in `JinagaSpec/PurgeCases.lean`.
+
+```jsonc
+{
+  "name": "purge-sibling-guarded",
+  "description": "...", "source": "...",
+  "specification": { ... }, "text": "...",
+  "purgeConditions": [ { "specification": { ... }, "text": "..." } ],
+  "givens": { "s": 0 },
+  "graph": [ { "id": 0, "type": "Store", "predecessors": [] }, ... ],
+  "root": 1,                       // the root the purge removes the descendants of
+  "expected": {
+    "purgeForm": { ... },          // Specification.purgeForm: each match's purge conditions first, renamed apart
+    "purgeTags": ["c"],            // Specification.purgeTags of the purge form
+    "feeds": [ { ... } ],          // Specification.feedsUnder, in order
+    "delivered": [1, 2],           // what the feeds deliver on the graph
+    "permitted": [0, 1, 2],        // Specification.permitted of the purge form, under the purge tags
+    "withholdPChecks": true,       // the check P follows from, under the purge tags
+    "withholdsP": true,            // withholdsPOn, at the part the purge keeps
+    "spares": true,                // purgeSpares: the purge keeps every permitted fact
+    "triggers": [2],               // Graph.triggers of the root
+    "kept": [0, 1, 2],             // the ids Graph.purge keeps
+    "deliveredFromPurge": [1, 2]   // what the feeds deliver from the purged graph
+  }
+}
+```
+
+Fact id lists are sorted, without repeats. A port passes a vector when each
+field is equal (`feeds` and `purgeForm` structurally, in order); where
+`spares` holds, `deliveredFromPurge` must equal `delivered`
+(`purge_withheld`). Seven vectors are negative vectors of `purgeSpares`,
+where `spares` is false and the feeds deliver a fact `kept` leaves out:
+`purge-unguarded-root` (the root carries no purge condition), the four
+reads a review of T19 built that pass every check on the read
+(`purge-positive-sibling`, `purge-root-as-given`, `purge-line-by-product`,
+`purge-in-negative`), and two that no check on the read's text can catch
+(`purge-untyped-descendant`, a fact pointing at a cancelled root by a role
+the read never walks; `purge-two-valued-role`, a role naming a live root
+and a cancelled one). A port must deliver the purged fact there too: these
+vectors fix the feeds, not a refusal. `ports/typescript/run-purge-vectors.ts`
+(`npm run purge`) checks these.
+
+Purge on save and trigger fetching (a replica reading each held root's
+purge condition) are screened on these graphs' histories in
+`check-feeds purge`, not written as vectors (`docs/tiers.md`, T19,
+"Trigger fetching"). Replicator and replica history vectors come with
+purge records, T19b.

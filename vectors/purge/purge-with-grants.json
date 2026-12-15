@@ -1,0 +1,238 @@
+{"text":
+ "(p: Project, u: User) {\n    m: Membership [\n        m->project: Project = p\n        m->user: User = u\n    ]\n    d: Document [\n        d->project: Project = p\n        !E {\n            f: Flag [\n                f->document: Document = d\n            ]\n        }\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Membership", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+      "labelRight": "p"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+      "labelRight": "u"}]},
+   {"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+      "labelRight": "p"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Flag", "name": "f"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+   {"label": {"type": "User", "name": "u"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#165",
+ "root": 3,
+ "purgeConditions":
+ [{"text":
+   "(d: Document) {\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
+   "specification":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Deleted", "name": "x"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+        "labelRight": "d"}]}],
+    "given":
+    [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}}],
+ "name": "purge-with-grants",
+ "graph":
+ [{"type": "Project", "predecessors": [], "id": 0},
+  {"type": "User", "predecessors": [], "id": 1},
+  {"type": "Membership",
+   "predecessors": [{"role": "project", "id": 0}, {"role": "user", "id": 1}],
+   "id": 2},
+  {"type": "Document", "predecessors": [{"role": "project", "id": 0}], "id": 3},
+  {"type": "Deleted", "predecessors": [{"role": "document", "id": 3}], "id": 4},
+  {"type": "Flag", "predecessors": [{"role": "document", "id": 3}], "id": 5},
+  {"type": "Document", "predecessors": [{"role": "project", "id": 0}], "id": 6},
+  {"type": "Flag", "predecessors": [{"role": "document", "id": 6}], "id": 7}],
+ "givens": {"u": 1, "p": 0},
+ "expected":
+ {"withholdsP": true,
+  "withholdPChecks": true,
+  "triggers": [4],
+  "spares": true,
+  "purgeTags": ["x"],
+  "purgeForm":
+  {"text":
+   "(p: Project, u: User) {\n    m: Membership [\n        m->project: Project = p\n        m->user: User = u\n    ]\n    d: Document [\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        d->project: Project = p\n        !E {\n            f: Flag [\n                f->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
+   "specification":
+   {"projection": {"type": "fact", "label": "d"},
+    "matches":
+    [{"unknown": {"type": "Membership", "name": "m"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+        "labelRight": "p"},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+        "labelRight": "u"}]},
+     {"unknown": {"type": "Document", "name": "d"},
+      "conditions":
+      [{"type": "existential",
+        "matches":
+        [{"unknown": {"type": "Deleted", "name": "x"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+            "labelRight": "d"}]}],
+        "exists": false},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+        "labelRight": "p"},
+       {"type": "existential",
+        "matches":
+        [{"unknown": {"type": "Flag", "name": "f"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+            "labelRight": "d"}]}],
+        "exists": false}]}],
+    "given":
+    [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+     {"label": {"type": "User", "name": "u"}, "conditions": []}]}},
+  "permitted": [0, 1, 2, 3, 4, 6, 7],
+  "kept": [0, 1, 2, 3, 4, 6, 7],
+  "feeds":
+  [{"text":
+    "(p: Project, u: User) {\n    m: Membership [\n        m->project: Project = p\n        m->user: User = u\n    ]\n    d: Document [\n        d->project: Project = p\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Membership", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+         "labelRight": "u"}]},
+      {"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"}]},
+      {"unknown": {"type": "Deleted", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given":
+     [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+      {"label": {"type": "User", "name": "u"}, "conditions": []}]}},
+   {"text":
+    "(p: Project, u: User) {\n    m: Membership [\n        m->project: Project = p\n        m->user: User = u\n    ]\n    d: Document [\n        d->project: Project = p\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    f: Flag [\n        f->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Membership", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+         "labelRight": "u"}]},
+      {"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Flag", "name": "f"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given":
+     [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+      {"label": {"type": "User", "name": "u"}, "conditions": []}]}},
+   {"text":
+    "(p: Project, u: User) {\n    m: Membership [\n        m->project: Project = p\n        m->user: User = u\n    ]\n    d: Document [\n        d->project: Project = p\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        !E {\n            f: Flag [\n                f->document: Document = d\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Membership", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+         "labelRight": "u"}]},
+      {"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Flag", "name": "f"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d"}]}],
+         "exists": false}]}],
+     "given":
+     [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+      {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
+  "deliveredFromPurge": [2, 3, 4, 6, 7],
+  "delivered": [2, 3, 4, 6, 7]},
+ "description":
+ "A project's documents, given the user's membership in it, unless deleted and unless flagged, the deletion a purge condition. The membership is a grant of the document, written first (cut G, T18b). Document 3 is deleted and flagged: its flag is not sent, its deletion is. Document 6 is flagged: its flag is sent. The purge of document 3 keeps the deletion."}

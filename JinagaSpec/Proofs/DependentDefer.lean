@@ -136,11 +136,11 @@ theorem excluding_prefix {dep : Cutting} (hdep : dep ≠ .written) : ∀ (X P be
     rw [cutAt_seedOf hdep, (walkCut_states _ _).1] at hF
     generalize hSd : dep.seedOf _ _ = S at hF
     have hSz : dep = .dependent → S = z := by rintro rfl; exact hSd.symm
-    obtain ⟨L, hL, hfeed⟩ := cut_feedAt (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (before ++ Bs.map (·.1))) z
+    obtain ⟨L, hL, hfeed⟩ := cut_feedAt (Cut.unit dep.purges X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (before ++ Bs.map (·.1))) z
       (dep.hostOf (before ++ Bs.map (·.1)) z)) rfl hist S
     rw [hfeed] at hF
     generalize hK : (P ++ (Bs.map (·.2)).flatten).filter (keepBy (needed S (dep.hostsOf (before ++ Bs.map (·.1))))) = K
-    have hbase : walkQ ((Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (before ++ Bs.map (·.1))) z
+    have hbase : walkQ ((Cut.unit dep.purges X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (before ++ Bs.map (·.1))) z
         (dep.hostOf (before ++ Bs.map (·.1)) z)).baseOf S) L =
         X ++ K ++ walkQ (level [z]) L := by
       rw [Cut.unit, ← hK]; exact walkQ_append _ _ (level_ne_nil z)

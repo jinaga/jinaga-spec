@@ -1,6 +1,7 @@
 import JinagaSpec
 import CheckGen
 import JinagaSpec.FeedCases
+import JinagaSpec.PurgeCases
 
 /-!
 # Mutants of feeds and of the normal form
@@ -1609,15 +1610,3 @@ def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
   IO.println s!"cuts of the placed form that send a detail: {placed.toList}"
   IO.println s!"{specs} specifications; cuts of the placed form failing withholdChecks: {checks.toList}"
   return if placed.contains "dependentFeeds" then 1 else 0
-
-def main (args : List String) : IO UInt32 := do
-  match args with
-  | "mutants" :: _ =>
-    for (name, a, b) in writtenTwice do
-      unless a.normalize.beq b.normalize do throw <| IO.userError s!"{name} has two normal forms"
-    let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
-      (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
-    let withhold ← withholdOnCases (feedCases.map fun c => { c with spec := withDistinctLabels c.spec })
-    return max (max normal (← mutantsOnCases)) withhold
-  | ["withhold", seeds, n] => withholdScreen seeds.toNat! n.toNat!
-  | _ => IO.println "usage: check-feeds mutants"; return 2

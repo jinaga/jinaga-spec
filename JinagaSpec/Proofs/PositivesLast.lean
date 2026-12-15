@@ -1,5 +1,4 @@
-import JinagaSpec.Proofs.Relabel
-import JinagaSpec.Chain
+import JinagaSpec.Proofs.LastBy
 
 /-!
 # The written cut reads positive conditions only in their own order (jinaga-spec#165, T2)
@@ -13,59 +12,48 @@ either order, although the canonical order puts the negative one first.
 -/
 namespace JinagaSpec
 
-mutual
-  /-- Each match's positive conditions moved last, at every depth. -/
-  def posLastIn : List Match → List Match
-    | [] => []
-    | .mk u cs :: rest => .mk u (positivesLast (posLastEach cs)) :: posLastIn rest
+/-- Each match's positive conditions moved last, at every depth. -/
+abbrev posLastIn : List Match → List Match := lastIn fun _ => Condition.isPositive
+abbrev posLastEach : List Condition → List Condition := lastEach fun _ => Condition.isPositive
+abbrev posLastProjection : Projection → Projection := lastProjection fun _ => Condition.isPositive
+abbrev posLastComponents : List Component → List Component := lastComponents fun _ => Condition.isPositive
 
-  def posLastEach : List Condition → List Condition
-    | [] => []
-    | .path pc :: cs => .path pc :: posLastEach cs
-    | .existential e ms :: cs => .existential e (posLastIn ms) :: posLastEach cs
-end
-
-mutual
-  def posLastProjection : Projection → Projection
-    | .fact l => .fact l
-    | .composite cs => .composite (posLastComponents cs)
-
-  def posLastComponents : List Component → List Component
-    | [] => []
-    | .specification n ms p :: cs => .specification n (posLastIn ms) (posLastProjection p) :: posLastComponents cs
-    | c :: cs => c :: posLastComponents cs
-end
+theorem posLastIn_nil : posLastIn [] = [] := lastIn_nil _
+theorem posLastIn_mk (u : Label) (cs : List Condition) (rest : List Match) :
+    posLastIn (.mk u cs :: rest) = .mk u (positivesLast (posLastEach cs)) :: posLastIn rest := lastIn_mk _ u cs rest
+theorem posLastEach_nil : posLastEach [] = [] := lastEach_nil _
+theorem posLastEach_path (pc : PathCondition) (cs : List Condition) : posLastEach (.path pc :: cs) = .path pc :: posLastEach cs :=
+  lastEach_path _ pc cs
+theorem posLastEach_existential (e : Bool) (ms : List Match) (cs : List Condition) :
+    posLastEach (.existential e ms :: cs) = .existential e (posLastIn ms) :: posLastEach cs := lastEach_existential _ e ms cs
+theorem posLastProjection_fact (l : Name) : posLastProjection (.fact l) = .fact l := lastProjection_fact _ l
+theorem posLastProjection_composite (cs : List Component) :
+    posLastProjection (.composite cs) = .composite (posLastComponents cs) := lastProjection_composite _ cs
+theorem posLastComponents_nil : posLastComponents [] = [] := lastComponents_nil _
+theorem posLastComponents_specification (n : Name) (ms : List Match) (q : Projection) (cs : List Component) :
+    posLastComponents (.specification n ms q :: cs) = .specification n (posLastIn ms) (posLastProjection q) :: posLastComponents cs :=
+  lastComponents_specification _ n ms q cs
 
 /-- **The specification with each match's positive conditions moved last**, at
 every depth and in every child specification. -/
-def Specification.positivesLast (s : Specification) : Specification :=
-  { s with matchList := posLastIn s.matchList, projection := posLastProjection s.projection }
+abbrev Specification.positivesLast (s : Specification) : Specification := s.lastBy fun _ => Condition.isPositive
 
 /-- One match with its positive conditions moved last. -/
 def Match.positivesLast (m : Match) : Match := .mk m.unknown (JinagaSpec.positivesLast m.conditions)
 
-/-- One condition with the matches of its level, if it has one, made so. -/
-def posLastCond : Condition → Condition
-  | .path pc => .path pc
-  | .existential e ms => .existential e (posLastIn ms)
+abbrev posLastCond : Condition → Condition := lastCond fun _ => Condition.isPositive
 
-theorem posLastEach_eq_map : ∀ cs : List Condition, posLastEach cs = cs.map posLastCond
-  | [] => by rw [posLastEach]; rfl
-  | .path pc :: cs => by rw [posLastEach, posLastEach_eq_map cs]; rfl
-  | .existential e ms :: cs => by rw [posLastEach, posLastEach_eq_map cs]; rfl
+theorem posLastEach_eq_map (cs : List Condition) : posLastEach cs = cs.map posLastCond := lastEach_eq_map _ cs
 
 /-- A match's conditions' levels made so, then its positive conditions moved last. -/
 abbrev posLastMatch (m : Match) : Match := Match.positivesLast (.mk m.unknown (m.conditions.map posLastCond))
 
-theorem posLastIn_cons (m : Match) (rest : List Match) : posLastIn (m :: rest) = posLastMatch m :: posLastIn rest := by
-  cases m; rw [posLastIn, posLastEach_eq_map]; rfl
+theorem posLastIn_cons (m : Match) (rest : List Match) : posLastIn (m :: rest) = posLastMatch m :: posLastIn rest :=
+  lastIn_cons _ m rest
 
-theorem posLastIn_eq_map : ∀ ms : List Match, posLastIn ms = ms.map posLastMatch
-  | [] => by rw [posLastIn]; rfl
-  | m :: rest => by rw [posLastIn_cons, posLastIn_eq_map rest]; rfl
+theorem posLastIn_eq_map (ms : List Match) : posLastIn ms = ms.map posLastMatch := lastIn_eq_map _ ms
 
-theorem posLastIn_append (a b : List Match) : posLastIn (a ++ b) = posLastIn a ++ posLastIn b := by
-  simp [posLastIn_eq_map]
+theorem posLastIn_append (a b : List Match) : posLastIn (a ++ b) = posLastIn a ++ posLastIn b := lastIn_append _ a b
 
 theorem isPositive_posLastCond (c : Condition) : (posLastCond c).isPositive = c.isPositive := by cases c <;> rfl
 
@@ -113,19 +101,19 @@ mutual
   /-- **Flattening commutes with moving positive conditions last.** -/
   theorem flatten_posLastIn : ∀ ms : List Match,
       flattenMatches (fun _ => true) (posLastIn ms) = posLastIn (flattenMatches (fun _ => true) ms)
-    | [] => by simp [posLastIn, flattenMatches]
+    | [] => by simp [lastIn_nil, flattenMatches]
     | .mk u cs :: rest => by
-      simp only [posLastIn, flattenMatches_cons, flattenConditions_eq]
+      simp only [posLastIn_mk, flattenMatches_cons, flattenConditions_eq]
       rw [posLastIn_append, flatMap_liftedOf_positivesLast, flatMap_liftedOf_posLastEach cs,
         flatten_posLastIn rest, filter_positivesLast, posLastEach_isPositive cs (fun b => !b),
         positivesLast_of_none (fun c hc => by simpa using (List.mem_filter.1 hc).2)]
 
   theorem flatMap_liftedOf_posLastEach : ∀ cs : List Condition,
       (posLastEach cs).flatMap liftedOf = posLastIn (cs.flatMap liftedOf)
-    | [] => by simp [posLastEach, posLastIn]
-    | .path _ :: cs => by simp [posLastEach, liftedOf, flatMap_liftedOf_posLastEach cs]
+    | [] => by simp [lastEach_nil, lastIn_nil]
+    | .path _ :: cs => by simp [lastEach_path, liftedOf, flatMap_liftedOf_posLastEach cs]
     | .existential e ms :: cs => by
-      cases e <;> simp [posLastEach, liftedOf, flatMap_liftedOf_posLastEach cs, flatten_posLastIn ms, posLastIn_append]
+      cases e <;> simp [lastEach_existential, liftedOf, flatMap_liftedOf_posLastEach cs, flatten_posLastIn ms, posLastIn_append]
 end
 
 /-! ## What the walk reads of a level -/
@@ -151,7 +139,7 @@ theorem paths_posLastMatch (m : Match) : (posLastMatch m).paths = m.paths := by
   clear h
   induction cs with
   | nil => rfl
-  | cons c cs ih => cases c <;> simp_all [posLastCond, List.filter_cons, Condition.isPath]
+  | cons c cs ih => cases c <;> simp_all [lastCond, Condition.isPath]
 
 theorem negatives_posLastMatch (m : Match) : (posLastMatch m).negatives = m.negatives.map posLastIn := by
   obtain ⟨u, cs⟩ := m
@@ -159,7 +147,7 @@ theorem negatives_posLastMatch (m : Match) : (posLastMatch m).negatives = m.nega
   have h2 : ∀ cs : List Condition, (cs.map posLastCond).filterMap neg = (cs.filterMap neg).map posLastIn := fun cs => by
     induction cs with
     | nil => rfl
-    | cons c cs ih => rcases c with _ | ⟨_ | _, _⟩ <;> simp_all [posLastCond, neg]
+    | cons c cs ih => rcases c with _ | ⟨_ | _, _⟩ <;> simp_all [lastCond, neg]
   simp only [posLastMatch, Match.positivesLast, Match.negatives, Match.unknown_mk, Match.conditions_mk]
   exact (filterMap_positivesLast neg (fun c h => by rcases c with _ | ⟨_ | _, _⟩ <;> simp_all [neg]) _).trans (h2 cs)
 
@@ -183,32 +171,32 @@ theorem posLastEach_positivesLast (cs : List Condition) : posLastEach (positives
 
 mutual
   theorem posLastIn_posLastIn : ∀ ms : List Match, posLastIn (posLastIn ms) = posLastIn ms
-    | [] => by simp [posLastIn]
+    | [] => by simp only [lastIn_nil, lastIn_nil]
     | .mk u cs :: rest => by
-      simp only [posLastIn]
-      rw [posLastEach_positivesLast, posLastEach_posLastEach cs, positivesLast_positivesLast, posLastIn_posLastIn rest]
+      simp only [posLastIn_mk, posLastIn_mk, posLastEach_positivesLast, posLastEach_posLastEach cs, positivesLast_positivesLast, posLastIn_posLastIn rest]
 
   theorem posLastEach_posLastEach : ∀ cs : List Condition, posLastEach (posLastEach cs) = posLastEach cs
-    | [] => by simp [posLastEach]
-    | .path _ :: cs => by simp only [posLastEach]; rw [posLastEach_posLastEach cs]
-    | .existential _ ms :: cs => by simp only [posLastEach]; rw [posLastIn_posLastIn ms, posLastEach_posLastEach cs]
+    | [] => by simp only [lastEach_nil, lastEach_nil]
+    | .path _ :: cs => by simp only [lastEach_path, lastEach_path, posLastEach_posLastEach cs]
+    | .existential _ ms :: cs => by
+      simp only [lastEach_existential, lastEach_existential, posLastIn_posLastIn ms, posLastEach_posLastEach cs]
 end
 
 mutual
   theorem posLastProjection_posLast : ∀ p : Projection, posLastProjection (posLastProjection p) = posLastProjection p
-    | .fact _ => by simp [posLastProjection]
-    | .composite cs => by simp only [posLastProjection]; rw [posLastComponents_posLast cs]
+    | .fact _ => by simp only [lastProjection_fact, lastProjection_fact]
+    | .composite cs => by simp only [lastProjection_composite, lastProjection_composite, posLastComponents_posLast cs]
 
   theorem posLastComponents_posLast : ∀ cs : List Component, posLastComponents (posLastComponents cs) = posLastComponents cs
-    | [] => by simp [posLastComponents]
+    | [] => by simp only [lastComponents_nil, lastComponents_nil]
     | .specification n ms p :: cs => by
-      simp only [posLastComponents]; rw [posLastIn_posLastIn, posLastProjection_posLast p, posLastComponents_posLast cs]
+      simp only [lastComponents_specification, lastComponents_specification, posLastIn_posLastIn, posLastProjection_posLast p, posLastComponents_posLast cs]
     | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by
-      simp only [posLastComponents]; rw [posLastComponents_posLast cs]
+      simp only [lastComponents, posLastComponents_posLast cs]
 end
 
 theorem Specification.positivesLast_positivesLast (s : Specification) : s.positivesLast.positivesLast = s.positivesLast := by
-  simp [Specification.positivesLast, posLastIn_posLastIn, posLastProjection_posLast]
+  simp [Specification.lastBy, posLastIn_posLastIn, posLastProjection_posLast]
 
 /-! ## The walk -/
 
@@ -217,7 +205,7 @@ mutual
   conditions moved last. -/
   theorem levelFeeds_posLast (k : List Match → List (List Match)) :
       ∀ X X' P before before' ms, levelFeeds .written k X P before (posLastIn ms) = levelFeeds .written k X' P before' ms
-    | X, X', P, before, before', [] => by simp [posLastIn, levelFeeds]
+    | X, X', P, before, before', [] => by simp [lastIn_nil, levelFeeds]
     | X, X', P, before, before', m :: rest => by
       have ih := fun Q => levelFeeds_posLast k X X' Q (before ++ posLastIn [m]) (before' ++ [m]) rest
       rw [posLastIn_cons, levelFeeds, levelFeeds, show [posLastMatch m] = posLastIn [m] by simp [posLastIn_eq_map],
@@ -244,15 +232,9 @@ mutual
   decreasing_by neg_decreasing
 end
 
-theorem posLastProjection_children : ∀ p : Projection,
-    (posLastProjection p).children = p.children.map fun c => (posLastIn c.1, posLastProjection c.2)
-  | .fact _ => by simp [posLastProjection, Projection.children]
-  | .composite cs => by
-    induction cs with
-    | nil => simp [posLastProjection, posLastComponents, Projection.children]
-    | cons c cs ih =>
-      simp only [posLastProjection, Projection.children] at ih ⊢
-      cases c <;> simp [posLastComponents, ih]
+theorem posLastProjection_children (p : Projection) :
+    (posLastProjection p).children = p.children.map fun c => (posLastIn c.1, posLastProjection c.2) :=
+  lastProjection_children _ p
 
 theorem projectionFeeds_posLast : ∀ (p : Projection) (P : List Match),
     projectionFeeds .written (posLastProjection p) P = projectionFeeds .written p P
@@ -268,7 +250,7 @@ decreasing_by exact Projection.sizeOf_children ‹_›
 order** (jinaga-spec#165, T2): moving them after its other conditions, at
 every depth, keeps every feed `buildFeeds` cuts. -/
 theorem buildFeeds_positivesLast (s : Specification) : buildFeeds s.positivesLast = buildFeeds s := by
-  simp only [buildFeedsBy, feedsOf, Specification.positivesLast]
-  rw [funext (projectionFeeds_posLast s.projection), levelFeeds_posLast _ [] [] [] [] [] s.matchList]
+  simp only [buildFeedsBy, feedsOf, Specification.lastBy, funext (projectionFeeds_posLast s.projection),
+    levelFeeds_posLast _ [] [] [] [] [] s.matchList]
 
 end JinagaSpec

@@ -548,6 +548,9 @@ the matches before its unit as written. -/
 theorem hostsOf_plain {dep : Cutting} (hpl : ∀ k, dep ≠ .grant k) (L : List Match) : dep.hostsOf L = L := by
   apply List.ext_getElem <;> simp [Cutting.hostsOf, hostOf_plain hpl]
 
+theorem purges_plain {dep : Cutting} (hpl : ∀ k, dep ≠ .grant k) : dep.purges = [] := by
+  cases dep <;> first | rfl | exact absurd rfl (hpl _)
+
 /-- The seed at the host declares only what the unit does. -/
 theorem declared_seedOf_host {dep : Cutting} {before : List Match} {m : Match} {ns : List (List Match)}
     (hns : ∀ n ∈ ns, n ∈ negativesOf [m]) {x : Name} (h : x ∈ declaredMatches [dep.seedOf (dep.hostOf before m) ns]) :
@@ -847,7 +850,7 @@ theorem LevelCtx.unitBy {G0 : List Name} {X P before : List Match} {m : Match} {
     (hSn : S.unknown.name = m.unknown.name) (hSd : ∀ x ∈ declaredMatches [S], x ∈ declaredMatches [m])
     (hT : ∀ A : List Name, (∀ x ∈ usedInMatches [S], x ∈ scopeAfter (G0 ++ names X) before → x ∈ A) →
       ScopedMatches A (level [m]) ∧ ∀ n ∈ N :: kept.map (·.1), ScopedMatches (A ++ names (level [m])) n) :
-    CutOK G0 (walkQ ((Cut.unit X P before m m).baseOf S) kept) (walkQ (P ++ level [m]) hist) N ∧
+    CutOK G0 (walkQ ((Cut.unit [] X P before m m).baseOf S) kept) (walkQ (P ++ level [m]) hist) N ∧
       ScopedMatches G0 (walkQ (P ++ level [m]) hist) ∧ Hygiene G0 (walkQ (P ++ level [m]) hist) (N :: post') := by
   obtain ⟨P0, Bs, rfl, rfl, hu, hX, hy, hP0⟩ := h.blocks
   -- what the seed needs
@@ -887,7 +890,7 @@ theorem LevelCtx.unitAt {G0 : List Name} {X P before : List Match} {m : Match} {
     {kept : List (List Match × Option (List Match))} (hk : kept.Sublist hist) (dep : Cutting)
     (hT : ∀ A : List Name, (∀ x ∈ usedInMatches [dep.hostOf before m], x ∈ scopeAfter (G0 ++ names X) before → x ∈ A) →
       ScopedMatches A (level [m]) ∧ ∀ n ∈ N :: kept.map (·.1), ScopedMatches (A ++ names (level [m])) n) :
-    CutOK G0 (walkQ ((Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m)).baseOf (dep.hostOf before m)) kept)
+    CutOK G0 (walkQ ((Cut.unit dep.purges X P (dep.hostsOf before) m (dep.hostOf before m)).baseOf (dep.hostOf before m)) kept)
         (walkQ (P ++ level [m]) hist) N ∧
       ScopedMatches G0 (walkQ (P ++ level [m]) hist) ∧ Hygiene G0 (walkQ (P ++ level [m]) hist) (N :: post') := by
   have hb := h.blocks
@@ -912,11 +915,11 @@ theorem LevelCtx.unit {G0 : List Name} {X P before : List Match} {m : Match} {po
     (h : LevelCtx G0 X P before (m :: post)) {hist : List (List Match × Option (List Match))} {N : List Match}
     {post' : List (List Match)} (en : negativesOf [m] = hist.map (·.1) ++ N :: post') (hw : Walked hist)
     {dep : Cutting} (hdep : dep ≠ .written) :
-    CutOK G0 (cutAt dep (walkCut (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m)) hist) (walkQ (P ++ level [m]) hist) N)
+    CutOK G0 (cutAt dep (walkCut (Cut.unit dep.purges X P (dep.hostsOf before) m (dep.hostOf before m)) hist) (walkQ (P ++ level [m]) hist) N)
         (walkQ (P ++ level [m]) hist) N ∧
       ScopedMatches G0 (walkQ (P ++ level [m]) hist) ∧ Hygiene G0 (walkQ (P ++ level [m]) hist) (N :: post') := by
   have en' := en
-  rw [negativesOf_eq, List.map_eq_append_iff] at en'
+  rw [negativesOf_guard dep.purges, List.map_eq_append_iff] at en'
   obtain ⟨T1, T2', ht, eT1, eT2⟩ := en'
   obtain ⟨t, T2, rfl, eN, -⟩ := List.map_eq_cons_iff.1 eT2
   obtain ⟨hs1, h1, rfl⟩ := pair_up T1 hist eT1
@@ -1021,9 +1024,9 @@ theorem excluding_partner {G0 : List Name} {dep : Cutting} (hdep : dep ≠ .writ
     have hDQ : Deep G0 (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) (N :: post') :=
       deep_hist _ hist hw (en ▸ deep_unit (deep_units P Bs hu (by rwa [e] at hD)))
     have hN : N ∈ negativesOf [m] := en ▸ List.mem_append_right _ (.head _)
-    have hin : ∀ F', (F' = cutAt .written (walkCut (Cut.unit X' (P ++ (Bs.map (·.2)).flatten) (Cutting.written.hostsOf (Bs.map (·.1))) m m) hist)
+    have hin : ∀ F', (F' = cutAt .written (walkCut (Cut.unit Cutting.written.purges X' (P ++ (Bs.map (·.2)).flatten) (Cutting.written.hostsOf (Bs.map (·.1))) m m) hist)
         (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) N ++ level N ∨ ∃ ns' ∈ negativesOf N,
-          F' ∈ levelFeeds .written (fun _ => []) (cutAt .written (walkCut (Cut.unit X' (P ++ (Bs.map (·.2)).flatten)
+          F' ∈ levelFeeds .written (fun _ => []) (cutAt .written (walkCut (Cut.unit Cutting.written.purges X' (P ++ (Bs.map (·.2)).flatten)
             (Cutting.written.hostsOf (Bs.map (·.1))) m m) hist) (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) N ++ level N)
             (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist ++ level N) [] ns') →
         F' ∈ levelFeeds .written (fun _ => []) X' P [] ms := fun F' hF' =>

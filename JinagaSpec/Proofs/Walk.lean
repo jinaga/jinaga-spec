@@ -119,7 +119,7 @@ mutual
         rw [walksSuccessor_append, h]; rfl
       obtain ⟨h1, h2⟩ := negWalk_eq dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest)
         (fun Q => levelWalk dep k' kg X Q (before ++ [m]) rest) (kg || deepWalks rest)
-        (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m))
+        (Cut.unit dep.purges X P (dep.hostsOf before) m (dep.hostOf before m))
         (P ++ level [m]) (negativesOf [m])
         ⟨by simp [Cut.unit], fun seed h => by
           simp only [Cut.unit, walksSuccessor_append, Bool.or_eq_true] at h

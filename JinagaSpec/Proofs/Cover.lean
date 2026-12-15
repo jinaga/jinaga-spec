@@ -308,7 +308,7 @@ theorem ReachedL.next {k : List Match → List (List Match)} {X P before ms : Li
 
 theorem ReachedL.unit {k : List Match → List (List Match)} {X P before : List Match} {m : Match} {rest : List Match}
     (h : ReachedL Out dep k X P before (m :: rest)) :
-    Reached Out dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest) (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m)) (P ++ level [m])
+    Reached Out dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest) (Cut.unit dep.purges X P (dep.hostsOf before) m (dep.hostOf before m)) (P ++ level [m])
       (negativesOf [m]) := by
   intro F hF; exact h F (by rw [levelFeeds]; exact hF)
 
@@ -745,7 +745,7 @@ structure CutInv (dep : Cutting) (G0 : List Name) (G : Graph) (env : Env)
   step : ∀ {X P before m post B}, Ctx X P before (m :: post) → B ∈ unitComp m → Ctx X (P ++ B) (before ++ [m]) post
   next : ∀ {X P before ms L}, Ctx X P before [] → Hygiene G0 P [ms ++ L] → Ctx P P [] ms
   unit : ∀ {X P before m post}, Ctx X P before (m :: post) →
-    Good dep Ctx G env (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m)) (P ++ level [m]) (negativesOf [m])
+    Good dep Ctx G env (Cut.unit dep.purges X P (dep.hostsOf before) m (dep.hostOf before m)) (P ++ level [m]) (negativesOf [m])
 
 /-- Cut as written, each excluding feed is the feed so far, which covers its
 condition. -/

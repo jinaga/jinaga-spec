@@ -201,14 +201,16 @@ theorem exclusions_corr {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, 
       obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hp; exact hW' r (List.mem_append_left _ hr)
     -- the cuts' feeds at `t` and at its partner
     have hcut : ∀ Q Q', LevelRel id
-        (cutAt dep (walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (Bs.map (·.1))) m (dep.hostOf (Bs.map (·.1)) m)) (hs1.map fun q => (q.1.2, q.2)))
+        (cutAt dep (walkCut (Cut.unit dep.purges X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (Bs.map (·.1))) m (dep.hostOf (Bs.map (·.1)) m)) (hs1.map fun q => (q.1.2, q.2)))
           Q t.2 ++ level t.2)
-        (cutAt dep (walkCut (Cut.unit X' (P' ++ (Bs'.map (·.2)).flatten) (dep.hostsOf (Bs'.map (·.1))) m' (dep.hostOf (Bs'.map (·.1)) m')) (H1.map fun q => (q.1.2, q.2)))
+        (cutAt dep (walkCut (Cut.unit dep.purges X' (P' ++ (Bs'.map (·.2)).flatten) (dep.hostsOf (Bs'.map (·.1))) m' (dep.hostOf (Bs'.map (·.1)) m')) (H1.map fun q => (q.1.2, q.2)))
           Q' q.1.2 ++ level q.1.2) := by
       intro Q Q'
       refine LevelRel.append ?_ (levelRel_of_corr (corr_level htq.2.2))
-      rw [hostsOf_plain hpl, hostsOf_plain hpl, hostOf_plain hpl, hostOf_plain hpl, cutAt_seedOf hdep, cutAt_seedOf hdep, (unit_kept ht hs1 h1).1, (unit_kept ht hs1 h1).2.1, unit_feedAt ht hs1 h1,
-        (unit_kept ht' H1 rfl).1, (unit_kept ht' H1 rfl).2.1, unit_feedAt ht' H1 rfl]
+      have g := (guardTrips_nil _).trans ht; have g' := (guardTrips_nil _).trans ht'
+      rw [hostsOf_plain hpl, hostsOf_plain hpl, hostOf_plain hpl, hostOf_plain hpl, purges_plain hpl, cutAt_seedOf hdep, cutAt_seedOf hdep,
+        (unit_kept g hs1 h1).1, (unit_kept g hs1 h1).2.1, unit_feedAt g hs1 h1, (unit_kept g' H1 rfl).1, (unit_kept g' H1 rfl).2.1,
+        unit_feedAt g' H1 rfl]
       have eA : (hs1 ++ (t, none) :: T2.map (·, none) : List (Trip × Option (List Match))).map (·.1) = unitTrips [m] := by simp [ht, h1, Function.comp_def]
       rw [← filter_prior hS.2.1 eA, ← filter_prior hS'.2.1 ehs', List.map_map, List.map_map]
       have hcf := hc.filter (p := fun r : Trip × Option (List Match) => t.1.2.contains r.1.1.1)

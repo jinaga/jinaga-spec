@@ -46,7 +46,7 @@ import { fileURLToPath } from "node:url";
 import { canonFeedsOf } from "./canon-order.ts";
 import { isApart, readKey } from "./established.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { isPolarChain } from "./chain.ts";
+import { isPolarChain, lastBy } from "./chain.ts";
 import { conditionedContextChainErrors, contextChainErrors, contextChainErrorsBy, forkErrors, isContextChain, isContextChainBy, isForked, sortPaths } from "./context-chain.ts";
 import { buildFeeds, dependentFeedsOf, freeLabels, level, writtenFeedsOf } from "./feed-builder.ts";
 import { isRootedDeep } from "./writings.ts";
@@ -56,18 +56,8 @@ import type { Component, Condition, Match, PathCondition, Projection, Specificat
 
 // `Specification.positivesLast` (Proofs/PositivesLast.lean): each match's
 // positive condition moved after the rest, at every depth.
-const isPositive = (c: Condition): boolean => c.type !== "path" && c.exists;
-const posLastIn = (ms: Match[]): Match[] => ms.map(m => {
-    const cs = m.conditions.map(c => c.type === "path" ? c : { ...c, matches: posLastIn(c.matches) });
-    return { ...m, conditions: [...cs.filter(c => !isPositive(c)), ...cs.filter(isPositive)] };
-});
-const posLastProjection = (p: Projection): Projection => p.type !== "composite" ? p : {
-    ...p,
-    components: p.components.map((c: Component) => c.type !== "specification" ? c :
-        { ...c, matches: posLastIn(c.matches), projection: posLastProjection(c.projection) })
-};
 const positivesLast = (s: Specification): Specification =>
-    ({ ...s, matches: posLastIn(s.matches), projection: posLastProjection(s.projection) });
+    lastBy((_, c) => c.type !== "path" && c.exists, s);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = resolve(here, "../../vectors/context-chain");
