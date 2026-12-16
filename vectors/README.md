@@ -1392,10 +1392,10 @@ is not empty lie outside T19b's guarantee: a read that is not guarded
 (`purge-unguarded-root`, `purge-unguarded-root-in-child`,
 `purge-root-as-given`, `purge-path-through-root`, a path through the
 order's type, `purge-in-negative`, the order inside a negative condition,
-and the three `purge-guard-root-*`, which carry the purge condition on
-every order but write it inside a condition beside a negative condition
-that holds back the cancellation's feed: the clerk's suspension, or a
-guarded line), a guarded read whose graph breaks `purgeSpares`, a purge
+and the five `purge-guard-root-*`, which carry the purge condition on
+every root but write a root inside a condition beside a negative
+condition that holds back its trigger's feed: the clerk's suspension, a
+guarded line, or the enclosing order's own purge condition), a guarded read whose graph breaks `purgeSpares`, a purge
 condition not topped or not of #20's shape, chained purge conditions
 (`purge-trigger-is-root`, a cancellation purged once disputed), and a
 graph that breaks `sparesTriggers` (`purge-triggers-not-spared`).

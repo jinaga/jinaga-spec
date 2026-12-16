@@ -58,12 +58,10 @@ last checked; check the issue before acting on one.
   (`savePurged`); reads are guarded (`Specification.isGuardedRead`: no
   given of a root type, each match of a root type in the read and its child
   specifications carries its purge conditions, no other condition holds a
-  path through a root type, and a root type inside a condition only where
-  every condition leading to it, and every condition beside those, is
-  positive or a purge condition, `unitConditionsOk`; narrowed 2026-12-16,
-  then corrected after a review found that a negative condition holding a
-  root also holds back a sibling root's guard feed); purge conditions are of #20's
-  shape (`isShaped`, a hypothesis of the store and of convergence), topped
+  path through a root type, and no other condition holds a match of a
+  root type: the conservative clause, kept 2026-12-16 after three
+  narrower forms were each refuted by review; narrowing it needs the proof
+  of trigger delivery); purge conditions are of #20's shape (`isShaped`, a hypothesis of the store and of convergence), topped
   (`isTopped`, whose need is open) and unchained (`isUnchained`, no trigger
   is a root: needed by trigger delivery, its need for the store and
   convergence open); the graph keeps
@@ -73,7 +71,7 @@ last checked; check the issue before acting on one.
   secondary read given each root it returns) and the bounded oracle are
   screened, not proved (`check-feeds guarded`; `docs/tiers.md`, T19b).
   Trigger delivery's proof is open, blocked on a guard-feed lemma
-  (`docs/tiers.md`, T19b). jinaga.js's compliance check admits six
+  (`docs/tiers.md`, T19b). jinaga.js's compliance check admits eight
   unguarded purge vectors (not filed).
 - **A grant travels with what it grants** (design (d), decided by the user
   2026-12-12, jinaga-spec#165 T18). A match's *grants* are the other

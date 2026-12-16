@@ -8926,15 +8926,14 @@ be guarded (`Specification.isGuardedRead`). Write-up: `docs/tiers.md`, T19b.
 
 * **Proved:** each check decides its hypothesis: `isGuardedRead_iff`,
   `Match.isGuardedBy_iff`, `Match.carriesPurge_iff`,
-  `Match.isGuardedFlat_iff`, `unitMatchesOk_iff`,
-  `unitConditionsOk_iff`, `isRootType_iff`, `PurgeCondition.isShaped_iff`,
+  `isRootType_iff`, `PurgeCondition.isShaped_iff`,
   `namesUp_iff`, `toppedFrom_iff`, `PurgeCondition.isTopped_iff`,
   `isUnchained_iff`, `Graph.sparesTriggers_iff`. Ported, with negative
   vectors.
 * **Screened true, not proved** (`check-feeds guarded 400 100`, 0
   failures each): the feeds of a guarded read deliver the triggers of every
   root they deliver, when the purge conditions are unchained (40,000
-  graphs, and 6,514 more reads with a root inside a condition); purge on
+  graphs, and 6,567 more nested reads it admits); purge on
   save gives `purgeRoots` of the facts saved in every arrival order when
   the graph keeps `sparesTriggers` and every purge condition is of #20's
   shape (`isShaped`; 39,876 runs, 480 where only the weak
@@ -8970,11 +8969,20 @@ be guarded (`Specification.isGuardedRead`). Write-up: `docs/tiers.md`, T19b.
   Admitting such a negative condition only when it is the only condition
   holding a root failed as well (1 of 158,895: an order inside a negative
   condition, beside a positive condition on a guarded line whose purge
-  condition holds back the cancellation's feed). The adopted form
-  (`unitConditionsOk`) admits a nested root only beside positive and purge
-  conditions: 0 failures in 324,941 nested reads at 20,000 seeds. Its
-  mutant (admit what it refuses) fails on 738 of 33,486. It wins back 1
-  Probe C read (refusals 71 to 68) and no established or family read.
+  condition holds back the cancellation's feed). Admitting a nested root
+  beside positive and purge conditions only (1dea095) passed 324,941
+  nested reads and was still unsound: `purge-guard-root-in-root`, a
+  guarded line in a positive condition on a guarded order, whose own purge
+  condition holds back the line's guard feed (a targeted review; the
+  generator never made the enclosing match a root), and
+  `purge-guard-root-in-root-kept`, where the order's purge keeps the line.
+  Each narrowing was refuted by a case the generator could not produce, so
+  clause (b) is back to the conservative clause: no condition but a purge
+  condition holds a match of a root type. Narrowing it needs the proof of
+  trigger delivery. The nested screen now draws all these shapes; at 400
+  seeds it admits 6,567 nested reads, none with a root inside a condition,
+  with 0 failures, and 588 of the 33,433 it refuses fail delivery. The
+  cost is the first-stated check's (Probe C refuses 71).
 * **False: trigger delivery when a trigger is a root**
   (`purge-trigger-is-root`): a cancellation purged once disputed. The read
   sends the cancellation and never the dispute, whose match lies only in
@@ -9016,12 +9024,10 @@ be guarded (`Specification.isGuardedRead`). Write-up: `docs/tiers.md`, T19b.
   router runs it for `/read` and `/feeds`) checks that each top-level
   match of a root type carries the purge condition and that no path passes
   through a root type. It never reads the givens, the child specifications
-  or the matches inside a condition, so it admits six purge vectors that
-  are not guarded reads (`probe.mts purge-guard`): `purge-root-as-given`,
-  `purge-unguarded-root-in-child`, `purge-in-negative`,
-  `purge-guard-root-in-positive-condition`,
-  `purge-guard-root-in-negative-beside-another` and
-  `purge-guard-root-beside-root`. It does not check that
+  or the matches inside a condition, so it admits eight purge vectors
+  that are not guarded reads (`probe.mts purge-guard`):
+  `purge-root-as-given`, `purge-unguarded-root-in-child`,
+  `purge-in-negative` and the five `purge-guard-root-*`. It does not check that
   purge conditions are unchained. Not filed.
 
 ## Where the proof effort went
