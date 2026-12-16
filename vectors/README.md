@@ -1358,6 +1358,7 @@ root, and what cut G under the purge conditions does with them
     "guardedRead": true,           // Specification.isGuardedRead (T19b)
     "shaped": [true],              // PurgeCondition.isShaped, per purge condition
     "topped": [true],              // PurgeCondition.isTopped, per purge condition
+    "unchained": true,             // isUnchained: no match of a purge condition is of a root type
     "deliversTriggers": true,      // the feeds deliver every trigger of each root they deliver
     "roots": [1],                  // Graph.roots: the facts with a trigger
     "sparesTriggers": true,        // Graph.sparesTriggers
@@ -1382,19 +1383,21 @@ vectors fix the feeds, not a refusal. `ports/typescript/run-purge-vectors.ts`
 (`npm run purge`) checks these.
 
 A port also requires that a guarded read's feeds deliver the triggers of
-every root they deliver (`deliversTriggers`, screened in T19b), and that
-a vector carries a `givenUp` exactly when the read is not guarded,
-`purgeSpares` fails, a purge condition is not shaped or not topped, or the
-graph breaks `sparesTriggers`. Vectors whose `givenUp` is not empty lie
-outside T19b's guarantee: a read that is not
-guarded (`purge-unguarded-root`, `purge-unguarded-root-in-child`,
-`purge-in-negative`, `purge-root-as-given`, and the two
-`purge-guard-root-in-*`, which carry the purge condition on every order
-but write it inside a condition and so withhold its trigger), a guarded
-read whose graph breaks `purgeSpares` (among them
-`purge-path-through-root`, a path through a root type that no match binds), a purge condition not topped or not
-of #20's shape, and a graph that breaks `sparesTriggers`
-(`purge-triggers-not-spared`).
+every root they deliver when the purge conditions are unchained
+(`deliversTriggers`, screened in T19b), and that a vector carries a
+`givenUp` exactly when the read is not guarded, `purgeSpares` fails, a
+purge condition is not shaped or not topped, the purge conditions are not
+unchained, or the graph breaks `sparesTriggers`. Vectors whose `givenUp`
+is not empty lie outside T19b's guarantee: a read that is not guarded
+(`purge-unguarded-root`, `purge-unguarded-root-in-child`,
+`purge-root-as-given`, `purge-path-through-root`, a path through the
+order's type, and the two `purge-guard-root-in-*`, which carry the purge
+condition on every order but write it inside a condition beside the
+clerk's suspension, which holds back the cancellation's feed), a guarded
+read whose graph breaks `purgeSpares` (among them `purge-in-negative`),
+a purge condition not topped or not of #20's shape, chained purge
+conditions (`purge-trigger-is-root`, a cancellation purged once disputed),
+and a graph that breaks `sparesTriggers` (`purge-triggers-not-spared`).
 
 Purge on save and the guarded pair are screened on these graphs' histories
 and on random graphs in `check-feeds purge` and `check-feeds guarded`, not

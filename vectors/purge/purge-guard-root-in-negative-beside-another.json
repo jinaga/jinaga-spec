@@ -61,7 +61,7 @@
   {"type": "Suspended", "predecessors": [{"role": "clerk", "id": 1}], "id": 4}],
  "givens": {"s": 0},
  "givenUp":
- "not a guarded read: the order is written inside a negative condition",
+ "not a guarded read: the order is written inside a negative condition, beside the clerk's suspension, which holds back the cancellation's restoration",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,

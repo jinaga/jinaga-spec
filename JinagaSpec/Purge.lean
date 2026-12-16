@@ -142,20 +142,22 @@ condition's own excluding feed, which is never guarded (`guardTrips`). A
 *guarded read* (`Specification.isGuardedRead`) reaches every root through
 such a match: its givens are of no root's type; every match of a root's
 type, in the read or a child specification, carries each purge condition
-on its type as a negative condition; and no match of a root's type is
-written inside an existential condition other than a purge condition. That
-last clause is conservative: the screened failure needs another condition
-on the enclosing match that holds back the excluding feed carrying the
-purge condition (a clerk's suspension beside the order's condition), and
-the clause also refuses a root inside a condition with no such sibling. An
-application reaches a root
-through a guarded read, then reads below it with a *secondary* read given
-the root.
+on its type as a negative condition; no condition but a purge condition
+holds a path condition through a root's type (jinaga.js's
+`hasIntermediateType`); and a match of a root's type written inside a
+condition is admitted only where the enclosing match's conditions cannot
+hold back its guard's excluding feed: they hold no negative condition but
+purge conditions and conditions that themselves hold a root
+(`unitConditionsOk`). The screened failure is a clerk's suspension beside
+the order's condition, holding back the excluding feed that carries the
+order's cancellation. An application reaches a root through a guarded
+read, then reads below it with a *secondary* read given the root.
 
 What a guarded read buys is screened, not proved (`check-feeds purge`,
-`docs/tiers.md`, T19b): its feeds deliver every trigger of each root they
-deliver, on every graph; and a replica that reads it, and secondary reads
-given the roots it returned, reads what the replicator reads once both
+`docs/tiers.md`, T19b): where no trigger is itself a root (`isUnchained`),
+its feeds deliver every trigger of each root they deliver, on every
+graph; and a replica that reads it, and secondary reads given the roots
+it returned, reads what the replicator reads once both
 purge on save, where the purge spares what each read permits
 (`purgeSpares`). That the replicator's store does not depend on the order
 facts arrive in needs purge conditions of #20's shape (`isShaped`) and a
@@ -363,8 +365,8 @@ def savePurged (pcs : List PurgeCondition) (g : Graph) (B : List Fact) : Graph :
   (g ++ g.newIn B).purgeRoots pcs
 
 /-- **The feeds deliver every trigger of each root they deliver**, on `g`:
-what a guarded read's feeds are screened to do on every graph
-(`check-feeds purge`; not proved). -/
+what a guarded read's feeds are screened to do on every graph, when the
+purge conditions are unchained (`check-feeds purge`; not proved). -/
 def deliversTriggers (pcs : List PurgeCondition) (Fs : List Specification) (g : Graph) (env : Env) : Bool :=
   (deliver Fs g env).all fun r => (g.triggers pcs r).all (deliver Fs g env).contains
 

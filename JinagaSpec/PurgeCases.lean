@@ -185,8 +185,9 @@ def purgeCases : List PurgeCase := [
         ⟨5, "Order", [("store", 0)]⟩, ⟨6, "Hold", [("order", 5), ("order", 1)]⟩] },
     pcs := [cancelPurge], root := 1, spares := false,
     givenUp := "a descendant reached around its root: the hold is reached through the live order its role also names" },
-  -- T19b: guarded reads. A root of a root's type written inside an existential condition is reached
-  -- unguarded: these pass the purge condition on every match of the root's type, and are not guarded reads.
+  -- T19b: guarded reads. A match of a root's type written inside an existential condition, beside a
+  -- negative condition that can hold back its guard's excluding feed: these carry the purge condition on
+  -- every match of the root's type, and are not guarded reads (`unitConditionsOk`).
   { feed := {
       name := "purge-guard-root-in-positive-condition",
       description := "Not a guarded read (jinaga-spec#165 T19b): a store's clerks that have an order not cancelled, unless suspended; the order is written inside a positive condition and carries the purge condition. The clerk is suspended and its order cancelled. The suspension's excluding feed holds the clerk's whole level, the order with it, so it sends order 2; the cancellation's feed holds the clerk filtered by its suspension, so the trigger is never sent: the feeds deliver a root and not its trigger.",
@@ -199,7 +200,7 @@ def purgeCases : List PurgeCase := [
       graph := [⟨0, "Store", []⟩, ⟨1, "Clerk", [("store", 0)]⟩, ⟨2, "Order", [("clerk", 1)]⟩,
         ⟨3, "Cancelled", [("order", 2)]⟩, ⟨4, "Suspended", [("clerk", 1)]⟩] },
     pcs := [cancelPurge], root := 2,
-    givenUp := "not a guarded read: the order is written inside a positive condition" },
+    givenUp := "not a guarded read: the order is written inside a positive condition, beside the clerk's suspension, which holds back the cancellation's excluding feed" },
   { feed := {
       name := "purge-guard-root-in-negative-beside-another",
       description := "Not a guarded read (jinaga-spec#165 T19b): a store's clerks with no order that is not cancelled, unless suspended; the order is written inside a negative condition beside the suspension. The excluding feed of the order's condition sends order 2; the cancellation is a witness of its restoration, which completes the clerk's level only while the clerk is not suspended, so the trigger is never sent.",
@@ -212,7 +213,7 @@ def purgeCases : List PurgeCase := [
       graph := [⟨0, "Store", []⟩, ⟨1, "Clerk", [("store", 0)]⟩, ⟨2, "Order", [("clerk", 1)]⟩,
         ⟨3, "Cancelled", [("order", 2)]⟩, ⟨4, "Suspended", [("clerk", 1)]⟩] },
     pcs := [cancelPurge], root := 2,
-    givenUp := "not a guarded read: the order is written inside a negative condition" },
+    givenUp := "not a guarded read: the order is written inside a negative condition, beside the clerk's suspension, which holds back the cancellation's restoration" },
   { feed := {
       name := "purge-unguarded-root-in-child",
       description := "Not a guarded read (jinaga-spec#165 T19b): a store's clerks, each with its orders and their holds, the cancellation a purge condition; the order is written only in a child specification, without the purge condition. The order is cancelled and held. The child's feeds send the hold, which the purge removes. jinaga.js's `testSpecificationForCompliance` reads only the top-level matches, so it admits the read.",

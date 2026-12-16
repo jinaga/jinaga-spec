@@ -57,15 +57,21 @@ last checked; check the issue before acting on one.
   types, roles or arity. Every replica purges each root on save
   (`savePurged`); reads are guarded (`Specification.isGuardedRead`: no
   given of a root type, each match of a root type in the read and its child
-  specifications carries its purge conditions, no other condition reaches
-  a root type, a conservative clause); purge conditions are of #20's shape
-  (`isShaped`, a hypothesis of the store and of convergence) and topped
-  (`isTopped`, whose need is open); the graph keeps `sparesTriggers`. The checks are
-  proved to decide their hypotheses and ported; trigger delivery, the
-  store, pair convergence (a guarded top-level read with a secondary read
-  given each root it returns) and the bounded oracle are screened, not
-  proved (`check-feeds guarded`; `docs/tiers.md`, T19b). jinaga.js's
-  compliance check admits five unguarded purge vectors (not filed).
+  specifications carries its purge conditions, no other condition holds a
+  path through a root type, and a root type inside a condition only where
+  no sibling negative condition can hold back its guard's excluding feed,
+  `unitConditionsOk`, approved 2026-12-16); purge conditions are of #20's
+  shape (`isShaped`, a hypothesis of the store and of convergence), topped
+  (`isTopped`, whose need is open) and unchained (`isUnchained`, no trigger
+  is a root, a hypothesis of trigger delivery); the graph keeps
+  `sparesTriggers`, weakened 2026-12-16 to the roots a purge keeps. The
+  checks are proved to decide their hypotheses and ported; trigger
+  delivery, the store, pair convergence (a guarded top-level read with a
+  secondary read given each root it returns) and the bounded oracle are
+  screened, not proved (`check-feeds guarded`; `docs/tiers.md`, T19b).
+  Trigger delivery's proof is open, blocked on a guard-feed lemma
+  (`docs/tiers.md`, T19b). jinaga.js's compliance check admits four
+  unguarded purge vectors (not filed).
 - **A grant travels with what it grants** (design (d), decided by the user
   2026-12-12, jinaga-spec#165 T18). A match's *grants* are the other
   matches of its level that join a given it and the matches it needs do not
