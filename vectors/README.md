@@ -1391,13 +1391,14 @@ unchained, or the graph breaks `sparesTriggers`. Vectors whose `givenUp`
 is not empty lie outside T19b's guarantee: a read that is not guarded
 (`purge-unguarded-root`, `purge-unguarded-root-in-child`,
 `purge-root-as-given`, `purge-path-through-root`, a path through the
-order's type, and the two `purge-guard-root-in-*`, which carry the purge
-condition on every order but write it inside a condition beside the
-clerk's suspension, which holds back the cancellation's feed), a guarded
-read whose graph breaks `purgeSpares` (among them `purge-in-negative`),
-a purge condition not topped or not of #20's shape, chained purge
-conditions (`purge-trigger-is-root`, a cancellation purged once disputed),
-and a graph that breaks `sparesTriggers` (`purge-triggers-not-spared`).
+order's type, `purge-in-negative`, the order inside a negative condition,
+and the three `purge-guard-root-*`, which carry the purge condition on
+every order but write it inside a condition beside a negative condition
+that holds back the cancellation's feed: the clerk's suspension, or a
+guarded line), a guarded read whose graph breaks `purgeSpares`, a purge
+condition not topped or not of #20's shape, chained purge conditions
+(`purge-trigger-is-root`, a cancellation purged once disputed), and a
+graph that breaks `sparesTriggers` (`purge-triggers-not-spared`).
 
 Purge on save and the guarded pair are screened on these graphs' histories
 and on random graphs in `check-feeds purge` and `check-feeds guarded`, not

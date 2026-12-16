@@ -29,7 +29,7 @@ tier accepts.
 | T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`); the order statement (`ownFeeds_reorders`, `ownReadKeys_reorders`, from `cutFeeds_reorders`); the rule side (`Rule.ownShares_read_reorders`, from `Rule.sharesBy_read_reorders`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). Lost: a match needing an excluded one only through a negative condition is sent, hosted or not (`own-defer-hosted-deleted-folder`). The maintainer decided that withholding the details of an excluded entity is a requirement, so the own cut stays a candidate, not fit to switch; its generic proofs remain. |
 | T18 | **Withholding** (`Withholds`, `JinagaSpec/Withhold.lean`; `Proofs/Withhold.lean`, `Proofs/WithholdContexts.lean`) | Not a new check on reads: a property of a cut's feeds. A feed delivers, from any part of a graph that keeps what the read's placed form reaches through entities it does not exclude (`Specification.reached`: rows guarded by every negative condition of their level, and witness contexts), what it delivers from the graph. | Proved (below): withholding from contexts that back each feed (`withholds_of_backed`), and the sound check `withholdChecks` (`withholds_of_checks`, `Specification.feeds_withholds`), the rule side as a corollary (`Rule.feedsBy_withholds`). The dependent cut of the placed form passes the check on every vector and 15,000 random reads (60,000 graphs); the written cut, and jinaga.js, send a match beside an excluded one (`withhold-product-revoked-membership`); the own cut fails on `own-defer-hosted-deleted-folder`. Production leaks, approved by the statement and open until G is production (T18b): a partner's or item's own negative condition opens a path around an excluded row's guard (two `withhold-*` vectors; fix A closed two more). Known gaps, decided: `withhold-deleted-again` (a later stage), `withhold-purge-sibling-condition` (T19). Open: that every dependent feed passes the check. |
 | T19 | **Purge conditions** (`feedsUnder`, `JinagaSpec/Purge.lean`; `Proofs/Purge.lean`, `Proofs/DependentGuard.lean`) | Not a new check: cut G with a root's purge conditions (jinaga-spec#20) walked first and guarding the root's other conditions (`guardTrips`); its trigger is always sent. | Proved (below): cover, monotone cover, the page, canonical feeds and labels once of `feedsUnder`, production's cut with no purge conditions (`feedsUnder_nil`); purged facts are not in feeds (`purge_withheld`; `feedsUnder_purge`, under `withholdPChecks` under the purge tags, checked of `feedsUnder` and not proved, and `purgeSpares`, a hypothesis per graph). Rejected: the guard both ways (monotone cover fails) and reversed (P fails). False: that any check on the read's text implies `purgeSpares` (`purge-untyped-descendant`, `purge-two-valued-role`); a sound check needs the model's roles, which the replicator does not have. The replicator does not carry purge conditions yet. Purge on save with trigger fetching (screened): fails convergence or arrival order with any store of facts alone, even for one purge condition; a purge record per root passes every screen. Decided: T19 lands as it stands, with no purge guarantee in production; purge records are T19b. |
-| T19b | **Guarded reads** (`Specification.isGuardedRead`, `JinagaSpec/Purge.lean`; `Proofs/Purge.lean`) | No given of a root type; each match of a root type, in the read and its child specifications, carries each purge condition on its type; no other condition holds a path through a root type; a match of a root type inside a condition only where the enclosing match holds no negative condition that could hold back its guard's excluding feed (`unitConditionsOk`). Purge conditions of #20's shape (`isShaped`), topped (`isTopped`) and unchained (`isUnchained`: no trigger is a root). Every replica purges each root on save (`savePurged`). | Proved: each check decides its hypothesis (`isGuardedRead_iff`, `Match.isGuardedBy_iff`, `unitConditionsOk_iff`, `isShaped_iff`, `isTopped_iff`, `isUnchained_iff`, `sparesTriggers_iff`). Screened, not proved: trigger delivery for guarded reads under unchained purge conditions (false without: `purge-trigger-is-root`; the proof is blocked on a guard-feed lemma); the store is `purgeRoots` in any arrival order under `sparesTriggers`, weakened to the roots a purge keeps; a guarded read and a secondary read given each root it returns converge under `sparesTriggers` and `purgeSpares`; a guarded read returns no root with a trigger. Purge records were tried first and dropped (who may read a record does not converge without per-reader state). |
+| T19b | **Guarded reads** (`Specification.isGuardedRead`, `JinagaSpec/Purge.lean`; `Proofs/Purge.lean`) | No given of a root type; each match of a root type, in the read and its child specifications, carries each purge condition on its type; no other condition holds a path through a root type; a match of a root type inside a condition only where every condition leading to it, and every condition beside those, is positive or a purge condition (`unitConditionsOk`). Purge conditions of #20's shape (`isShaped`), topped (`isTopped`) and unchained (`isUnchained`: no trigger is a root). Every replica purges each root on save (`savePurged`). | Proved: each check decides its hypothesis (`isGuardedRead_iff`, `Match.isGuardedBy_iff`, `unitConditionsOk_iff`, `isShaped_iff`, `isTopped_iff`, `isUnchained_iff`, `sparesTriggers_iff`). Screened, not proved: trigger delivery for guarded reads under unchained purge conditions (false without: `purge-trigger-is-root`; the proof is blocked on a guard-feed lemma); the store is `purgeRoots` in any arrival order under `sparesTriggers`, weakened to the roots a purge keeps; a guarded read and a secondary read given each root it returns converge under `sparesTriggers` and `purgeSpares`; a guarded read returns no root with a trigger. Purge records were tried first and dropped (who may read a record does not converge without per-reader state). |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -5097,12 +5097,13 @@ facts are not in feeds apart from triggers, (4) share only what 1 to 3 need.
     any depth). This is jinaga.js's `hasIntermediateType`;
   - (b) either no condition on `m` but a purge condition holds a match of a
     root type at any depth, or `m`'s conditions pass `unitConditionsOk`:
-    each is a purge condition, a path condition, a positive condition whose
-    matches pass `unitMatchesOk`, or a negative condition that itself holds
-    a root and whose matches pass it. `unitMatchesOk` asks a match of a
+    each is a purge condition, a path condition, or a positive condition
+    whose matches pass `unitMatchesOk`. `unitMatchesOk` asks a match of a
     root type to be `isGuardedFlat` (it carries its purge conditions, and
     nothing of a root type, by match or by path, is below it) and any other
-    match to pass `unitConditionsOk` in turn.
+    match to pass `unitConditionsOk` in turn. So a root inside a condition
+    is admitted only where every condition leading to it, and every
+    condition beside those, is positive or a purge condition.
 
   A *secondary read* is a read given a root (it breaks (a)); it is
   permitted by a distribution rule whose own read is guarded, so the rule
@@ -5123,25 +5124,38 @@ condition on `m` is reached through `m`'s level, so every excluding feed of
 a negative condition in that level sends it, while the nested root's own
 guard feed (the purge condition's excluding feed) is cut from `m`'s unit
 (`Cut.unit`, `guardTrips`, `Feeds.lean`), where the unit's other negative
-conditions hold it back. The screened failure needs such a condition that
-is neither a purge condition nor itself on the way to a root: the clerk's
-suspension beside the order's condition
-(`purge-guard-root-in-positive-condition`,
-`purge-guard-root-in-negative-beside-another`). `unitConditionsOk` refuses
-exactly the units with such a condition, at any depth of positive and
-negative conditions leading to the root. This is the candidate the screen
-was asked to try, adopted because it held; it is not derived in a proof.
-The earlier clause, which refused every root inside a condition, is kept
-as the first disjunct.
+conditions hold it back. The screened failures: the clerk's suspension
+beside the order's condition (`purge-guard-root-in-positive-condition`,
+`purge-guard-root-in-negative-beside-another`), and a negative condition
+on a guarded line beside it (`purge-guard-root-beside-root`, found by the
+second review: the line condition's excluding feed sends the cancelled
+order, and holds back the cancellation's feed).
+
+Three forms were screened, on a nested screen whose generator puts sibling
+conditions holding another root (an order, or a line reached by `z`)
+beside the order:
+
+| Clause (b) admits a root inside a condition beside | Nested screen | Outcome |
+|---|---|---|
+| purge, path and positive conditions, and negative conditions that hold a root (the form of 9e3bc06) | 17 failures of 72,297 admitted reads (2,000 seeds of 100) | Unsound (`purge-guard-root-beside-root`) |
+| the same, but a negative condition that holds a root only if it is the only condition there that holds one | 0 of 52,963 at 2,000 seeds; 1 of 158,895 at 6,000 | Unsound: the order inside a negative condition under a suspension, beside a positive condition on a guarded line reached by `z`, with the line removed. The line's purge condition, a negative condition of the clerk's unit, holds back the cancellation's feed, while the order's own condition's excluding feed sends it. |
+| purge, path and positive conditions only (adopted) | 0 of 97,618 at 6,000 seeds; 0 of 324,941 at 20,000 | Holds |
+
+So `unitConditionsOk` admits no negative condition but a purge condition.
+A positive condition on a guarded root beside the order is admitted: the
+screen found no failure for it once the order is not inside a negative
+condition. The adopted form is screened, not derived in a proof. The
+earlier clause, which refused every root inside a condition, is kept as
+the first disjunct.
 
 ### What holds
 
 | Requirement | Statement | Hypotheses | State |
 |---|---|---|---|
-| The checks | `isGuardedRead_iff`, `Match.isGuardedBy_iff`, `Match.carriesPurge_iff`, `Match.isGuardedFlat_iff`, `holdsRoot_iff`, `unitMatchesOk_iff`, `unitConditionsOk_iff`, `isRootType_iff`, `PurgeCondition.isShaped_iff`, `namesUp_iff`, `toppedFrom_iff`, `PurgeCondition.isTopped_iff`, `isUnchained_iff`, `Graph.sparesTriggers_iff` | none | Proved (`Proofs/Purge.lean`); ported (`ports/typescript/purge.ts`), each with a negative vector. |
-| Trigger delivery | The feeds of a guarded read deliver every trigger of each root they deliver (`deliversTriggers pcs (s.feedsUnder pcs) g env`), on every graph. | `isGuardedRead`; `isUnchained` | Screened, not proved: every purge vector, and 40,000 random graphs (`check-feeds guarded 400 100`), 0 failures, 17,574 of them reads with a root inside a condition that (b) now admits. False without (b): the 751 of 22,426 random reads that `unitConditionsOk` refuses, if admitted, and the two `purge-guard-root-in-*` vectors. False without `isUnchained`: `purge-trigger-is-root` (a cancellation purged once disputed; the read sends the cancellation, and no feed sends the dispute, whose match is inside a purge condition no read guards). |
-| Store | Purge on save gives the same store in every arrival order, and it is `purgeRoots` of every fact saved. | `isShaped` for every purge condition; `sparesTriggers` on the graph of every fact saved | Screened, not proved: 39,876 random runs, 480 more on graphs where only the weak `sparesTriggers` holds, and every purge vector's three arrival orders, 0 failures. False without `sparesTriggers`: 36 of 124 random runs, `purge-triggers-not-spared` (order 7's purge removes order 1's cancellation and keeps order 1) and the four arrival-order histories of T19. False without `isShaped`, with `sparesTriggers` holding: `shapeHistory` (a cancellation revoked after the purge; store `[0, 1, 2, 4]`, `purgeRoots` `[0, 1, 2, 3, 4]`). Whether `isTopped` is needed is open: the only evidence for it (`purge-condition-not-topped`, T19's history) also breaks `sparesTriggers`, and the screen runs a purge condition that is not topped (an order cancelled and held) with no failure. |
-| Pair convergence | A replica holding what a guarded top-level read `T` delivers, and what a secondary read `S` delivers given each root `T` has returned there, with predecessors and purged on save, reads what the replicator reads: `T`, and `S` given each root `T`'s feeds still deliver. | `T` guarded; `isShaped`; `sparesTriggers`; `purgeSpares` for `T` at every root, and for `S` at every root other than its own given | Screened, not proved: 39,313 random runs (574 sending a fact the purge removes), every schedule pair, 0 failures, and 401 more where only the weak `sparesTriggers` holds. The screen's replica (`pairFetch`) fetches `S` for every root `T` returns there, without modelling the guarded distribution rule that permits `S`; convergence is required for the roots `T`'s feeds still deliver. |
+| The checks | `isGuardedRead_iff`, `Match.isGuardedBy_iff`, `Match.carriesPurge_iff`, `Match.isGuardedFlat_iff`, `unitMatchesOk_iff`, `unitConditionsOk_iff`, `isRootType_iff`, `PurgeCondition.isShaped_iff`, `namesUp_iff`, `toppedFrom_iff`, `PurgeCondition.isTopped_iff`, `isUnchained_iff`, `Graph.sparesTriggers_iff` | none | Proved (`Proofs/Purge.lean`); ported (`ports/typescript/purge.ts`), each with a negative vector. |
+| Trigger delivery | The feeds of a guarded read deliver every trigger of each root they deliver (`deliversTriggers pcs (s.feedsUnder pcs) g env`), on every graph. | `isGuardedRead`; `isUnchained` | Screened, not proved: every purge vector, 40,000 random graphs (`check-feeds guarded 400 100`), and 6,514 more reads with a root inside a condition that (b) admits (`nestedScreen`, of 40,000 drawn), 0 failures. False without (b): 738 of the 33,486 random nested reads `isGuardedRead` refuses, if admitted, and the vectors `purge-guard-root-in-*` and `purge-guard-root-beside-root`. False without `isUnchained`: `purge-trigger-is-root` (a cancellation purged once disputed; the read sends the cancellation, and no feed sends the dispute, whose match is inside a purge condition no read guards). |
+| Store | Purge on save gives the same store in every arrival order, and it is `purgeRoots` of every fact saved. | `isShaped` for every purge condition; `sparesTriggers` on the graph of every fact saved | Screened, not proved: 39,876 random runs, 480 of them on graphs where only the weak `sparesTriggers` holds, and every purge vector's three arrival orders, 0 failures. False without `sparesTriggers`: 36 of 124 random runs, `purge-triggers-not-spared` (order 7's purge removes order 1's cancellation and keeps order 1) and the four arrival-order histories of T19. False without `isShaped`, with `sparesTriggers` holding: `shapeHistory` (a cancellation revoked after the purge; store `[0, 1, 2, 4]`, `purgeRoots` `[0, 1, 2, 3, 4]`). Whether `isTopped` is needed is open: the only evidence for it (`purge-condition-not-topped`, T19's history) also breaks `sparesTriggers`, and the screen runs a purge condition that is not topped (an order cancelled and held) with no failure. The same holds of `isUnchained`: the random screens run only unchained purge conditions, and its only evidence (`purge-trigger-is-root`) also breaks `sparesTriggers`, so whether the store needs it is open. |
+| Pair convergence | A replica holding what a guarded top-level read `T` delivers, and what a secondary read `S` delivers given each root `T` has returned there, with predecessors and purged on save, reads what the replicator reads: `T`, and `S` given each root `T`'s feeds still deliver. | `T` guarded; `isShaped`; `sparesTriggers`; `purgeSpares` for `T` at every root, and for `S` at every root other than its own given | Screened, not proved: 39,313 random runs (574 sending a fact the purge removes, 401 where only the weak `sparesTriggers` holds), every schedule pair, 0 failures. As for the store, whether `isUnchained` is needed is open: every run's purge conditions are unchained. The screen's replica (`pairFetch`) fetches `S` for every root `T` returns there, without modelling the guarded distribution rule that permits `S`; convergence is required for the roots `T`'s feeds still deliver. |
 | Invisibility | Purged facts are not in a guarded read's feeds. | `withholdPChecks` under the purge tags, `purgeSpares` | Proved in T19 (`feedsUnder_purge`, `purge_withheld`); guardedness adds nothing to the statement. |
 | Bounded oracle | A guarded read returns no root with a trigger, so a secondary read given a root it permits never shows a purge; and a root it would return but for its triggers has them delivered by its feeds, so a refusal shows nothing the feeds do not already send. | `T` guarded | Screened, not proved: 40,000 and 39,313 random runs, 0 failures. |
 
@@ -5152,8 +5166,10 @@ one of its lines removed, where the order's purge removes the line's
 removal. The weak form asks it only of the roots the purge keeps. The
 nested case is now inside the guarantee: the screen's nested history
 (order, line, note, both purge conditions) gives store `[0, 1, 5]`, its
-`purgeRoots`, in every arrival order. `purge-triggers-not-spared`
-still breaks it.
+`purgeRoots`, in every arrival order. `check-feeds guarded` counts the
+runs where only the weak form holds (480 store runs and 401 pair runs at
+400 seeds, inside the totals above). `purge-triggers-not-spared` still
+breaks it.
 
 **Trigger delivery needs unchained purge conditions.** While trying to
 prove it, a cancellation purged once disputed was found: the cancellation is
@@ -5162,7 +5178,10 @@ cancellation (the order's guard feed) and never the dispute, since the
 dispute's match is written only inside a purge condition and no read guards
 a purge condition. So the statement takes `isUnchained`, checked where the
 policy loads its purge conditions (`purge-trigger-is-root`, its negative
-vector). The random screen's purge conditions are unchained.
+vector). There it is needed on its own. For the store and pair convergence
+it is screened only, with its need open: the random screens run only
+unchained purge conditions, and `purge-trigger-is-root` also breaks
+`sparesTriggers`.
 
 **Why trigger delivery is not proved.** The proof needs a guard-feed
 lemma: for every feed `F` in `s.feedsUnder pcs` and every binding of `F`
@@ -5204,7 +5223,7 @@ for `T` but not for `S` at the other roots).
 | `S` converges given every root `T` ever returned, not only those `T`'s feeds still deliver | 43 of 39,313 runs: the clerk is suspended, then the order cancelled. `T` no longer reaches the order, so no feed sends the cancellation, and the replica keeps the line the replicator purged. |
 | The replica's store is the replicator's, cut to the ancestors of what was sent | 126 of 39,313: the same histories, and an order excluded upstream before its cancellation. Reads still agree. |
 | The store is `purgeRoots` in every order without `sparesTriggers` | 36 of 124 |
-| A root inside any condition is admitted (clause (b) dropped), on the reads `unitConditionsOk` refuses | 751 of 22,426 |
+| A root inside any condition is admitted (clause (b) dropped), on the nested reads `isGuardedRead` refuses | 738 of 33,486 |
 | An unguarded read hides the purge (the oracle) | 426 of 40,000: the read returns a cancelled order, and the secondary read given it answers differently before and after the purge. |
 
 ### What is given up (vectors marked `givenUp`, outside the guarantee)
@@ -5218,14 +5237,13 @@ for `T` but not for `S` at the other roots).
   (`purge-two-valued-role`).
 * **A positive sibling of the purge condition** (`purge-positive-sibling`):
   the purge removes the payment the cancellation's feed joins.
-* **A restoration's witness** (`purge-in-negative`, now a guarded read):
-  the hold of the cancelled order is a witness at depth 2, which the purge
-  removes, so `purgeSpares` fails.
 * **Reads that are not guarded**: an unguarded root
   (`purge-unguarded-root`), an order only in a child specification
   (`purge-unguarded-root-in-child`), an order inside a condition beside the
-  clerk's suspension (the two `purge-guard-root-in-*`), a path through the
-  order's type (`purge-path-through-root`).
+  clerk's suspension (the two `purge-guard-root-in-*`), beside a negative
+  condition on a guarded line (`purge-guard-root-beside-root`), or inside a
+  negative condition (`purge-in-negative`, whose `purgeSpares` also
+  fails), and a path through the order's type (`purge-path-through-root`).
 * **Purge conditions and graphs outside the checks**: not topped
   (`purge-condition-not-topped`), not of #20's shape
   (`purge-condition-with-existential`), chained (`purge-trigger-is-root`),
@@ -5242,14 +5260,17 @@ clause (b) refusing every root inside a condition).
 
 | Corpus | Bound | With purge conditions | Guarded | Guarded once the missing guards are added | Given of a root type (outside) | Refused | First-stated admits | Won back by the narrower (b) |
 |---|---|---|---|---|---|---|---|---|
-| Established reads | 21 | 19 | 18 | 0 | 0 | 1 | 17 | 1 |
-| Probe C | 440 | 144 | 78 | 18 (feeds 61 to 92) | 8 | 40 | 56 | 22 |
-| Family probe | 116 | 46 | 2 | 5 (feeds 25 to 32) | 3 | 36 | 2 | 0 |
+| Established reads | 21 | 19 | 17 | 0 | 0 | 2 | 17 | 0 |
+| Probe C | 440 | 144 | 57 | 11 (feeds 36 to 56) | 8 | 68 | 56 | 1 |
+| Family probe | 116 | 46 | 2 | 4 (feeds 20 to 26) | 3 | 37 | 2 | 0 |
 
-The path clause newly refuses no read in any corpus. The narrower (b)
-wins back 1 established read, 22 Probe C reads (refusals 71 to 40) and no
-family read (refusals 37 to 36; the read no longer refused needs a guard
-added).
+The path clause newly refuses no read in any corpus. The narrower (b), in
+its adopted form, wins back 1 Probe C read (refusals 71 to 68) and nothing
+else. The form of 9e3bc06, which also admitted negative conditions that
+hold a root, won back 1 established read and 22 Probe C reads (refusals
+71 to 40), and was unsound; the established read and 21 of those Probe C
+reads hold a root inside, or beside, a negative condition that holds a
+root, which the adopted form refuses.
 Adding a guard changes the feed keys of every read it is added to, and
 adds the purge condition's excluding feed per guarded match.
 
@@ -5258,10 +5279,11 @@ adds the purge condition's excluding feed per guarded match.
 jinaga.js's `testSpecificationForCompliance` (`src/purge/purgeCompliance.ts`;
 `FactManager` runs it before a read, and jinaga-server's router before
 `/read` and `/feeds`) checks clause (d) on the top-level matches only, and
-refuses a path through a root type, as (p) now does. It admits four purge
+refuses a path through a root type, as (p) now does. It admits six purge
 vectors that are not guarded reads (`probe.mts purge-guard`, jinaga.js
 df939e5): a root as given, a root only in a child specification, and a
-root inside a condition beside the clerk's suspension (two). `PurgeManager.triggerPurge` purges only
+root inside a condition (four: the two beside the clerk's suspension,
+`purge-guard-root-beside-root` and `purge-in-negative`). `PurgeManager.triggerPurge` purges only
 the roots of a saved trigger (T19), not every root on every save. Neither
 checks that purge conditions are unchained.
 
