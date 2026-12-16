@@ -20,25 +20,12 @@ the path clause newly refuses, and the reads the narrower clause (b) wins
 back. Not run by `scripts/verify.sh`.
 -/
 open JinagaSpec Build
-partial def genSucc2 (maxDepth : Nat) (scope : List (Name × Name)) (name : Name) (depth : Nat) : Gen Match := do
-  let type ← pick feedTypes
-  let (parent, parentType) ← pick scope
-  let mut conditions := [path [toRole parentType] parent]
-  if ← chance 1 2 then
-    let (other, otherType) ← pick scope
-    conditions := conditions ++ [path [toRole otherType] other]
-  for _ in [0:(← below (if depth == 0 then 4 else 2))] do
-    if depth < maxDepth then
-      let inner ← genSucc2 maxDepth ((name, type) :: scope) s!"e{← fresh}" (depth + 1)
-      conditions := conditions ++ [if ← chance 1 4 then exists' [inner] else notExists [inner]]
-  return .mk { name := name, type := type } conditions
-
 def genFamily : Gen Specification := do
   let given := [("p1", "R")] ++ (if ← chance 1 2 then [("p2", "A")] else [])
   let mut scope := given
   let mut matchList := []
   for i in [0:(← below 3) + 2] do
-    let m ← genSucc2 2 scope s!"u{i + 1}" 0
+    let m ← genSuccessor 2 scope s!"u{i + 1}" 0 (join := (1, 2)) (width := fun d => if d == 0 then 4 else 2) (positive := (1, 4))
     matchList := matchList ++ [m]
     scope := scope ++ [(m.unknown.name, m.unknown.type)]
   let labels := matchList.map (·.unknown.name)
