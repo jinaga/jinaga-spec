@@ -155,13 +155,15 @@ def saveMutants : List (String × (List PurgeCondition → Graph → List Fact �
 
 /-- The histories of a purge vector: the graph one fact per save, in its
 order, with its triggers last, and with its triggers and their ancestors
-first. -/
+first. Each save carries the fact's predecessors, as a batch does, so a
+fact whose predecessor a purge removed arrives with it again. -/
 def purgeHistories (c : PurgeCase) : List (String × List (List Fact)) :=
   let g := c.feed.graph
   let early := g.ancestorsOf (g.triggers c.pcs c.root)
   let (trig, rest) := g.partition fun f => (g.triggers c.pcs c.root).contains f.id
   let (first, late) := g.partition fun f => early.contains f.id
-  [("in order", g.map ([·])), ("triggers last", (rest ++ trig).map ([·])), ("triggers first", (first ++ late).map ([·]))]
+  let batch := fun (f : Fact) => g.filter fun x => (g.ancestorsOf [f.id]).contains x.id
+  [("in order", g.map batch), ("triggers last", (rest ++ trig).map batch), ("triggers first", (first ++ late).map batch)]
 
 /-- What fails of a store built by `save` on a history of a purge case: the
 store invariant (no held fact a held trigger purges), closure, the purged
@@ -892,23 +894,28 @@ def pairRun (pcs : List PurgeCondition) (T S : Specification) (env : Env) (steps
 
 /-! ### Roots inside conditions (jinaga-spec#165 T19b)
 
-Clause (b) at first refused every match of a root's type inside a
-condition. The counterexamples (`purge-guard-root-in-*`,
-`purge-guard-root-beside-root`) need more: a negative condition, other than
-a purge condition, on the same match, whether or not it holds a root.
-`Match.isGuardedBy` now admits a root inside a condition when the
-conditions hold no negative condition but purge conditions, at any depth,
-beside what is written on the nested root (`unitConditionsOk`). This
-screen explores that boundary. -/
+Clause (b) refuses every match of a root's type inside a condition other
+than a purge condition. Each narrower clause screened was refuted by a case
+this generator did not produce at first (`purge-guard-root-in-*`,
+`purge-guard-root-beside-root`, `purge-guard-root-in-root`), so it is kept
+as it is. The screen now draws those shapes too: it checks that every read
+`isGuardedRead` admits delivers its triggers (none of these is admitted),
+and counts the refused reads that do not. -/
 
 /-- A clerk's read with an order written inside its conditions: in a
 positive or a negative condition, sometimes two deep, sometimes beside a
 suspension, a positive sibling, a sibling that holds another root (an
 order, or a line reached by `z`, guarded when lines are roots), or a hold
-and a line on the order. -/
+and a line on the order. Sometimes, instead, a read of guarded orders with
+a guarded line, of the order or reached by `z`, in a positive condition on
+the order. -/
 def genNested (lroot : Bool) (guard : Name → Condition) : Gen Specification := do
   let line := fun (n : Name) (cs : List Condition) =>
     unknown n "L" (cs ++ if lroot then [notExists [unknown (n ++ "y") "Y" [path [rl "l" "L"] n]]] else [])
+  if ← chance 1 4 then
+    let lp := if ← chance 1 2 then path [rl "a" "A"] "o" else path [rl "z" "K"] "k"
+    return spec [("s", "R")] [unknown "k" "K" [path [rl "r" "R"] "s"],
+      unknown "o" "A" [path [rl "k" "K"] "k", guard "o", exists' [line "l" [lp]]]] (fact "o")
   let mut ocs := [path [rl "k" "K"] "k", guard "o"]
   if ← chance 1 3 then ocs := ocs ++ [notExists [unknown "h" "H" [path [rl "a" "A"] "o"]]]
   if ← chance 1 3 then ocs := ocs ++ [exists' [unknown "l" "L" [path [rl "a" "A"] "o",
@@ -953,7 +960,7 @@ def nestedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) :=
       gen := g'
       unless feedReady T do continue
       let ok := deliversTriggers pcs (T.feedsUnder pcs) g env
-      if T.isGuardedRead pcs then stats := tally stats "trigger delivery, a root inside a condition" !ok
+      if T.isGuardedRead pcs then stats := tally stats "trigger delivery, the nested reads isGuardedRead admits" !ok
       else stats := tally stats "mutant: a root inside any condition, on the reads isGuardedRead refuses" !ok
   return stats
 

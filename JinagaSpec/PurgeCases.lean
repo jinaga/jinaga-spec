@@ -191,7 +191,7 @@ def purgeCases : List PurgeCase := [
     givenUp := "a descendant reached around its root: the hold is reached through the live order its role also names" },
   -- T19b: guarded reads. A match of a root's type written inside an existential condition, beside a
   -- negative condition that can hold back its guard's excluding feed: these carry the purge condition on
-  -- every match of the root's type, and are not guarded reads (`unitConditionsOk`).
+  -- every match of the root's type, and are not guarded reads (clause (b) of `Match.isGuardedBy`).
   { feed := {
       name := "purge-guard-root-in-positive-condition",
       description := "Not a guarded read (jinaga-spec#165 T19b): a store's clerks that have an order not cancelled, unless suspended; the order is written inside a positive condition and carries the purge condition. The clerk is suspended and its order cancelled. The suspension's excluding feed holds the clerk's whole level, the order with it, so it sends order 2; the cancellation's feed holds the clerk filtered by its suspension, so the trigger is never sent: the feeds deliver a root and not its trigger.",
@@ -232,6 +232,35 @@ def purgeCases : List PurgeCase := [
         ⟨3, "Cancelled", [("order", 2)]⟩, ⟨4, "Line", [("clerk", 1)]⟩] },
     pcs := [cancelPurge, removePurge], root := 2,
     givenUp := "not a guarded read: the line is written inside a negative condition beside the order, and holds back the cancellation's excluding feed" },
+  { feed := {
+      name := "purge-guard-root-in-root",
+      description := "Not a guarded read (jinaga-spec#165 T19b): a store's orders not cancelled that have a line not removed; lines are roots too. The line is written inside a positive condition on the order, beside the order's own purge condition. Order 2 is cancelled and its line 4 removed. The cancellation's excluding feed holds the order's whole level, the line with it, so it sends line 4; the removal's feed holds the order filtered by its cancellation, so the removal is never sent: the feeds deliver a root and not its trigger.",
+      source := "jinaga/jinaga-spec#165",
+      spec := spec [("s", "Store")] [unknown "k" "Clerk" [path [r "store" "Store"] "s"],
+        unknown "o" "Order" [path [r "clerk" "Clerk"] "k",
+          notExists [unknown "c" "Cancelled" [path [r "order" "Order"] "o"]],
+          exists' [unknown "l" "Line" [path [r "order" "Order"] "o",
+            notExists [unknown "x" "Removed" [path [r "line" "Line"] "l"]]]]]] (fact "o"),
+      givens := [("s", 0)],
+      graph := [⟨0, "Store", []⟩, ⟨1, "Clerk", [("store", 0)]⟩, ⟨2, "Order", [("clerk", 1)]⟩,
+        ⟨3, "Cancelled", [("order", 2)]⟩, ⟨4, "Line", [("order", 2)]⟩, ⟨5, "Removed", [("line", 4)]⟩] },
+    pcs := [cancelPurge, removePurge], root := 4,
+    givenUp := "not a guarded read: the line is written inside a condition on the order, beside the order's purge condition, which holds back the removal's excluding feed" },
+  { feed := {
+      name := "purge-guard-root-in-root-kept",
+      description := "Not a guarded read (jinaga-spec#165 T19b): as purge-guard-root-in-root, but the line is reached from the clerk, and belongs to an order of another store. The cancelled order's purge does not remove line 4, so the purge keeps a root whose removal the feeds never send.",
+      source := "jinaga/jinaga-spec#165",
+      spec := spec [("s", "Store")] [unknown "k" "Clerk" [path [r "store" "Store"] "s"],
+        unknown "o" "Order" [path [r "clerk" "Clerk"] "k",
+          notExists [unknown "c" "Cancelled" [path [r "order" "Order"] "o"]],
+          exists' [unknown "l" "Line" [path [r "clerk" "Clerk"] "k",
+            notExists [unknown "x" "Removed" [path [r "line" "Line"] "l"]]]]]] (fact "o"),
+      givens := [("s", 0)],
+      graph := [⟨0, "Store", []⟩, ⟨1, "Clerk", [("store", 0)]⟩, ⟨2, "Order", [("clerk", 1)]⟩,
+        ⟨3, "Cancelled", [("order", 2)]⟩, ⟨8, "Store", []⟩, ⟨7, "Clerk", [("store", 8)]⟩, ⟨6, "Order", [("clerk", 7)]⟩,
+        ⟨4, "Line", [("order", 6), ("clerk", 1)]⟩, ⟨5, "Removed", [("line", 4)]⟩] },
+    pcs := [cancelPurge, removePurge], root := 4,
+    givenUp := "not a guarded read: the line is written inside a condition on the order, beside the order's purge condition, which holds back the removal's excluding feed" },
   { feed := {
       name := "purge-unguarded-root-in-child",
       description := "Not a guarded read (jinaga-spec#165 T19b): a store's clerks, each with its orders and their holds, the cancellation a purge condition; the order is written only in a child specification, without the purge condition. The order is cancelled and held. The child's feeds send the hold, which the purge removes. jinaga.js's `testSpecificationForCompliance` reads only the top-level matches, so it admits the read.",

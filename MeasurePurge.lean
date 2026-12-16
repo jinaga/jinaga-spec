@@ -16,8 +16,7 @@ types). It counts the reads guarded as they stand, those that adding the
 missing purge conditions guards, those given a root (outside the
 guarantee), and those refused for a root inside a condition or a path
 through a root's type; and the changes T19b made to the check: the reads
-the path clause newly refuses, and the reads the narrower clause (b) wins
-back. Not run by `scripts/verify.sh`.
+the path clause newly refuses. Not run by `scripts/verify.sh`.
 -/
 open JinagaSpec Build
 def genFamily : Gen Specification := do
@@ -80,7 +79,7 @@ def firstClause (pcs : List PurgeCondition) (m : Match) : Bool :=
 def report (label : String) (reads : List (String × Rule × Specification)) : IO Unit := do
   let mut bound := 0; let mut withPcs := 0; let mut already := 0; let mut givenRoot := 0; let mut needGuard := 0
   let mut refused := 0; let mut feedsBefore := 0; let mut feedsAfter := 0
-  let mut first := 0; let mut flat := 0; let mut pathRefused := 0; let mut wonBack := 0
+  let mut first := 0; let mut pathRefused := 0
   for (_, R, s) in reads do
     unless admitWith {} Specification.isBindable R s do continue
     bound := bound + 1
@@ -88,14 +87,11 @@ def report (label : String) (reads : List (String × Rule × Specification)) : I
     let pcs := synth f
     if pcs.isEmpty then continue
     withPcs := withPcs + 1
-    -- The check as first stated, with the path clause added, and as it stands.
+    -- The check as first stated, and as it stands, with the path clause.
     let g1 := guardedWith (firstClause pcs) pcs f
-    let g2 := guardedWith (·.isGuardedFlat pcs) pcs f
     let g3 := f.isGuardedRead pcs
     if g1 then first := first + 1
-    if g2 then flat := flat + 1
-    if g1 && !g2 then pathRefused := pathRefused + 1
-    if g3 && !g2 then wonBack := wonBack + 1
+    if g1 && !g3 then pathRefused := pathRefused + 1
     if g3 then already := already + 1; continue
     if f.given.any (isRootType pcs ·.type) then givenRoot := givenRoot + 1; continue
     let f' := addGuards pcs f
@@ -104,7 +100,7 @@ def report (label : String) (reads : List (String × Rule × Specification)) : I
       feedsBefore := feedsBefore + (f.feedsUnder pcs).length
       feedsAfter := feedsAfter + (f'.feedsUnder pcs).length
     else refused := refused + 1
-  IO.println s!"{label}: {reads.length} reads; bound {bound}; with purge conditions {withPcs}; guarded {already}; guarded once guards are added {needGuard} (feeds {feedsBefore} -> {feedsAfter}); given of a root type {givenRoot}; refused (a root inside a condition, or a path through a root type) {refused}. The check as first stated admits {first}; the path clause refuses {pathRefused} of them; clause (b) alone admits {flat}; the narrower clause (b) wins back {wonBack}"
+  IO.println s!"{label}: {reads.length} reads; bound {bound}; with purge conditions {withPcs}; guarded {already}; guarded once guards are added {needGuard} (feeds {feedsBefore} -> {feedsAfter}); given of a root type {givenRoot}; refused (a root inside a condition, or a path through a root type) {refused}. The check as first stated admits {first}; the path clause refuses {pathRefused} of them"
   (← IO.getStdout).flush
 
 def main (args : List String) : IO Unit := do

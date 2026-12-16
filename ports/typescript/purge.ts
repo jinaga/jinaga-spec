@@ -130,27 +130,12 @@ export const isUnchained = (pcs: PurgeCondition[]): boolean =>
 const carriesPurge = (pcs: PurgeCondition[], m: Match): boolean =>
     pcs.every(pc => !pc.given.some(l => l.label.type === m.unknown.type) || negatives(m).some(ns => isInstance(pc, m.unknown, ns)));
 
-/** Guarded with nothing of a root's type below it (`Match.isGuardedFlat`). */
-const isGuardedFlat = (pcs: PurgeCondition[], m: Match): boolean =>
+/** The match is guarded under `pcs` (`Match.isGuardedBy`): it carries its purge conditions, and no
+ * condition on it but a purge condition holds a match of a root's type, or a path through one. */
+export const isGuardedBy = (pcs: PurgeCondition[], m: Match): boolean =>
     carriesPurge(pcs, m) && m.conditions.every(c => isPurgeOn(pcs, m.unknown, c) ||
         (!(c.type === "existential" ? deepMatches(c.matches) : []).some(x => isRootType(pcs, x.unknown.type)) &&
             !passesRoot(pcs, c)));
-
-/** `unitMatchesOk`. */
-const unitMatchesOk = (pcs: PurgeCondition[], ms: Match[]): boolean =>
-    ms.every(m => isRootType(pcs, m.unknown.type) ? isGuardedFlat(pcs, m) : unitConditionsOk(pcs, m.unknown, m.conditions));
-
-/** `unitConditionsOk`. */
-const unitConditionsOk = (pcs: PurgeCondition[], u: Label, cs: Condition[]): boolean =>
-    cs.every(c => isPurgeOn(pcs, u, c) || c.type === "path" ||
-        (c.exists && unitMatchesOk(pcs, c.matches)));
-
-/** The match is guarded under `pcs` (`Match.isGuardedBy`). */
-export const isGuardedBy = (pcs: PurgeCondition[], m: Match): boolean =>
-    carriesPurge(pcs, m) && m.conditions.every(c => isPurgeOn(pcs, m.unknown, c) || !passesRoot(pcs, c)) &&
-    (m.conditions.every(c => isPurgeOn(pcs, m.unknown, c) ||
-        !(c.type === "existential" ? deepMatches(c.matches) : []).some(x => isRootType(pcs, x.unknown.type))) ||
-        unitConditionsOk(pcs, m.unknown, m.conditions));
 
 /** A guarded read (`Specification.isGuardedRead`). */
 export const isGuardedRead = (pcs: PurgeCondition[], s: Specification): boolean =>

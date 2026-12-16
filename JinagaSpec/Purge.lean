@@ -144,22 +144,21 @@ such a match: its givens are of no root's type; every match of a root's
 type, in the read or a child specification, carries each purge condition
 on its type as a negative condition; no condition but a purge condition
 holds a path condition through a root's type (jinaga.js's
-`hasIntermediateType`); and a match of a root's type written inside a
-condition is admitted only where nothing can hold back its guard's
-excluding feed: the conditions it is written in, and those beside them,
-are positive, apart from purge conditions (`unitConditionsOk`). The
-screened failures are a clerk's suspension beside the order's condition,
-and a line's negative condition beside it, holding back the excluding feed
-that carries the order's cancellation. An application reaches a root through a guarded
-read, then reads below it with a *secondary* read given the root.
+`hasIntermediateType`); and no condition but a purge condition holds a
+match of a root's type at any depth. That last clause is conservative:
+its screened failures need a negative condition, the enclosing root's own
+purge condition included, beside the condition that holds the root, which
+holds back the excluding feed carrying the root's trigger; but every
+narrower clause screened was refuted. An application reaches a root
+through a guarded read, then reads below it with a *secondary* read given
+the root.
 
 What a guarded read buys is screened, not proved (`check-feeds purge`,
 `docs/tiers.md`, T19b): where no trigger is itself a root (`isUnchained`),
 its feeds deliver every trigger of each root they deliver, on every
 graph; and a replica that reads it, and secondary reads given the roots
-it returned, reads what the replicator reads once both
-purge on save, where the purge spares what each read permits
-(`purgeSpares`). That the replicator's store does not depend on the order
+it returned, reads what the replicator reads once both purge on save,
+where the purge spares what each read permits (`purgeSpares`). That the replicator's store does not depend on the order
 facts arrive in needs purge conditions of #20's shape (`isShaped`) and a
 graph where no purge removes the trigger of a root it keeps
 (`Graph.sparesTriggers`); both are hypotheses of convergence too. Purge
@@ -244,51 +243,20 @@ condition on it (none, unless it is of a root's type). -/
 def Match.carriesPurge (pcs : List PurgeCondition) (m : Match) : Bool :=
   pcs.all fun pc => !pc.given.any (·.type == m.unknown.type) || m.negatives.any (pc.isInstance m.unknown)
 
-/-- The match is guarded with nothing of a root's type below it: it carries
-its purge conditions, and no condition on it, but a purge condition, holds
-a match of a root's type at any depth or a path condition through a root's
-type. -/
-def Match.isGuardedFlat (pcs : List PurgeCondition) (m : Match) : Bool :=
+/-- The match is guarded under the purge conditions `pcs`: (d) it carries
+each purge condition on its type, and no condition on it, but a purge
+condition, holds (p) a path condition through a root's type or (b) a match
+of a root's type, at any depth. A match of a root's type written inside a
+condition is reached through the level of the match the condition is on,
+so every excluding feed of a negative condition in that level sends it,
+while the nested root's own guard feed is cut with those negative
+conditions holding it back. Each narrower clause (b) screened was refuted
+(`purge-guard-root-in-positive-condition`, `purge-guard-root-beside-root`,
+`purge-guard-root-in-root`; `docs/tiers.md`, T19b): narrowing it needs a
+proof of trigger delivery, not a screen. -/
+def Match.isGuardedBy (pcs : List PurgeCondition) (m : Match) : Bool :=
   m.carriesPurge pcs && m.conditions.all fun c => c.isPurgeOn pcs m.unknown ||
     (!(deepConditions [c]).any (isRootType pcs ·.unknown.type) && !c.passesRoot pcs)
-
-mutual
-/-- The matches inside a condition of a unit that holds a root: a match of a
-root's type guarded with nothing of a root's type below it; any other with
-no negative condition but a purge condition. -/
-def unitMatchesOk (pcs : List PurgeCondition) : List Match → Bool
-  | [] => true
-  | .mk u cs :: ms =>
-    (if isRootType pcs u.type then (Match.mk u cs).isGuardedFlat pcs else unitConditionsOk pcs u cs) && unitMatchesOk pcs ms
-
-/-- The conditions on the match whose unknown is `u`, in a unit that holds a
-root: each a purge condition, a path condition, or a positive condition
-whose matches pass `unitMatchesOk`. A negative condition, even one that
-holds a root, holds back the guard feed of a root beside it
-(`purge-guard-root-beside-root`). -/
-def unitConditionsOk (pcs : List PurgeCondition) (u : Label) : List Condition → Bool
-  | [] => true
-  | c :: cs => (c.isPurgeOn pcs u || match c with
-      | .path _ => true
-      | .existential e ms => e && unitMatchesOk pcs ms) && unitConditionsOk pcs u cs
-end
-
-/-- The match is guarded under the purge conditions `pcs`. It carries each
-purge condition on its type, and no condition on it, but a purge
-condition, holds a path condition through a root's type. A match of a
-root's type written inside a condition is reached through the level of the
-match the condition is on, so every excluding feed of a negative condition
-in that level sends it, while the nested root's own guard feed is cut with
-those negative conditions holding it back
-(`purge-guard-root-in-positive-condition`, `purge-guard-root-beside-root`).
-So either no condition holds a match of a root's type at any depth (clause
-(b)), or the conditions hold no negative condition but purge conditions,
-at any depth, beside what is written on a nested root
-(`unitConditionsOk`). -/
-def Match.isGuardedBy (pcs : List PurgeCondition) (m : Match) : Bool :=
-  m.carriesPurge pcs && m.conditions.all (fun c => c.isPurgeOn pcs m.unknown || !c.passesRoot pcs) &&
-    (m.conditions.all (fun c => c.isPurgeOn pcs m.unknown || !(deepConditions [c]).any (isRootType pcs ·.unknown.type)) ||
-      unitConditionsOk pcs m.unknown m.conditions)
 
 /-- **No trigger is a root**: no match of a purge condition is of a root's
 type. Where one is, a trigger has triggers of its own, which no feed of a
@@ -313,34 +281,11 @@ def Specification.isGuardedRead (pcs : List PurgeCondition) (s : Specification) 
 def Match.CarriesPurge (pcs : List PurgeCondition) (m : Match) : Prop :=
   ∀ pc ∈ pcs, (∃ l ∈ pc.given, l.type = m.unknown.type) → ∃ ns ∈ m.negatives, pc.isInstance m.unknown ns = true
 
-/-- What `Match.isGuardedFlat` decides. -/
-def Match.GuardedFlat (pcs : List PurgeCondition) (m : Match) : Prop :=
+/-- What `Match.isGuardedBy` decides. -/
+def Match.GuardedBy (pcs : List PurgeCondition) (m : Match) : Prop :=
   m.CarriesPurge pcs ∧ ∀ c ∈ m.conditions, c.isPurgeOn pcs m.unknown = true ∨
     ((∀ x ∈ deepConditions [c], ¬ RootType pcs x.unknown.type) ∧
       ∀ p ∈ c.paths, ∀ r ∈ p.innerRoles, ¬ RootType pcs r.predecessorType)
-
-mutual
-/-- What `unitMatchesOk` decides. -/
-def UnitMatchesOk (pcs : List PurgeCondition) : List Match → Prop
-  | [] => True
-  | .mk u cs :: ms => (RootType pcs u.type → (Match.mk u cs).GuardedFlat pcs) ∧
-    (¬ RootType pcs u.type → UnitConditionsOk pcs u cs) ∧ UnitMatchesOk pcs ms
-
-/-- What `unitConditionsOk` decides. -/
-def UnitConditionsOk (pcs : List PurgeCondition) (u : Label) : List Condition → Prop
-  | [] => True
-  | c :: cs => (c.isPurgeOn pcs u = true ∨ match c with
-      | .path _ => True
-      | .existential e ms => e = true ∧ UnitMatchesOk pcs ms) ∧
-    UnitConditionsOk pcs u cs
-end
-
-/-- What `Match.isGuardedBy` decides. -/
-def Match.GuardedBy (pcs : List PurgeCondition) (m : Match) : Prop :=
-  m.CarriesPurge pcs ∧
-    (∀ c ∈ m.conditions, c.isPurgeOn pcs m.unknown = true ∨ ∀ p ∈ c.paths, ∀ r ∈ p.innerRoles, ¬ RootType pcs r.predecessorType) ∧
-    ((∀ c ∈ m.conditions, c.isPurgeOn pcs m.unknown = true ∨ ∀ x ∈ deepConditions [c], ¬ RootType pcs x.unknown.type) ∨
-      UnitConditionsOk pcs m.unknown m.conditions)
 
 /-- **A guarded read**, the hypothesis `isGuardedRead` decides
 (`isGuardedRead_iff`). -/

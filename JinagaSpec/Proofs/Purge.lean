@@ -134,29 +134,10 @@ theorem Match.carriesPurge_iff {pcs : List PurgeCondition} {m : Match} : m.carri
     · exact .inr (h hl)
     · exact .inl fun l hl' he => hl ⟨l, hl', by simpa using he⟩
 
-theorem Match.isGuardedFlat_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedFlat pcs = true ↔ m.GuardedFlat pcs := by
-  simp only [Match.isGuardedFlat, Match.GuardedFlat, Condition.passesRoot, Bool.and_eq_true, List.all_eq_true,
+theorem Match.isGuardedBy_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedBy pcs = true ↔ m.GuardedBy pcs := by
+  simp only [Match.isGuardedBy, Match.GuardedBy, Condition.passesRoot, Bool.and_eq_true, List.all_eq_true,
     Bool.or_eq_true, Bool.not_eq_true', List.any_eq_false, List.any_eq_true, isRootType_iff, not_exists, not_and,
     Match.carriesPurge_iff]
-
-mutual
-theorem unitMatchesOk_iff {pcs : List PurgeCondition} : ∀ {ms : List Match}, unitMatchesOk pcs ms = true ↔ UnitMatchesOk pcs ms
-  | [] => by simp [unitMatchesOk, UnitMatchesOk]
-  | .mk u cs :: ms => by
-    cases h : isRootType pcs u.type <;> simp [unitMatchesOk, UnitMatchesOk, ← isRootType_iff, h,
-      Match.isGuardedFlat_iff, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms)]
-theorem unitConditionsOk_iff {pcs : List PurgeCondition} {u : Label} :
-    ∀ {cs : List Condition}, unitConditionsOk pcs u cs = true ↔ UnitConditionsOk pcs u cs
-  | [] => by simp [unitConditionsOk, UnitConditionsOk]
-  | .path _ :: cs => by simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs)]
-  | .existential b ms :: cs => by
-    cases b <;> simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms)]
-end
-
-theorem Match.isGuardedBy_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedBy pcs = true ↔ m.GuardedBy pcs := by
-  simp only [Match.isGuardedBy, Match.GuardedBy, Condition.passesRoot, Bool.and_eq_true, Bool.or_eq_true,
-    List.all_eq_true, Bool.not_eq_true', List.any_eq_false, List.any_eq_true, isRootType_iff, not_exists, not_and,
-    Match.carriesPurge_iff, unitConditionsOk_iff, and_assoc]
 
 theorem isUnchained_iff {pcs : List PurgeCondition} : isUnchained pcs = true ↔ Unchained pcs := by
   simp [isUnchained, Unchained, ← isRootType_iff]
