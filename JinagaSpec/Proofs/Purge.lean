@@ -147,18 +147,15 @@ mutual
 theorem unitMatchesOk_iff {pcs : List PurgeCondition} : ∀ {ms : List Match}, unitMatchesOk pcs ms = true ↔ UnitMatchesOk pcs ms
   | [] => by simp [unitMatchesOk, UnitMatchesOk]
   | .mk u cs :: ms => by
-    by_cases h : RootType pcs u.type
-    · simp [unitMatchesOk, UnitMatchesOk, h, isRootType_iff.mpr h, Match.isGuardedFlat_iff, unitMatchesOk_iff (ms := ms)]
-    · have : isRootType pcs u.type = false := by simpa [← isRootType_iff] using h
-      simp [unitMatchesOk, UnitMatchesOk, h, this, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms)]
+    cases h : isRootType pcs u.type <;> simp [unitMatchesOk, UnitMatchesOk, ← isRootType_iff, h,
+      Match.isGuardedFlat_iff, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms)]
 theorem unitConditionsOk_iff {pcs : List PurgeCondition} {u : Label} :
     ∀ {cs : List Condition}, unitConditionsOk pcs u cs = true ↔ UnitConditionsOk pcs u cs
   | [] => by simp [unitConditionsOk, UnitConditionsOk]
   | .path _ :: cs => by simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs)]
-  | .existential true ms :: cs => by
-    simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms)]
-  | .existential false ms :: cs => by
-    simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms), holdsRoot_iff]
+  | .existential b ms :: cs => by
+    cases b <;> simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs),
+      unitMatchesOk_iff (ms := ms), holdsRoot_iff]
 end
 
 theorem Match.isGuardedBy_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedBy pcs = true ↔ m.GuardedBy pcs := by
