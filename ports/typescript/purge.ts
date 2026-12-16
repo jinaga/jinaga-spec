@@ -137,9 +137,10 @@ export const isGuardedBy = (pcs: PurgeCondition[], m: Match): boolean =>
         (!(c.type === "existential" ? deepMatches(c.matches) : []).some(x => isRootType(pcs, x.unknown.type)) &&
             !passesRoot(pcs, c)));
 
-/** A guarded read (`Specification.isGuardedRead`). */
+/** A guarded read (`Specification.isGuardedRead`). The spec's givens carry no conditions, so a
+ * given that carries any is refused here rather than left unchecked. */
 export const isGuardedRead = (pcs: PurgeCondition[], s: Specification): boolean =>
-    s.given.every(l => !isRootType(pcs, l.label.type)) && descendants(s).every(d => d.matches.every(m => isGuardedBy(pcs, m)));
+    s.given.every(l => (l.conditions ?? []).length === 0 && !isRootType(pcs, l.label.type)) && descendants(s).every(d => d.matches.every(m => isGuardedBy(pcs, m)));
 
 /** The facts of `g` with a trigger (`Graph.roots`). */
 export const roots = (g: Graph, pcs: PurgeCondition[]): number[] => g.map(f => f.id).filter(r => triggers(g, pcs, r).length > 0);
@@ -152,9 +153,8 @@ export const purgeRoots = (g: Graph, pcs: PurgeCondition[]): Graph => {
 
 /** Purge on save: the batch's new facts added, then the purge of every root (`savePurged`). */
 export const savePurged = (pcs: PurgeCondition[], g: Graph, B: Graph): Graph => {
-    const held = new Set(g.map(f => f.id));
     const fresh: Graph = [];
-    for (const f of B) if (!held.has(f.id) && !fresh.some(x => same(x, f))) fresh.push(f);
+    for (const f of B) if (!g.some(x => same(x, f)) && !fresh.some(x => same(x, f))) fresh.push(f);
     return purgeRoots([...g, ...fresh], pcs);
 };
 
