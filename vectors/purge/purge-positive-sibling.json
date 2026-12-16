@@ -60,11 +60,19 @@
   {"type": "Hold", "predecessors": [{"role": "order", "id": 1}], "id": 3},
   {"type": "Paid", "predecessors": [{"role": "order", "id": 1}], "id": 4}],
  "givens": {"s": 0},
+ "givenUp":
+ "a guarded read, but the purge does not spare what it permits (`purgeSpares`): the cancellation's feed joins the payment the purge removes, so after the purge no feed sends the trigger",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,
+  "unchained": true,
   "triggers": [2],
+  "topped": [true],
+  "sparesTriggers": true,
   "spares": false,
+  "shaped": [true],
+  "roots": [1],
+  "purgedRoots": [0, 1, 2],
   "purgeTags": ["c"],
   "purgeForm":
   {"text":
@@ -108,6 +116,7 @@
     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
   "permitted": [0, 1, 2, 4],
   "kept": [0, 1, 2],
+  "guardedRead": true,
   "feeds":
   [{"text":
     "(s: Store) {\n    o: Order [\n        o->store: Store = s\n    ]\n    p: Paid [\n        p->order: Order = o\n    ]\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
@@ -202,6 +211,7 @@
              "labelRight": "o"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
+  "deliversTriggers": true,
   "deliveredFromPurge": [],
   "delivered": [1, 2, 4]},
  "description":

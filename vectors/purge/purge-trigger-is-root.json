@@ -1,0 +1,142 @@
+{"text":
+ "(s: Store) {\n    o: Order [\n        o->store: Store = s\n        !E {\n            c: Cancelled [\n                c->order: Order = o\n            ]\n        }\n    ]\n} => o\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "o"},
+  "matches":
+  [{"unknown": {"type": "Order", "name": "o"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Cancelled", "name": "c"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+          "labelRight": "o"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#165",
+ "root": 1,
+ "purgeConditions":
+ [{"text":
+   "(o: Order) {\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
+   "specification":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Cancelled", "name": "c"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+        "labelRight": "o"}]}],
+    "given": [{"label": {"type": "Order", "name": "o"}, "conditions": []}]}},
+  {"text":
+   "(c: Cancelled) {\n    d: Disputed [\n        d->cancelled: Cancelled = c\n    ]\n}\n",
+   "specification":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Disputed", "name": "d"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Cancelled", "name": "cancelled"}],
+        "labelRight": "c"}]}],
+    "given":
+    [{"label": {"type": "Cancelled", "name": "c"}, "conditions": []}]}}],
+ "name": "purge-trigger-is-root",
+ "graph":
+ [{"type": "Store", "predecessors": [], "id": 0},
+  {"type": "Order", "predecessors": [{"role": "store", "id": 0}], "id": 1},
+  {"type": "Cancelled", "predecessors": [{"role": "order", "id": 1}], "id": 2},
+  {"type": "Disputed",
+   "predecessors": [{"role": "cancelled", "id": 2}],
+   "id": 3}],
+ "givens": {"s": 0},
+ "givenUp":
+ "the purge conditions are not unchained: the cancellation is a trigger and a root",
+ "expected":
+ {"withholdsP": true,
+  "withholdPChecks": true,
+  "unchained": false,
+  "triggers": [2],
+  "topped": [true, true],
+  "sparesTriggers": false,
+  "spares": true,
+  "shaped": [true, true],
+  "roots": [1, 2],
+  "purgedRoots": [0, 1, 2],
+  "purgeTags": ["c"],
+  "purgeForm":
+  {"text":
+   "(s: Store) {\n    o: Order [\n        !E {\n            c: Cancelled [\n                c->order: Order = o\n            ]\n        }\n        o->store: Store = s\n    ]\n} => o\n",
+   "specification":
+   {"projection": {"type": "fact", "label": "o"},
+    "matches":
+    [{"unknown": {"type": "Order", "name": "o"},
+      "conditions":
+      [{"type": "existential",
+        "matches":
+        [{"unknown": {"type": "Cancelled", "name": "c"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+            "labelRight": "o"}]}],
+        "exists": false},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+        "labelRight": "s"}]}],
+    "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
+  "permitted": [0, 1, 2],
+  "kept": [0, 1, 2],
+  "guardedRead": true,
+  "feeds":
+  [{"text":
+    "(s: Store) {\n    o: Order [\n        o->store: Store = s\n    ]\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Order", "name": "o"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+         "labelRight": "s"}]},
+      {"unknown": {"type": "Cancelled", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+         "labelRight": "o"}]}],
+     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
+   {"text":
+    "(s: Store) {\n    o: Order [\n        o->store: Store = s\n        !E {\n            c: Cancelled [\n                c->order: Order = o\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Order", "name": "o"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+         "labelRight": "s"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Cancelled", "name": "c"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+             "labelRight": "o"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
+  "deliversTriggers": false,
+  "deliveredFromPurge": [1, 2],
+  "delivered": [1, 2]},
+ "description":
+ "Negative vector of `isUnchained` (jinaga-spec#165 T19b): a store's orders unless cancelled, and a cancellation is purged once disputed, so the cancellation is both a trigger and a root. The read is guarded, and its feeds send the cancellation, but never its dispute: the dispute's match is inside a purge condition, which no read guards."}

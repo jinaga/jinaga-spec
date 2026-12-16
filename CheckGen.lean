@@ -222,18 +222,19 @@ def feedTypes : List Name := ["A", "B", "C"]
 def toRole (type : Name) : Role := role type.toLower type
 
 partial def genSuccessor (maxDepth : Nat) (scope : List (Name × Name)) (name : Name) (depth : Nat)
-    (types : List Name := feedTypes) : Gen Match := do
+    (types : List Name := feedTypes) (join : Nat × Nat := (1, 4)) (width : Nat → Nat := fun _ => 3)
+    (positive : Nat × Nat := (1, 3)) : Gen Match := do
   let type ← pick types
   let (parent, parentType) ← pick scope
   let mut conditions := [path [toRole parentType] parent]
   -- Sometimes a second path condition, joining another label in scope.
-  if ← chance 1 4 then
+  if ← chance join.1 join.2 then
     let (other, otherType) ← pick scope
     conditions := conditions ++ [path [toRole otherType] other]
-  for _ in [0:(← below 3)] do
+  for _ in [0:(← below (width depth))] do
     if depth < maxDepth then
-      let inner ← genSuccessor maxDepth ((name, type) :: scope) s!"e{← fresh}" (depth + 1) types
-      conditions := conditions ++ [if ← chance 1 3 then exists' [inner] else notExists [inner]]
+      let inner ← genSuccessor maxDepth ((name, type) :: scope) s!"e{← fresh}" (depth + 1) types join width positive
+      conditions := conditions ++ [if ← chance positive.1 positive.2 then exists' [inner] else notExists [inner]]
   return .mk { name := name, type := type } conditions
 
 def genFeedSpec : Gen Specification := do

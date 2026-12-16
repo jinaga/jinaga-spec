@@ -5,10 +5,14 @@ import CheckFeeds
 
 The mutants and screens of T19, kept apart from `CheckFeeds.lean`'s feed
 mutants: cut G under purge conditions and its guard's mutants, purge on
-save, and trigger fetching with its three purges and purge records (the
-next stage, T19b). `check-feeds purge` and `check-feeds mutants` run them
-(`CheckFeedsMain.lean`); `check-feeds trigger seeds n` is the random screen
-of trigger fetching, not run by `scripts/verify.sh`.
+save, trigger fetching with its three purges and purge records, who may
+read a record (T19b, stopped), and guarded reads with purge on save
+(T19b). `check-feeds purge` and `check-feeds mutants` run them
+(`CheckFeedsMain.lean`); `check-feeds trigger seeds n` and `check-feeds
+reach seeds n` are the random screens of trigger fetching and of the
+record read's permissions, not run by `scripts/verify.sh`, and
+`check-feeds guarded seeds n` the guarded screens, of which
+`scripts/verify.sh` runs 20 seeds.
 -/
 open JinagaSpec Build
 
@@ -126,18 +130,8 @@ order under the purge of each root as jinaga-spec#20 defines it. -/
 /-- The purge vector named `n`. -/
 def purgeCaseNamed (n : String) : Option PurgeCase := purgeCases.find? (·.feed.name == n)
 
-/-- The roots `g` holds that a trigger it holds purges. -/
-def heldRoots (pcs : List PurgeCondition) (g : Graph) : List FactId :=
-  (g.map (·.id)).filter fun r => !(g.triggers pcs r).isEmpty
-
-/-- The store without each fact a trigger it holds purges: every held
-root's purge (`Graph.purge`), each decided on `g`. -/
-def purgeHeld (pcs : List PurgeCondition) (g : Graph) : Graph :=
-  g.part fun id => (heldRoots pcs g).all fun r => g.purgeKeeps pcs r id
-
-/-- Purge on save: the batch's new facts added, then the purge of every
-held root, so an arriving fact a held trigger purges is dropped. -/
-def savePurged (pcs : List PurgeCondition) (g : Graph) (B : List Fact) : Graph := purgeHeld pcs (g ++ g.newIn B)
+/-- The ids of a store, sorted. -/
+def idsOf (g : Graph) : List FactId := (g.map (·.id)).mergeSort (· ≤ ·)
 
 /-- A save that keeps, of the store with the batch's new facts, what
 `keep` keeps for each root `roots` names. -/
@@ -147,11 +141,11 @@ def saveBy (roots : Graph → Graph → List FactId) (keep : Graph → FactId �
 
 /-- The mutants of purge on save. -/
 def saveMutants : List (String × (List PurgeCondition → Graph → List Fact → Graph)) :=
-  let held := fun pcs (_ g' : Graph) => heldRoots pcs g'
+  let held := fun pcs (_ g' : Graph) => g'.roots pcs
   [("no purge", fun _ g B => g ++ g.newIn B),
    -- jinaga.js's `PurgeManager.triggerPurge`: only a root a saved fact triggers is purged.
    ("purge only the roots a saved fact triggers", fun pcs => saveBy
-      (fun g g' => (heldRoots pcs g').filter fun r => (g'.drop g.length).any fun b => (g'.triggers pcs r).contains b.id)
+      (fun g g' => (g'.roots pcs).filter fun r => (g'.drop g.length).any fun b => (g'.triggers pcs r).contains b.id)
       (·.purgeKeeps pcs)),
    ("purge the trigger and its ancestors too", fun pcs => saveBy (held pcs)
       fun g' r id => id == r || !(g'.ancestorsOf [id]).contains r),
@@ -161,13 +155,15 @@ def saveMutants : List (String × (List PurgeCondition → Graph → List Fact �
 
 /-- The histories of a purge vector: the graph one fact per save, in its
 order, with its triggers last, and with its triggers and their ancestors
-first. -/
+first. Each save carries the fact's predecessors, as a batch does, so a
+fact whose predecessor a purge removed arrives with it again. -/
 def purgeHistories (c : PurgeCase) : List (String × List (List Fact)) :=
   let g := c.feed.graph
   let early := g.ancestorsOf (g.triggers c.pcs c.root)
   let (trig, rest) := g.partition fun f => (g.triggers c.pcs c.root).contains f.id
   let (first, late) := g.partition fun f => early.contains f.id
-  [("in order", g.map ([·])), ("triggers last", (rest ++ trig).map ([·])), ("triggers first", (first ++ late).map ([·]))]
+  let batch := fun (f : Fact) => g.filter fun x => (g.ancestorsOf [f.id]).contains x.id
+  [("in order", g.map batch), ("triggers last", (rest ++ trig).map batch), ("triggers first", (first ++ late).map batch)]
 
 /-- What fails of a store built by `save` on a history of a purge case: the
 store invariant (no held fact a held trigger purges), closure, the purged
@@ -179,7 +175,7 @@ def saveFails (save : List PurgeCondition → Graph → List Fact → Graph) (c 
   let env := c.feed.env
   let sends := fun fs => (deliver fs S env).all (g.purgeKeeps c.pcs c.root)
   let triggers := fun fs => (g.triggers c.pcs c.root).all fun t => !(deliver fs g env).contains t || (deliver fs S env).contains t
-  [("invariant", (purgeHeld c.pcs S).length != S.length),
+  [("invariant", (S.purgeRoots c.pcs).length != S.length),
    ("closed", !isClosed [] S),
    ("purged fact sent", !sends (c.feed.spec.feedsUnder c.pcs) || !sends c.feed.spec.feeds),
    ("trigger withheld", !triggers (c.feed.spec.feedsUnder c.pcs))]
@@ -254,7 +250,10 @@ def purgeSaveOnCases : IO UInt32 := do
       let fails := saveFails savePurged c h
       -- The purge removes the payment the cancellation's feed joins (a positive sibling): the trigger is
       -- withheld from then on, so a replica that held the paid order never learns it was cancelled.
-      unless fails == (if c.feed.name == "purge-positive-sibling" then ["trigger withheld"] else []) do
+      -- A graph that breaks `sparesTriggers`: the purge of the other order removes the first's cancellation.
+      if c.feed.name == "purge-triggers-not-spared" then
+        IO.println s!"  purge on save, purge-triggers-not-spared ({n}): fails {fails}"
+      else unless fails == (if c.feed.name == "purge-positive-sibling" then ["trigger withheld"] else []) do
         throw <| IO.userError s!"purge on save fails {fails} on {c.feed.name}, {n}"
   let some (lc, lh) := lateSuccessor | throw <| IO.userError "no vector purge-sibling-guarded"
   unless (saveFails savePurged lc lh).isEmpty do throw <| IO.userError "purge on save fails on the late successor"
@@ -264,7 +263,7 @@ def purgeSaveOnCases : IO UInt32 := do
     unless replicator != replica do
       throw <| IO.userError s!"{n} no longer shows that a purged replica need not converge"
   let (pcs, h1, h2) := orderDependence
-  let ids := fun (h : List (List Fact)) => ((h.foldl (savePurged pcs) []).map (·.id)).mergeSort (· ≤ ·)
+  let ids := fun (h : List (List Fact)) => idsOf (h.foldl (savePurged pcs) [])
   IO.println s!"  the purge of each root, two arrival orders: {ids h1}, {ids h2}"
   unless ids h1 != ids h2 do throw <| IO.userError "the purge of each root no longer depends on arrival order"
   reportMutants "purge on save" <| saveMutants.map fun (label, save) =>
@@ -314,15 +313,15 @@ abbrev Saver := List PurgeCondition → Kept → List Fact → List (FactId × L
 /-- The facts of `g` whose type is the given type of a purge condition: the
 roots a replica reads the triggers of. -/
 def rootsIn (pcs : List PurgeCondition) (g : Graph) : List FactId :=
-  (g.filter fun f => pcs.any (·.given.any (·.type == f.type))).map (·.id)
+  (g.filter (isRootType pcs ·.type)).map (·.id)
 
 /-- `savePurged` (#20's purge of each held root, decided on the store), and
 the purge that spares every trigger and its ancestors from every root. -/
 def perRoot : Saver := fun pcs H B _ => { g := savePurged pcs H.g B }
 
 def purgeGlobal (pcs : List PurgeCondition) (g : Graph) : Graph :=
-  let T := g.ancestorsOf ((heldRoots pcs g).flatMap (g.triggers pcs))
-  g.part fun id => T.contains id || (heldRoots pcs g).all fun r => id == r || !(g.ancestorsOf [id]).contains r
+  let T := g.ancestorsOf ((g.roots pcs).flatMap (g.triggers pcs))
+  g.part fun id => T.contains id || (g.roots pcs).all fun r => id == r || !(g.ancestorsOf [id]).contains r
 
 def global : Saver := fun pcs H B _ => { g := purgeGlobal pcs (H.g ++ H.g.newIn B) }
 
@@ -333,7 +332,7 @@ their ancestors, and every fact some recorded root's purge removes dropped.
 exceptions); the mutant that drops the trigger passes none. -/
 def saveRecordedBy (spare : List FactId → List FactId) : Saver := fun pcs H B recs =>
   let g := H.g ++ H.g.newIn B
-  let all := (H.recs ++ recs ++ (heldRoots pcs g).map fun r => (r, g.ancestorsOf (g.triggers pcs r))).eraseDups
+  let all := (H.recs ++ recs ++ (g.roots pcs).map fun r => (r, g.ancestorsOf (g.triggers pcs r))).eraseDups
   let K := fun r => spare ((all.filter (·.1 == r)).flatMap (·.2))
   { g := g.part fun id => all.all fun (r, _) => id == r || !(g.ancestorsOf [id]).contains r || (K r).contains id, recs := all }
 
@@ -468,29 +467,6 @@ def earlierCounterexamples : List Named :=
   convergenceCounterexamples.map fun (n, s, givens, before, trigger) =>
     (n, [cancelPurge], s, givens, before.map (some [·]) ++ [none, some [trigger]])
 
-/-- A purge condition with two matches joined only through its given: not
-`topped`. -/
-def notePurge : PurgeCondition :=
-  spec [("cu", "Customer")] [unknown "a" "Note" [path [rl "customer" "Customer"] "cu"],
-    unknown "d" "Flag" [path [rl "customer" "Customer"] "cu"]] (.composite [])
-
-/-- **Every result of the purge condition lies below one of its facts**:
-its given and each unknown is the last unknown's fact or an ancestor of it,
-through path conditions that walk only to predecessors
-(`[u->roles = v]`). A batch closed under predecessors that brings a
-result's last fact brings the whole result, so a store finds the result
-however the facts arrive. Decided from the purge condition's text. -/
-def isTopped (pc : PurgeCondition) : Bool :=
-  match pc.matchList.getLast? with
-  | none => false
-  | some last =>
-    let up := fun (m : Match) => m.conditions.filterMap fun
-      | .path p => if p.rolesRight.isEmpty && !p.rolesLeft.isEmpty then some p.labelRight else none
-      | _ => none
-    let reach := (List.range (pc.matchList.length + 1)).foldl (fun xs _ =>
-      (xs ++ (pc.matchList.filter (xs.contains ·.unknown.name)).flatMap up).eraseDups) [last.unknown.name]
-    (pc.given.map (·.name) ++ pc.matchList.map (·.unknown.name)).all reach.contains
-
 /-- **Arrival order.** Each entry is one set of facts in two schedules.
 The first three show #20's purge of each root on the store depending on the
 order, where sparing every trigger (`global`) and the records do not: one
@@ -518,10 +494,10 @@ def arrivalOrders : List (String × List PurgeCondition × List (List Fact) × L
   [("one purge condition, a trigger purged by another root", [cancelPurge], [[o1, o7, c7, c1, l]], [[o1, o7, c7, c1], [l]]),
    ("one purge condition, an ancestor of another order's cancellation", [cancelPurge], [[o1, o7, l3, c2, c8, l9]], [[o1, o7, l3, c2, c8], [l9]]),
    ("two roots, the cancellation purged by the batch's closing", pcs, h1, h2),
-   ("a purge condition not topped", [cancelPurge, notePurge], [[cu, r, a, c, d]], [[cu, r, a, c], [d]])]
+   ("a purge condition not topped, breaking sparesTriggers", [cancelPurge, noteFlagPurge], [[cu, r, a, c, d]], [[cu, r, a, c], [d]])]
 
 def triggerFetchOnCases : IO UInt32 := do
-  unless [cancelPurge, deletePurge, closePurge].all isTopped && !isTopped notePurge do
+  unless [cancelPurge, deletePurge, closePurge].all (·.isTopped) && !noteFlagPurge.isTopped do
     throw <| IO.userError "isTopped no longer separates the purge conditions"
   let named := earlierCounterexamples ++ [triggerPurgedByAnother, ancestorOfAnotherTrigger, lineBelowAnotherTrigger]
   let failsOn := fun (d : Design) =>
@@ -543,17 +519,17 @@ def triggerFetchOnCases : IO UInt32 := do
     unless f == (expect.lookup n).getD [] do throw <| IO.userError s!"{n} fails on {f}"
   for (n, pcs, h1, h2) in arrivalOrders do
     let ids := fun (save : Saver) (h : List (List Fact)) =>
-      ((h.foldl (fun H B => save pcs H B []) { g := [] }).g.map (·.id)).mergeSort (· ≤ ·)
+      idsOf (h.foldl (fun H B => save pcs H B []) { g := [] }).g
     let pr := (ids perRoot h1, ids perRoot h2)
     let gl := (ids global h1, ids global h2)
     let rc := (ids saveRecorded h1, ids saveRecorded h2)
     IO.println s!"  {n}: #20 per root {pr}, every trigger spared {gl}, with records {rc}"
     unless pr.1 != pr.2 do throw <| IO.userError s!"{n}: #20's purge of each root no longer depends on the order"
-    unless (rc.1 == rc.2) == pcs.all isTopped && (gl.1 == gl.2) == pcs.all isTopped do
+    unless (rc.1 == rc.2) == pcs.all (·.isTopped) && (gl.1 == gl.2) == pcs.all (·.isTopped) do
       throw <| IO.userError s!"{n}: order independence of the records or of global no longer follows isTopped"
   -- Order independence with records on every vector history, triggers first and last included.
   for c in purgeCases do
-    let ids := fun (h : List (List Fact)) => ((h.foldl (fun H B => saveRecorded c.pcs H B []) { g := [] }).g.map (·.id)).mergeSort (· ≤ ·)
+    let ids := fun (h : List (List Fact)) => idsOf (h.foldl (fun H B => saveRecorded c.pcs H B []) { g := [] }).g
     let all := ids [c.feed.graph]
     for (n, h) in purgeHistories c do
       unless ids h == all do throw <| IO.userError s!"with records, {c.feed.name} ({n}) depends on the order"
@@ -637,7 +613,7 @@ def triggerScreen (seeds perSeed : Nat) : IO UInt32 := do
         return (g, ← genSchedule g, ← genSchedule g)).run gen
       gen := g'
       total := total + 1
-      let store := fun (sv : Saver) (h : List Step) => ((runHistory pcs sv sv {} [] h).1.g.map (·.id)).mergeSort (· ≤ ·)
+      let store := fun (sv : Saver) (h : List Step) => idsOf (runHistory pcs sv sv {} [] h).1.g
       if store saveRecorded h1 != store saveRecorded h2 then orders := orders + 1
       if store perRoot h1 != store perRoot h2 then ordersPerRoot := ordersPerRoot + 1
       for (n, d) in designs do
@@ -649,6 +625,512 @@ def triggerScreen (seeds perSeed : Nat) : IO UInt32 := do
   for (n, _) in designs do IO.println s!"  {n}: fails on {fails.getD n 0}"
   return if orders == 0 && fails.getD "#20 per root with records, records fetched" 0 == 0 then 0 else 1
 
+/-! ## Who may read a record (jinaga-spec#165 T19b, 2026-12-15, stopped)
+
+T19 proposed that a record read be permitted when the root is within
+`/load`'s reach for the reader (`Replicator.load`: the facts a page served
+to the reader named, and their ancestors, on the current store). That
+reach is computed on the store as purged. Once the purge removes the
+served fact below a root, the root is no longer an ancestor of anything
+the reader was served, so the read is refused just when the replica needs
+the record. This happens whether or not `Session.refresh` dropped the
+served fact.
+
+The screen runs the record design with four permissions, each with the
+served ids kept for good or refreshed to what the pages name now:
+
+* `loadNow`: `/load`'s reach on the current store (T19's proposal);
+* `beforePurge` (option A): also every root whose record a save wrote
+  while the reader's reach on that save's store, before its purge, held it;
+* `tombstones` (option B): records also keep the ids their purge removed,
+  and the reach goes from a removed id to its root;
+* `anyHeld`: every root the replica holds (holding the id is permission,
+  which T19 rejected). -/
+
+/-- Who may read a record. -/
+inductive RecordPerm | loadNow | beforePurge | tombstones | anyHeld
+deriving BEq
+
+/-- The replicator, one replica, and what the replicator remembers about that
+replica's reader: the ids its pages named (`served`), the roots granted before
+a purge (option A) and the ids each record's purge removed (option B). -/
+structure ReachState where
+  R : Kept := { g := [] }
+  Q : Kept := { g := [] }
+  served : List FactId := []
+  granted : List FactId := []
+  removed : List (FactId × FactId) := []
+
+/-- The roots whose record the replica's reader may read. -/
+def ReachState.reach (p : RecordPerm) (st : ReachState) : List FactId :=
+  match p with
+  | .tombstones => (List.range (st.R.g.length + st.removed.length + 2)).foldl (fun xs _ =>
+      (st.R.g.ancestorsOf (xs ++ (st.removed.filter (xs.contains ·.2)).map (·.1))).eraseDups) st.served
+  | .beforePurge => st.R.g.ancestorsOf st.served ++ st.granted
+  | _ => st.R.g.ancestorsOf st.served
+
+/-- A history under the record design, the record read permitted by `p`. The
+served ids are refreshed at each page when `refresh` is set. -/
+def runReach (p : RecordPerm) (refresh : Bool) (pcs : List PurgeCondition) (reads : List (List Specification × Env))
+    (steps : List Step) : ReachState :=
+  (steps ++ [none]).foldl (fun st step => match step with
+    | some B =>
+      let pre : Graph := st.R.g ++ st.R.g.newIn B
+      let R' : Kept := saveRecorded pcs st.R B []
+      let gone : List FactId := (pre.filter fun (f : Fact) => !R'.g.any fun (y : Fact) => y.id == f.id).map Fact.id
+      let roots : List FactId := R'.recs.map Prod.fst
+      { st with R := R',
+                removed := st.removed ++ gone.flatMap fun x => (roots.filter fun r => x != r && (pre.ancestorsOf [x]).contains r).map (·, x),
+                granted := st.granted ++ roots.filter (pre.ancestorsOf st.served).contains }
+    | none => (List.range (st.R.g.length + 2)).foldl (fun st _ =>
+        let ids := reads.flatMap fun (fs, env) => deliver fs st.R.g env
+        let st := { st with served := if refresh then ids else (st.served ++ ids).eraseDups }
+        let rs := (rootsIn pcs st.Q.g).filter fun r => p == RecordPerm.anyHeld || (st.reach p).contains r
+        let anc := st.R.g.ancestorsOf ids
+        { st with Q := saveRecorded pcs st.Q (st.R.g.filter (anc.contains ·.id)) (st.R.recs.filter (rs.contains ·.1)) }) st)
+    {}
+
+/-- The permissions screened, with the served ids kept or refreshed. -/
+def recordPerms : List (String × RecordPerm × Bool) :=
+  [("/load's reach, served kept", .loadNow, false), ("/load's reach, served refreshed", .loadNow, true),
+   ("A: reach before the purge, served kept", .beforePurge, false), ("A: reach before the purge, served refreshed", .beforePurge, true),
+   ("B: records keep removed ids, served kept", .tombstones, false), ("B: records keep removed ids, served refreshed", .tombstones, true),
+   ("any held root, served kept", .anyHeld, false), ("any held root, served refreshed", .anyHeld, true)]
+
+/-- The read under permission `p` converges on a history: the replica reads what the replicator reads. -/
+def reachConverges (p : RecordPerm) (refresh : Bool) (pcs : List PurgeCondition) (s : Specification) (fs : List Specification)
+    (env : Env) (steps : List Step) : Bool :=
+  let st := runReach p refresh pcs [(fs, env)] steps
+  s.read st.R.g env == s.read st.Q.g env
+
+/-- **The smallest counterexample to `/load`'s reach**: the lines of order 1;
+the order and line 3, a fetch, then cancellation 2. The replicator purges line
+3 and records `(1, [2, 1])`; the replica's reader was served line 3, but line 3
+is gone from the replicator's store, so order 1 is in no reach and the replica
+keeps the line. -/
+def reachSmallest : Named :=
+  ("lines of order 1: the order and line 3, a fetch, then cancellation 2", [cancelPurge], linesOf, [("o", 1)],
+    [some [⟨1, "Order", []⟩, ⟨3, "Line", [("order", 1)]⟩], none, some [⟨2, "Cancelled", [("order", 1)]⟩]])
+
+/-- The histories of each permission that do not converge, vector histories and named. -/
+def reachFails (p : RecordPerm) (refresh : Bool) : List String :=
+  let named := earlierCounterexamples ++ [triggerPurgedByAnother, ancestorOfAnotherTrigger, lineBelowAnotherTrigger, reachSmallest]
+  (fetchHistories.filterMap fun (n, c, st) =>
+    if [c.feed.spec.feedsUnder c.pcs, c.feed.spec.feeds].all (reachConverges p refresh c.pcs c.feed.spec · c.feed.env st)
+    then none else some n) ++
+  (named.filterMap fun (n, pcs, s, givens, st) =>
+    let env := s.bindGivens (s.given.map fun l => (givens.lookup l.name).getD 0)
+    if [s.feeds, s.feedsUnder pcs].all (reachConverges p refresh pcs s · env st) then none else some n)
+
+def recordReachOnCases : IO UInt32 := do
+  for (n, p, refresh) in recordPerms do
+    let f := reachFails p refresh
+    IO.println s!"  record read, {n}: does not converge on {f.length}: {f}"
+    -- `/load`'s reach fails on the smallest history either way; A and B with the served ids kept,
+    -- and any held root, converge on every history.
+    let expectFail := p == .loadNow || (p == .tombstones && refresh)
+    unless (f.contains reachSmallest.1) == expectFail && (f.isEmpty == !expectFail) do
+      throw <| IO.userError s!"record read, {n}: the screen changed: {f}"
+  return 0
+
+/-- **The permissions on random graphs** (`check-feeds reach seeds n`, not run by
+`scripts/verify.sh`), the graphs, schedules and reads of `triggerScreen`. -/
+def reachScreen (seeds perSeed : Nat) : IO UInt32 := do
+  let pcs := [cancelPurge, closePurge]
+  let rd := fun (gv gt : String) (ms : List Match) => spec [(gv, gt)] ms (fact (ms.head!.unknown.name))
+  let reads : List (String × Specification) :=
+    [("Order", linesOf),
+     ("Batch", rd "b" "Batch" [unknown "x" "Line" [path [rl "batch" "Batch"] "b"]]),
+     ("Batch", rd "b" "Batch" [unknown "o" "Order" [path [rl "batch" "Batch"] "b",
+        notExists [unknown "c" "Cancelled" [path [rl "order" "Order"] "o"]]]]),
+     ("Line", rd "l" "Line" [unknown "n" "Note" [path [rl "line" "Line"] "l"]])]
+  let mut fails : Std.HashMap String Nat := {}
+  let mut total := 0
+  for seed in [1:seeds + 1] do
+    let mut gen : StdGen × Nat := (mkStdGen seed, 0)
+    for _ in [0:perSeed] do
+      let ((g, h1, h2), g') := (do
+        let g ← genPurgeGraph (5 + (← below 5))
+        return (g, ← genSchedule g, ← genSchedule g)).run gen
+      gen := g'
+      total := total + 1
+      for (n, p, refresh) in recordPerms do
+        let bad := reads.any fun (gt, s) => (g.filter (·.type == gt)).any fun x =>
+          let env := s.bindGivens [x.id]
+          [s.feedsUnder pcs, s.feeds].any fun fs => [h1, h2].any fun h => !reachConverges p refresh pcs s fs env h
+        if bad then fails := fails.insert n (fails.getD n 0 + 1)
+  IO.println s!"{total} graphs"
+  for (n, _) in recordPerms do IO.println s!"  record read, {n}: does not converge on {fails.getD n 0}"
+  return 0
+
+/-! ## Guarded reads and purge on save (jinaga-spec#165 T19b)
+
+The records stop above showed no permission for a purge record converges
+without per-reader state, so T19b keeps #20's purge on save (`savePurged`)
+and asks the reads to be guarded (`Specification.isGuardedRead`). These
+screens stand in for the three theorems of T19b not yet proved, on graphs of
+a small model (`guardedModel`) with roles that sometimes point at any
+earlier fact, since the replicator knows no model:
+
+* **Trigger delivery.** The feeds of a guarded read deliver the triggers of
+  every root they deliver (`deliversTriggers`).
+* **Pair convergence.** A replica that holds what a guarded top-level read
+  `T` delivers, and for each root `T` reads what a secondary read `S` given
+  that root delivers, all with predecessors and purged on save, reads what
+  the replicator reads: `T`, and `S` given each root `T`'s feeds still
+  deliver. The replicator's store is `purgeRoots` of every fact saved, in
+  any arrival order. Hypotheses: `sparesTriggers` on the graph, and
+  `purgeSpares` for `T` at every root and for `S` at every root but its
+  given (the graph hypothesis of `feedsUnder_purge`).
+* **Bounded oracle.** A guarded read never returns a root with a trigger, so
+  a secondary read given a root it permits never shows a purge; and a root
+  it would return but for its triggers has them delivered by its feeds, so
+  a refusal shows nothing the feeds do not already send.
+
+Each screen also counts the statement mutants it refutes: the store as what
+the replica was ever sent, `S` given every root `T` ever read, the store
+without `sparesTriggers`, and the oracle of an unguarded read. -/
+
+/-- The model of the guarded screens: each type with its roles. `K` is a
+clerk of a store `R`, `Z` a clerk's suspension, `A` an order, `L` a line, `H` a hold, `N` a note on a line, `X`
+a cancellation, `Y` a line's removal. -/
+def guardedModel : List (Name × List (Name × Name)) :=
+  [("K", [("r", "R")]), ("Z", [("k", "K")]), ("A", [("k", "K")]), ("A", [("k", "K")]), ("L", [("a", "A")]), ("L", [("a", "A")]), ("H", [("a", "A")]), ("N", [("l", "L")]), ("X", [("a", "A")]), ("Y", [("l", "L")])]
+
+/-- A graph of `guardedModel`: two stores, then facts with each role to an
+earlier fact of its type, sometimes to two; with chance `u` in 6, a role
+`z` to any earlier fact. -/
+def genModelGraph (size u : Nat) : Gen Graph := do
+  let mut facts : Graph := [⟨0, "R", []⟩, ⟨1, "R", []⟩]
+  for i in [2:size] do
+    let (ty, roles) ← pick guardedModel
+    let mut preds : List (String × Nat) := []
+    let mut ok := true
+    for (rn, rt) in roles do
+      let ts := facts.filter (·.type == rt)
+      if ts.isEmpty then ok := false else
+        preds := preds ++ [(rn, (← pick ts).id)]
+        if ← chance 1 8 then preds := preds ++ [(rn, (← pick ts).id)]
+    if !ok then continue
+    if ← chance u 6 then preds := preds ++ [("z", (← pick facts).id)]
+    facts := facts ++ [⟨i, ty, preds⟩]
+  return facts
+
+/-- An order is cancelled; a line is removed; an order is cancelled and held
+(two matches joined only through the order: not `isTopped`). -/
+def cancelA : PurgeCondition := spec [("o", "A")] [unknown "c" "X" [path [rl "a" "A"] "o"]] (.composite [])
+def removeL : PurgeCondition := spec [("l", "L")] [unknown "y" "Y" [path [rl "l" "L"] "l"]] (.composite [])
+def cancelHeldA : PurgeCondition :=
+  spec [("o", "A")] [unknown "c" "X" [path [rl "a" "A"] "o"], unknown "e" "H" [path [rl "a" "A"] "o"]] (.composite [])
+
+/-- The purge conditions of a run, and the guard of an order `o`. -/
+def guardedPcs : List (List PurgeCondition × (Name → Condition)) :=
+  [([cancelA], fun o => notExists [unknown (o ++ "x") "X" [path [rl "a" "A"] o]]),
+   ([cancelA, removeL], fun o => notExists [unknown (o ++ "x") "X" [path [rl "a" "A"] o]]),
+   ([cancelHeldA], fun o => notExists [unknown (o ++ "x") "X" [path [rl "a" "A"] o], unknown (o ++ "e") "H" [path [rl "a" "A"] o]])]
+
+/-- A line match below `o`, guarded when lines are roots. -/
+def genLine (lroot : Bool) (n o : Name) : Gen Match := do
+  let mut cs := [path [rl "a" "A"] o]
+  if lroot then cs := cs ++ [notExists [unknown (n ++ "y") "Y" [path [rl "l" "L"] n]]]
+  if ← chance 1 3 then cs := cs ++ [notExists [unknown (n ++ "n") "N" [path [rl "l" "L"] n]]]
+  return unknown n "L" cs
+
+/-- A top-level read of a store's orders by its clerks, suspended or not,
+guarded by `guard`, with holds, payments, lines and notes. -/
+def genTop (lroot : Bool) (guard : Name → Condition) : Gen Specification := do
+  let k := unknown "k" "K" ([path [rl "r" "R"] "s"] ++
+    if ← chance 1 2 then [notExists [unknown "z" "Z" [path [rl "k" "K"] "k"]]] else [])
+  let mut cs := [path [rl "k" "K"] "k", guard "o"]
+  if ← chance 1 2 then cs := cs ++ [notExists [unknown "h" "H" [path [rl "a" "A"] "o"]]]
+  if ← chance 1 4 then cs := cs ++ [exists' [unknown "p" "H" [path [rl "a" "A"] "o"]]]
+  if ← chance 1 3 then cs := (cs.take 1) ++ (cs.drop 2) ++ [guard "o"]
+  let mut ms := [k, unknown "o" "A" cs]
+  if ← chance 1 3 then ms := ms ++ [← genLine lroot "l" "o"]
+  let mut comps : List Component := [.fact "o" "o"]
+  if ← chance 1 2 then
+    let l ← genLine lroot "cl" "o"
+    let inner : Projection := if ← chance 1 2 then .composite [.fact "cl" "cl",
+        .specification "notes" [unknown "cn" "N" [path [rl "l" "L"] "cl"]] (.composite [.fact "cn" "cn"])]
+      else .composite [.fact "cl" "cl"]
+    comps := comps ++ [.specification "lines" [l] inner]
+  if ← chance 1 3 then comps := comps ++ [.specification "holds" [unknown "ch" "H" [path [rl "a" "A"] "o"]] (.composite [.fact "ch" "ch"])]
+  return spec [("s", "R")] ms (.composite comps)
+
+/-- A secondary read given an order. -/
+def genSecondary (lroot : Bool) : Gen Specification := do
+  match ← below 3 with
+  | 0 => return spec [("o", "A")] [← genLine lroot "l" "o"] (.composite [.fact "l" "l",
+      .specification "notes" [unknown "n2" "N" [path [rl "l" "L"] "l"]] (.composite [.fact "n2" "n2"])])
+  | 1 => return spec [("o", "A")] [unknown "h" "H" [path [rl "a" "A"] "o"]] (fact "h")
+  | _ => return spec [("o", "A")] [← genLine lroot "l" "o", unknown "n" "N" [path [rl "l" "L"] "l"]] (fact "n")
+
+/-- The replicator's store, the replica's, the roots `T` has read at the
+replica, and every fact a read has delivered. -/
+structure PairState where
+  R : Graph := []
+  Q : Graph := []
+  roots : List FactId := []
+  ever : List FactId := []
+
+/-- The orders `T` reads on `g`. -/
+def readRoots (pcs : List PurgeCondition) (T : Specification) (g : Graph) (env : Env) : List FactId :=
+  ((T.read g env).flatten.filterMap id).filter fun x => (g.factOf x).any (isRootType pcs ·.type)
+
+/-- The replica's fetch, to a fixpoint: what `T` delivers, and `S` given
+each root `T` has read, with predecessors, purged on save. -/
+def pairFetch (pcs : List PurgeCondition) (T S : Specification) (env : Env) (st : PairState) : PairState :=
+  (List.range (st.R.length + 3)).foldl (fun st _ =>
+    let ids := ((T, env) :: st.roots.map fun r => (S, S.bindGivens [r])).flatMap fun (s, e) => deliver (s.feedsUnder pcs) st.R e
+    let anc := st.R.ancestorsOf (ids ++ T.given.filterMap (env ·.name) ++ st.roots)
+    let Q := savePurged pcs st.Q (st.R.filter (anc.contains ·.id))
+    { st with Q, ever := (st.ever ++ ids).eraseDups, roots := (st.roots ++ readRoots pcs T Q env).eraseDups }) st
+
+/-- A schedule of saves at the replicator and fetches, ending with a fetch. -/
+def pairRun (pcs : List PurgeCondition) (T S : Specification) (env : Env) (steps : List Step) : PairState :=
+  (steps ++ [none]).foldl (fun st step => match step with
+    | some B => { st with R := savePurged pcs st.R B }
+    | none => pairFetch pcs T S env st) {}
+
+/-! ### Roots inside conditions (jinaga-spec#165 T19b)
+
+Clause (b) refuses every match of a root's type inside a condition other
+than a purge condition. Each narrower clause screened was refuted by a case
+this generator did not produce at first (`purge-guard-root-in-*`,
+`purge-guard-root-beside-root`, `purge-guard-root-in-root`), so it is kept
+as it is. The screen now draws those shapes too: it checks that every read
+`isGuardedRead` admits delivers its triggers (none of these is admitted),
+and counts the refused reads that do not. -/
+
+/-- A clerk's read with an order written inside its conditions: in a
+positive or a negative condition, sometimes two deep, sometimes beside a
+suspension, a positive sibling, a sibling that holds another root (an
+order, or a line reached by `z`, guarded when lines are roots), or a hold
+and a line on the order. Sometimes, instead, a read of guarded orders with
+a guarded line, of the order or reached by `z`, in a positive condition on
+the order. -/
+def genNested (lroot : Bool) (guard : Name → Condition) : Gen Specification := do
+  let line := fun (n : Name) (cs : List Condition) =>
+    unknown n "L" (cs ++ if lroot then [notExists [unknown (n ++ "y") "Y" [path [rl "l" "L"] n]]] else [])
+  if ← chance 1 4 then
+    let lp := if ← chance 1 2 then path [rl "a" "A"] "o" else path [rl "z" "K"] "k"
+    return spec [("s", "R")] [unknown "k" "K" [path [rl "r" "R"] "s"],
+      unknown "o" "A" [path [rl "k" "K"] "k", guard "o", exists' [line "l" [lp]]]] (fact "o")
+  let mut ocs := [path [rl "k" "K"] "k", guard "o"]
+  if ← chance 1 3 then ocs := ocs ++ [notExists [unknown "h" "H" [path [rl "a" "A"] "o"]]]
+  if ← chance 1 3 then ocs := ocs ++ [exists' [unknown "l" "L" [path [rl "a" "A"] "o",
+    notExists [unknown "n" "N" [path [rl "l" "L"] "l"]]]]]
+  if ← chance 1 4 then ocs := ocs ++ [notExists [line "m" [path [rl "a" "A"] "o"]]]
+  let o := unknown "o" "A" ocs
+  let inner : Condition ← do
+    if ← chance 1 4 then
+      -- Two deep: a suspension of the clerk, then the order beside it.
+      let w := unknown "w" "Z" [path [rl "k" "K"] "k"]
+      let wrap := if ← chance 1 2 then exists' [o] else notExists [o]
+      pure (if ← chance 2 3 then exists' [.mk w.unknown (w.conditions ++ [wrap])] else notExists [.mk w.unknown (w.conditions ++ [wrap])])
+    else pure (if ← chance 2 3 then exists' [o] else notExists [o])
+  let mut kcs := [path [rl "r" "R"] "s", inner]
+  if ← chance 1 2 then kcs := kcs ++ [notExists [unknown "z" "Z" [path [rl "k" "K"] "k"]]]
+  if ← chance 1 3 then kcs := kcs ++ [exists' [unknown "y" "Z" [path [rl "k" "K"] "k"]]]
+  if ← chance 1 2 then
+    -- A sibling that holds another root, negative or positive.
+    let sib := if ← chance 1 2 then line "l2" [path [rl "z" "K"] "k"] else unknown "o2" "A" [path [rl "k" "K"] "k", guard "o2"]
+    kcs := kcs ++ [if ← chance 2 3 then notExists [sib] else exists' [sib]]
+  if ← chance 1 4 then kcs := kcs.rotateRight 1
+  let mut comps : List Component := [.fact "k" "k"]
+  if ← chance 1 3 then comps := comps ++ [.specification "orders" [unknown "co" "A" [path [rl "k" "K"] "k", guard "co"]]
+    (.composite [.fact "co" "co"])]
+  return spec [("s", "R")] [unknown "k" "K" kcs] (.composite comps)
+
+/-- **Roots inside conditions on random graphs**: trigger delivery for
+each read `isGuardedRead` admits, and, for each it refuses, whether it
+delivers a root without its trigger. -/
+def nestedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) := do
+  let mut stats : Std.HashMap String (Nat × Nat) := {}
+  let tally := fun (m : Std.HashMap String (Nat × Nat)) (k : String) (fail : Bool) =>
+    let (n, f) := m.getD k (0, 0); m.insert k (n + 1, if fail then f + 1 else f)
+  for seed in [1:seeds + 1] do
+    let mut gen : StdGen × Nat := (mkStdGen seed, 0)
+    for i in [0:perSeed] do
+      let (pcs, guard) := guardedPcs.getD (i % 3) ([], fun _ => path [] "")
+      let ((T, g, env), g') := (do
+        let T ← genNested (pcs.length == 2) guard
+        let g ← genModelGraph (10 + (← below 10)) (← pick [0, 1, 3])
+        return (T, g, T.bindGivens [← pick [0, 1]])).run gen
+      gen := g'
+      unless feedReady T do continue
+      let ok := deliversTriggers pcs (T.feedsUnder pcs) g env
+      if T.isGuardedRead pcs then stats := tally stats "trigger delivery, the nested reads isGuardedRead admits" !ok
+      else stats := tally stats "mutant: a root inside any condition, on the reads isGuardedRead refuses" !ok
+  return stats
+
+/-- The first form of `Graph.sparesTriggers`: no root's purge removes
+another root's trigger, or an ancestor of one, whether or not it keeps that
+root. The screen counts the runs where only the weak form holds. -/
+def sparesTriggersStrong (g : Graph) (pcs : List PurgeCondition) : Bool :=
+  (g.roots pcs).all fun r => (g.roots pcs).all fun r' =>
+    r == r' || (g.ancestorsOf (g.triggers pcs r)).all (g.purgeKeeps pcs r')
+
+/-- **The guarded screens on random graphs** (`check-feeds guarded seeds n`;
+`scripts/verify.sh` runs a few seeds through `purgeScreens`): counts, per
+statement, the runs it is checked on and fails on. A statement of T19b fails
+on none; each mutant fails on some. -/
+def guardedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) := do
+  let mut stats : Std.HashMap String (Nat × Nat) := {}
+  let tally := fun (m : Std.HashMap String (Nat × Nat)) (k : String) (fail : Bool) =>
+    let (n, f) := m.getD k (0, 0); m.insert k (n + 1, if fail then f + 1 else f)
+  for seed in [1:seeds + 1] do
+    let mut gen : StdGen × Nat := (mkStdGen seed, 0)
+    for i in [0:perSeed] do
+      let (pcs, guard) := guardedPcs.getD (i % 3) ([], fun _ => path [] "")
+      let lroot := pcs.length == 2
+      let ((T, U, S, g, h1, h2, env), g') := (do
+        let T ← genTop lroot guard
+        let U ← genTop lroot fun _ => path [rl "k" "K"] "k"
+        let S ← genSecondary (lroot && (← chance 1 2))
+        let g ← genModelGraph (10 + (← below 10)) (← pick [0, 1, 3])
+        return (T, U, S, g, ← genSchedule g, ← genSchedule g, T.bindGivens [← pick [0, 1]])).run gen
+      gen := g'
+      unless feedReady T && feedReady S && T.isGuardedRead pcs && !U.isGuardedRead pcs do continue
+      let F := T.feedsUnder pcs
+      let rs := g.roots pcs
+      -- Trigger delivery, and the oracle: no root with a trigger is read.
+      stats := tally stats "trigger delivery" !(deliversTriggers pcs F g env)
+      stats := tally stats "oracle: a guarded read returns no root with a trigger" ((readRoots pcs T g env).any rs.contains)
+      -- The mutant: an unguarded read returns a root, and the secondary read given it shows the purge.
+      stats := tally stats "mutant: an unguarded read hides the purge" ((readRoots pcs U g env).any fun r => rs.contains r &&
+        !sameSet (S.read g (S.bindGivens [r])) (S.read (g.purgeRoots pcs) (S.bindGivens [r])))
+      let A := pairRun pcs T S env h1
+      let B := pairRun pcs T S env h2
+      let sp := fun (s : Specification) (e : Env) (skip : Option FactId) =>
+        let t := s.purgeForm pcs
+        rs.all fun r => skip == some r || purgeSpares t (t.purgeTags pcs) pcs g e r
+      let hypsS := (A.roots ++ B.roots).all fun r => sp S (S.bindGivens [r]) (some r)
+      let hyps := sp T env none && hypsS
+      let st := g.sparesTriggers pcs
+      let storeIs := fun (P : Graph) => idsOf A.R == idsOf P && idsOf B.R == idsOf P
+      let readsT := fun (x : PairState) => sameSet (T.read x.Q env) (T.read x.R env)
+      let readsS := fun (x : PairState) (roots : List FactId) =>
+        roots.all fun r => sameSet (S.read x.Q (S.bindGivens [r])) (S.read x.R (S.bindGivens [r]))
+      let live := fun (x : PairState) => x.roots.filter (deliver F x.R env).contains
+      let weakOnly := st && !sparesTriggersStrong g pcs
+      if st then stats := tally stats "store is purgeRoots, any order" !(storeIs (g.purgeRoots pcs))
+      else stats := tally stats "mutant: store is purgeRoots without sparesTriggers" !(storeIs (g.purgeRoots pcs))
+      if weakOnly then stats := tally stats "store is purgeRoots, any order: of which only the weak sparesTriggers holds" !(storeIs (g.purgeRoots pcs))
+      let conv := [A, B].all fun x => readsT x && readsS x (live x)
+      if st && sp T env none && !hypsS then
+        stats := tally stats "mutant: pair convergence without purgeSpares for S at the other roots" !conv
+      unless st && hyps do continue
+      let hit := A.ever.any fun φ => !(g.purgeRoots pcs).any (·.id == φ)
+      stats := tally stats "runs with hypotheses where a purged fact was sent" !hit
+      stats := tally stats "pair convergence" !conv
+      if weakOnly then stats := tally stats "pair convergence: of which only the weak sparesTriggers holds" !conv
+      stats := tally stats "mutant: S converges given every root T read" !([A, B].all fun x => readsS x x.roots)
+      stats := tally stats "mutant: replica's store is the replicator's, cut to what was sent" !([A, B].all fun x =>
+        idsOf x.Q == idsOf (x.R.filter fun f => (g.ancestorsOf (x.ever ++ T.given.filterMap (fun l => env l.name) ++ x.roots)).contains f.id))
+      -- The oracle is bounded: a root `T` would read but for its triggers has them delivered by `T`'s feeds.
+      stats := tally stats "oracle bounded" !([A, B].all fun x => (x.R.roots pcs).all fun r =>
+        let ts := x.R.triggers pcs r
+        !(readRoots pcs T (x.R.part fun id => !(x.R.ancestorsOf [id]).any ts.contains) env).contains r ||
+          ts.all (deliver F x.R env).contains)
+  return stats
+
+/-- Order 1 cancelled (2), held (3), then the cancellation revoked (4),
+under a purge condition that is not of #20's shape (`revocablePurge`). -/
+def shapeHistory : Graph :=
+  [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩, ⟨3, "Hold", [("order", 1)]⟩,
+    ⟨4, "Revoked", [("cancelled", 2)]⟩]
+
+/-- An order with a line and the line's note; the line removed (4), the
+order cancelled (5): two roots, the line below the order. -/
+def nestedHistory : Graph :=
+  [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Line", [("order", 1)]⟩, ⟨3, "Note", [("line", 2)]⟩,
+    ⟨4, "Removed", [("line", 2)]⟩, ⟨5, "Cancelled", [("order", 1)]⟩]
+
+def nestedPcs : List PurgeCondition := [cancelPurge, removePurge]
+
+/-- A store's guarded orders (`T`), the notes of an order's lines (`S`),
+and the history: order 4 with line 6 and its note 7, a fetch, then line 6
+removed (8). -/
+def otherRootHistory : Specification × Specification × List Step :=
+  (spec [("s", "R")] [unknown "k" "K" [path [rl "r" "R"] "s"],
+      unknown "o" "A" [path [rl "k" "K"] "k", notExists [unknown "ox" "X" [path [rl "a" "A"] "o"]]]] (fact "o"),
+   spec [("o", "A")] [unknown "l" "L" [path [rl "a" "A"] "o"], unknown "n" "N" [path [rl "l" "L"] "l"]] (fact "n"),
+   [some [⟨0, "R", []⟩, ⟨3, "K", [("r", 0)]⟩, ⟨4, "A", [("k", 3)]⟩, ⟨6, "L", [("a", 4)]⟩, ⟨7, "N", [("l", 6)]⟩], none,
+    some [⟨8, "Y", [("l", 6)]⟩]])
+
+/-- The statements of T19b fail on no run; each mutant fails on some. -/
+def guardedOnScreen (seeds perSeed : Nat) : IO UInt32 := do
+  let stats := (← nestedScreen seeds perSeed).fold (fun m k v => m.insert k v) (← guardedScreen seeds perSeed)
+  let mut bad := false
+  for (k, (n, f)) in stats.toList.mergeSort (fun a b => a.1 ≤ b.1) do
+    IO.println s!"  {k}: fails on {f} of {n}"
+    let mutant := k.startsWith "mutant"
+    -- The hypothesis on `S` at the other roots is refuted on a named history (`otherRootHistory`); random
+    -- runs refute it rarely (5 of 66 over 400 seeds).
+    if (mutant && f == 0 && !k.endsWith "other roots") || (!mutant && !k.startsWith "runs with" && f > 0) then bad := true
+    if k.startsWith "runs with" && f == n then bad := true
+  if bad then throw <| IO.userError "a guarded statement failed, or a mutant passed"
+  return 0
+
+/-- The guarded vectors: trigger delivery holds on each guarded read, and
+the two reads with the order inside a condition, guarded but for clause (b)
+of `isGuardedBy`, fail it; every root of `purge-triggers-not-spared` is
+purged in one order and not the other; the arrival orders of the records
+stop all break `sparesTriggers`. -/
+def guardedOnCases : IO UInt32 := do
+  for c in purgeCases do
+    let ok := deliversTriggers c.pcs (c.feed.spec.feedsUnder c.pcs) c.feed.graph c.feed.env
+    if c.feed.spec.isGuardedRead c.pcs && isUnchained c.pcs && !ok then throw <| IO.userError s!"{c.feed.name}: a guarded read withholds a trigger"
+    if c.feed.name.startsWith "purge-guard-root-" && ok then
+      throw <| IO.userError s!"{c.feed.name} no longer shows clause (b) is needed"
+  for (n, pcs, h1, _) in arrivalOrders do
+    if Graph.sparesTriggers (h1.flatten.foldl (fun (g : Graph) f => g ++ g.newIn [f]) []) pcs then
+      throw <| IO.userError s!"{n}: arrival order matters, but the graph keeps sparesTriggers"
+  for c in purgeCases do
+    let all := idsOf (c.feed.graph.purgeRoots c.pcs)
+    for (n, h) in purgeHistories c do
+      if c.feed.graph.sparesTriggers c.pcs && idsOf (h.foldl (savePurged c.pcs) []) != all then
+        throw <| IO.userError s!"{c.feed.name} ({n}): sparesTriggers holds, but the store is not purgeRoots"
+  -- `isShaped` is a hypothesis of the store: a revocation arriving after the purge takes the trigger away,
+  -- and the hold the purge removed does not come back, with `sparesTriggers` holding.
+  let sh := shapeHistory
+  let shStore := idsOf (sh.foldl (fun g f => savePurged [revocablePurge] g [f]) [])
+  IO.println s!"  a purge condition not of #20's shape: the store {shStore}, purgeRoots {idsOf (Graph.purgeRoots sh [revocablePurge])}"
+  unless !revocablePurge.isShaped && sh.sparesTriggers [revocablePurge] && shStore != idsOf (sh.purgeRoots [revocablePurge]) do
+    throw <| IO.userError "the history no longer shows isShaped is needed"
+  -- A vector is outside the guarantee (`givenUp`) exactly when one of its defining conditions fails.
+  for c in purgeCases do
+    let t := c.feed.spec.purgeForm c.pcs
+    let inside := c.feed.spec.isGuardedRead c.pcs && purgeSpares t (t.purgeTags c.pcs) c.pcs c.feed.graph c.feed.env c.root &&
+      c.pcs.all (·.isShaped) && c.pcs.all (·.isTopped) && isUnchained c.pcs && c.feed.graph.sparesTriggers c.pcs
+    unless inside == c.givenUp.isEmpty do throw <| IO.userError s!"{c.feed.name}: givenUp does not match its conditions"
+  -- `S` needs `purgeSpares` at the other roots: a line of the order is removed, its note purged, and `S`,
+  -- which does not guard the line, never sends the removal (seed 130 of `check-feeds guarded`, cut down).
+  let (T, S, h) := otherRootHistory
+  let pcs := [cancelA, removeL]
+  let env := T.bindGivens [0]
+  let x := pairRun pcs T S env h
+  let sS := S.purgeForm pcs
+  IO.println s!"  another root's purge: the replicator reads {S.read x.R (S.bindGivens [4])}, the replica {S.read x.Q (S.bindGivens [4])}"
+  unless T.isGuardedRead pcs && !purgeSpares sS (sS.purgeTags pcs) pcs (h.filterMap id).flatten (S.bindGivens [4]) 6 &&
+      !sameSet (S.read x.R (S.bindGivens [4])) (S.read x.Q (S.bindGivens [4])) do
+    throw <| IO.userError "the history no longer shows S needs purgeSpares at the other roots"
+  -- A nested root purged with its parent is inside `sparesTriggers`: an order cancelled and its line removed.
+  let nested := nestedHistory
+  let all := idsOf (nested.purgeRoots nestedPcs)
+  let orders := [[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 5, 4], [0, 1, 5, 2, 3, 4], [0, 1, 2, 4, 3, 5]].map fun o =>
+    idsOf (o.foldl (fun g i => savePurged nestedPcs g (nested.filter ((nested.ancestorsOf [i]).contains ·.id))) [])
+  IO.println s!"  an order and its line both purged: four arrival orders {orders}, purgeRoots {all}"
+  unless nested.sparesTriggers nestedPcs && orders.all (· == all) do
+    throw <| IO.userError "the nested roots are no longer inside sparesTriggers, or depend on the order"
+  let some c := purgeCaseNamed "purge-triggers-not-spared" | throw <| IO.userError "no vector purge-triggers-not-spared"
+  let stores := (purgeHistories c).map fun (_, h) => idsOf (h.foldl (savePurged c.pcs) [])
+  IO.println s!"  purge-triggers-not-spared, three arrival orders: {stores}"
+  unless stores.eraseDups.length > 1 do throw <| IO.userError "purge-triggers-not-spared no longer depends on the order"
+  return 0
+
 /-- Every T19 screen that `scripts/verify.sh` runs. -/
 def purgeScreens : IO UInt32 := do
-  return max (max (← purgeOnCases) (← purgeSaveOnCases)) (← triggerFetchOnCases)
+  return max (max (max (← purgeOnCases) (← purgeSaveOnCases)) (← triggerFetchOnCases))
+    (max (← recordReachOnCases) (max (← guardedOnCases) (← guardedOnScreen 20 100)))

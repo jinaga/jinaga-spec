@@ -56,11 +56,19 @@
    "predecessors": [{"role": "order", "id": 5}, {"role": "order", "id": 1}],
    "id": 6}],
  "givens": {"s": 0},
+ "givenUp":
+ "a descendant reached around its root: the hold is reached through the live order its role also names",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,
+  "unchained": true,
   "triggers": [2],
+  "topped": [true],
+  "sparesTriggers": true,
   "spares": false,
+  "shaped": [true],
+  "roots": [1],
+  "purgedRoots": [0, 1, 2, 5],
   "purgeTags": ["c"],
   "purgeForm":
   {"text":
@@ -98,6 +106,7 @@
     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
   "permitted": [0, 1, 2, 5, 6],
   "kept": [0, 1, 2, 5],
+  "guardedRead": true,
   "feeds":
   [{"text":
     "(s: Store) {\n    o: Order [\n        o->store: Store = s\n    ]\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
@@ -165,6 +174,7 @@
          "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
          "labelRight": "o"}]}],
      "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
+  "deliversTriggers": true,
   "deliveredFromPurge": [1, 2, 5],
   "delivered": [1, 2, 5, 6]},
  "description":

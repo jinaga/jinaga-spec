@@ -1,0 +1,177 @@
+{"text":
+ "(s: Store) {\n    k: Clerk [\n        k->store: Store = s\n    ]\n} => {\n    k = k\n    orders = {\n        o: Order [\n            o->clerk: Clerk = k\n        ]\n    } => {\n        holds = {\n            h: Hold [\n                h->order: Order = o\n            ]\n        } => h\n        o = o\n    }\n}\n",
+ "specification":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "k", "label": "k"},
+    {"type": "specification",
+     "projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "o", "label": "o"},
+       {"type": "specification",
+        "projection": {"type": "fact", "label": "h"},
+        "name": "holds",
+        "matches":
+        [{"unknown": {"type": "Hold", "name": "h"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+            "labelRight": "o"}]}]}]},
+     "name": "orders",
+     "matches":
+     [{"unknown": {"type": "Order", "name": "o"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Clerk", "name": "clerk"}],
+         "labelRight": "k"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Clerk", "name": "k"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"}]}],
+  "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#165",
+ "root": 2,
+ "purgeConditions":
+ [{"text":
+   "(o: Order) {\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
+   "specification":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Cancelled", "name": "c"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+        "labelRight": "o"}]}],
+    "given": [{"label": {"type": "Order", "name": "o"}, "conditions": []}]}}],
+ "name": "purge-unguarded-root-in-child",
+ "graph":
+ [{"type": "Store", "predecessors": [], "id": 0},
+  {"type": "Clerk", "predecessors": [{"role": "store", "id": 0}], "id": 1},
+  {"type": "Order", "predecessors": [{"role": "clerk", "id": 1}], "id": 2},
+  {"type": "Cancelled", "predecessors": [{"role": "order", "id": 2}], "id": 3},
+  {"type": "Hold", "predecessors": [{"role": "order", "id": 2}], "id": 4}],
+ "givens": {"s": 0},
+ "givenUp":
+ "not a guarded read: the order, written in a child specification, carries no purge condition",
+ "expected":
+ {"withholdsP": true,
+  "withholdPChecks": true,
+  "unchained": true,
+  "triggers": [3],
+  "topped": [true],
+  "sparesTriggers": true,
+  "spares": false,
+  "shaped": [true],
+  "roots": [2],
+  "purgedRoots": [0, 1, 2, 3],
+  "purgeTags": [],
+  "purgeForm":
+  {"text":
+   "(s: Store) {\n    k: Clerk [\n        k->store: Store = s\n    ]\n} => {\n    k = k\n    orders = {\n        o: Order [\n            o->clerk: Clerk = k\n        ]\n    } => {\n        holds = {\n            h: Hold [\n                h->order: Order = o\n            ]\n        } => h\n        o = o\n    }\n}\n",
+   "specification":
+   {"projection":
+    {"type": "composite",
+     "components":
+     [{"type": "fact", "name": "k", "label": "k"},
+      {"type": "specification",
+       "projection":
+       {"type": "composite",
+        "components":
+        [{"type": "fact", "name": "o", "label": "o"},
+         {"type": "specification",
+          "projection": {"type": "fact", "label": "h"},
+          "name": "holds",
+          "matches":
+          [{"unknown": {"type": "Hold", "name": "h"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+              "labelRight": "o"}]}]}]},
+       "name": "orders",
+       "matches":
+       [{"unknown": {"type": "Order", "name": "o"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Clerk", "name": "clerk"}],
+           "labelRight": "k"}]}]}]},
+    "matches":
+    [{"unknown": {"type": "Clerk", "name": "k"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+        "labelRight": "s"}]}],
+    "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
+  "permitted": [0, 1, 2, 4],
+  "kept": [0, 1, 2, 3],
+  "guardedRead": false,
+  "feeds":
+  [{"text":
+    "(s: Store) {\n    k: Clerk [\n        k->store: Store = s\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Clerk", "name": "k"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+         "labelRight": "s"}]}],
+     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
+   {"text":
+    "(s: Store) {\n    k: Clerk [\n        k->store: Store = s\n    ]\n    o: Order [\n        o->clerk: Clerk = k\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Clerk", "name": "k"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+         "labelRight": "s"}]},
+      {"unknown": {"type": "Order", "name": "o"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Clerk", "name": "clerk"}],
+         "labelRight": "k"}]}],
+     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
+   {"text":
+    "(s: Store) {\n    k: Clerk [\n        k->store: Store = s\n    ]\n    o: Order [\n        o->clerk: Clerk = k\n    ]\n    h: Hold [\n        h->order: Order = o\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Clerk", "name": "k"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+         "labelRight": "s"}]},
+      {"unknown": {"type": "Order", "name": "o"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Clerk", "name": "clerk"}],
+         "labelRight": "k"}]},
+      {"unknown": {"type": "Hold", "name": "h"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+         "labelRight": "o"}]}],
+     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
+  "deliversTriggers": false,
+  "deliveredFromPurge": [1, 2],
+  "delivered": [1, 2, 4]},
+ "description":
+ "Not a guarded read (jinaga-spec#165 T19b): a store's clerks, each with its orders and their holds, the cancellation a purge condition; the order is written only in a child specification, without the purge condition. The order is cancelled and held. The child's feeds send the hold, which the purge removes. jinaga.js's `testSpecificationForCompliance` reads only the top-level matches, so it admits the read."}

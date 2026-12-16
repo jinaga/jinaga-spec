@@ -40,25 +40,46 @@ last checked; check the issue before acting on one.
   4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
      what a withholding rule permits is a load matter, measured and
      documented, not refused.
-- **T19 lands as it stands; purge records are T19b** (decided by the user
-  2026-12-15, jinaga-spec#165). T19 gives no purge guarantee in
-  production: the replicator's policy carries no purge conditions, and
-  `feedsUnder_purge` holds under `withholdPChecks` and `purgeSpares`. T19b
-  is purge records: each root's purge decided on every save (every fact the
-  store has saved, not the store as purged); a per-root record of the ids
-  its purge spares, kept after the facts; a record read permitted by
-  `/load`'s reach (holding a hash is not permission); `isTopped` checked on
-  purge conditions. It starts with a proposed change to jinaga-spec#20.
-  T19b also checks each purge condition's shape where the policy loads it:
-  #20's one given, with no conditions on it, and no existential conditions.
-  `PurgeCondition` is any specification today, and `triggers` (Lean and
-  port) evaluates whatever it is given, so a negative existential could
-  make a trigger disappear as facts arrive. No T19 theorem reads the
-  shape, so the check lands with the stage whose theorems need it.
-  Why: with trigger fetching, no store of facts alone gives convergence,
-  arrival-order independence and #20's purge (argued; the two concrete
-  savers fail asserted histories), and the record design passes every
-  screen (`docs/tiers.md`, T19, "Trigger fetching").
+- **T19 lands as it stands; T19b is guarded reads and purge on save**
+  (decided by the user 2026-12-15, jinaga-spec#165). T19 gives no purge
+  guarantee in production: the replicator's policy carries no purge
+  conditions, and `feedsUnder_purge` holds under `withholdPChecks` and
+  `purgeSpares`. History: T19b first specified purge records (a per-root
+  record of the ids each purge spares, read by a replica holding the
+  root). It stopped on who may read a record: permitted by `/load`'s reach
+  the design does not converge (`reachSmallest`, three facts, `check-feeds
+  purge`), and every permission that converged needed per-reader state or
+  treated holding an id as permission. Purge records were dropped
+  2026-12-15 for scalability; see guarded reads, below, and
+  `docs/tiers.md`, T19b, "Purge records".
+  **Guarded reads** (decided by the user 2026-12-15): no per-purged-fact ids, no per-reader replicator state,
+  holding a hash is never permission, and the replicator never uses fact
+  types, roles or arity. Every replica purges each root on save
+  (`savePurged`); reads are guarded (`Specification.isGuardedRead`: no
+  given of a root type, each match of a root type in the read and its child
+  specifications carries its purge conditions, no other condition holds a
+  path through a root type, and no other condition holds a match of a
+  root type: the conservative clause, kept 2026-12-16 after three
+  narrower forms were each refuted by review; narrowing it needs the proof
+  of trigger delivery); purge conditions are of #20's shape (`isShaped`, a hypothesis of the store and of convergence), topped
+  (`isTopped`, whose need is open) and unchained (`isUnchained`, no trigger
+  is a root: needed by trigger delivery, its need for the store and
+  convergence open); the graph keeps
+  `sparesTriggers`, weakened 2026-12-16 to the roots a purge keeps. The
+  checks are proved to decide their hypotheses and ported; trigger
+  delivery, the store, pair convergence (a guarded top-level read with a
+  secondary read given each root it returns) and the bounded oracle are
+  screened, not proved (`check-feeds guarded`; `docs/tiers.md`, T19b).
+  Trigger delivery's proof is open, blocked on a guard-feed lemma
+  (`docs/tiers.md`, T19b). jinaga.js's compliance check admits eight
+  unguarded purge vectors (not filed).
+  **Purge is on hold** (decided by the user 2026-12-16). The proposed
+  change to jinaga-spec#20 is posted there. The next purge work, to be
+  taken up in a later session, is the proof of trigger delivery (the
+  guard-feed lemma), then narrowing clause (b) on that proof, the
+  remaining screened statements, and filing the purge divergences in
+  jinaga.js and jinaga-server. Work turns to the library fixes for the
+  stages already landed.
 - **A grant travels with what it grants** (design (d), decided by the user
   2026-12-12, jinaga-spec#165 T18). A match's *grants* are the other
   matches of its level that join a given it and the matches it needs do not
@@ -701,6 +722,7 @@ last checked; check the issue before acting on one.
   (as for `/load`); a policy-load check needs roles, a per-request one
   does not. Decided: T19 lands as it stands and purge records become T19b
   (`docs/tiers.md`, T19, "Trigger fetching"). Nothing in the spec changed.
+  T19b dropped the records for guarded reads and purge on save (above).
 - jinaga-spec#165 T18, withholding (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t18-withholding`, after T17. Stated:
   `Withholds s Fs` (`Withhold.lean`), of the placed form

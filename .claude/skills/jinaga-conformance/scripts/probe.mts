@@ -45,6 +45,13 @@
 //                 jinaga.js's MemoryStore); reports each fact they deliver
 //                 that the purge form does not permit (`permitted`), and each
 //                 trigger the vector's feeds send that they do not
+//   purge-guard   a purge vector's specification checked by jinaga.js's
+//                 testSpecificationForCompliance (src/purge/purgeCompliance.ts,
+//                 which FactManager runs before a read and jinaga-server's
+//                 router before /read and /feeds) under the vector's purge
+//                 conditions; reports each vector where jinaga.js admits a
+//                 read the spec's guarded-read check refuses
+//                 (`expected.guardedRead`), or refuses one it admits
 //   purge-save    a purge vector's graph saved into a jinaga.js MemoryStore
 //                 through PurgeManager.triggerPurge, as FactManager runs it
 //                 after each save, one fact per save in three orders: the
@@ -71,7 +78,7 @@ const jsDir = resolve(process.env.JINAGA_JS ?? join(root, "../jinaga.js"));
 const serverDir = resolve(process.env.JINAGA_SERVER ?? join(root, "../jinaga-server"));
 const [check, target] = process.argv.slice(2);
 if (!check || !target) {
-  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|rule|read|intersect|feedhash|purge|purge-save> <dir|vector.json|spec.jinaga>");
+  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|rule|read|intersect|feedhash|purge|purge-guard|purge-save> <dir|vector.json|spec.jinaga>");
   process.exit(2);
 }
 
@@ -131,6 +138,9 @@ const feedHash = (spec: any, start: any) => {
 
 let deliverAll: any;
 if (check === "purge") ({ deliverAll } = await import(pathToFileURL(join(root, "ports/typescript/grant.ts")).href));
+
+let testSpecificationForCompliance: any;
+if (check === "purge-guard") ({ testSpecificationForCompliance } = await import(pathToFileURL(join(jsDir, "src/purge/purgeCompliance.ts")).href));
 
 let PurgeManager: any, newStore: () => Promise<any> = async () => new js.MemoryStore();
 if (check === "purge-save" && process.env.PG) {
@@ -332,6 +342,15 @@ for (const { name, spec, text, feeds, rules, steps, feed, vector } of items) {
         if (leaked.length) report(name, `jinaga.js's feeds deliver ${JSON.stringify(leaked)}, which the purge form does not permit`);
         const held = vector.expected.triggers.filter((x: number) => ours.has(x) && !theirs.has(x));
         if (held.length) report(name, `jinaga.js's feeds withhold the triggers ${JSON.stringify(held)}, which the vector's feeds send`);
+        break;
+      }
+      case "purge-guard": {
+        if (!vector?.purgeConditions) break;
+        const failures: string[] = testSpecificationForCompliance(spec, vector.purgeConditions.map((pc: any) => pc.specification));
+        const guarded: boolean = vector.expected.guardedRead;
+        console.log(`${name}: jinaga.js ${failures.length ? "refuses" : "admits"} the read, the spec's isGuardedRead is ${guarded}`);
+        if (guarded && failures.length) report(name, `jinaga.js refuses a guarded read: ${failures.join(" ").replace(/\s+/g, " ")}`);
+        if (!guarded && !failures.length) report(name, `jinaga.js admits a read the spec does not guard (${vector.givenUp})`);
         break;
       }
       case "purge-save": {
