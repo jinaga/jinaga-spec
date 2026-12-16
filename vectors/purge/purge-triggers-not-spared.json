@@ -59,7 +59,7 @@
   {"type": "Line", "predecessors": [{"role": "order", "id": 1}], "id": 3}],
  "givens": {"s": 0},
  "givenUp":
- "the graph breaks `sparesTriggers`: a purge removes another root's trigger",
+ "the graph breaks `sparesTriggers`: a purge removes another root's trigger, and keeps that root",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,

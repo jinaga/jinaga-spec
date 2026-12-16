@@ -61,7 +61,7 @@
   {"type": "Hold", "predecessors": [{"role": "order", "id": 1}], "id": 3}],
  "givens": {"s": 0},
  "givenUp":
- "a guarded read, but the purge does not spare what it permits (`purgeSpares`): the hold of the cancelled order is a witness of a restoration at depth 2, which the purge removes",
+ "not a guarded read: the order is written inside a negative condition; nor does the purge spare what it permits (`purgeSpares`): the hold of the cancelled order is a witness of a restoration at depth 2, which the purge removes",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,
@@ -116,7 +116,7 @@
     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
   "permitted": [0, 1, 2, 3, 5],
   "kept": [0, 1, 2, 5],
-  "guardedRead": true,
+  "guardedRead": false,
   "feeds":
   [{"text":
     "(s: Store) {\n    k: Clerk [\n        k->store: Store = s\n    ]\n    o: Order [\n        o->clerk: Clerk = k\n    ]\n}\n",

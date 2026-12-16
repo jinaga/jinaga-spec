@@ -136,9 +136,6 @@ const isGuardedFlat = (pcs: PurgeCondition[], m: Match): boolean =>
         (!(c.type === "existential" ? deepMatches(c.matches) : []).some(x => isRootType(pcs, x.unknown.type)) &&
             !passesRoot(pcs, c)));
 
-/** Some match of `ms`, at any depth, is of a root's type (`holdsRoot`). */
-const holdsRoot = (pcs: PurgeCondition[], ms: Match[]): boolean => deepMatches(ms).some(x => isRootType(pcs, x.unknown.type));
-
 /** `unitMatchesOk`. */
 const unitMatchesOk = (pcs: PurgeCondition[], ms: Match[]): boolean =>
     ms.every(m => isRootType(pcs, m.unknown.type) ? isGuardedFlat(pcs, m) : unitConditionsOk(pcs, m.unknown, m.conditions));
@@ -146,7 +143,7 @@ const unitMatchesOk = (pcs: PurgeCondition[], ms: Match[]): boolean =>
 /** `unitConditionsOk`. */
 const unitConditionsOk = (pcs: PurgeCondition[], u: Label, cs: Condition[]): boolean =>
     cs.every(c => isPurgeOn(pcs, u, c) || c.type === "path" ||
-        (c.exists ? unitMatchesOk(pcs, c.matches) : holdsRoot(pcs, c.matches) && unitMatchesOk(pcs, c.matches)));
+        (c.exists && unitMatchesOk(pcs, c.matches)));
 
 /** The match is guarded under `pcs` (`Match.isGuardedBy`). */
 export const isGuardedBy = (pcs: PurgeCondition[], m: Match): boolean =>

@@ -84,7 +84,7 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     }
     // A vector is outside the guarantee, and says what is given up, exactly when one of its defining
     // conditions fails: the read is guarded, the purge spares what it permits, the purge conditions are
-    // shaped and topped, and the graph spares the triggers.
+    // shaped, topped and unchained, and the graph spares the triggers.
     const inside = got.guardedRead === true && got.spares === true && (got.shaped as boolean[]).every(x => x) &&
         (got.topped as boolean[]).every(x => x) && got.unchained === true && got.sparesTriggers === true;
     if (inside !== !(typeof v.givenUp === "string" && v.givenUp !== "")) {

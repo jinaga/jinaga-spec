@@ -46,6 +46,10 @@ of `cancelPurge`, so `[cancelPurge, disputePurge]` is not unchained. -/
 def disputePurge : PurgeCondition :=
   spec [("c", "Cancelled")] [unknown "d" "Disputed" [path [r "cancelled" "Cancelled"] "c"]] (.composite [])
 
+/-- A line is removed. -/
+def removePurge : PurgeCondition :=
+  spec [("l", "Line")] [unknown "x" "Removed" [path [r "line" "Line"] "l"]] (.composite [])
+
 /-- An order is cancelled unless the cancellation is revoked: an existential
 condition, so not of #20's shape (`PurgeCondition.isShaped`). -/
 def revocablePurge : PurgeCondition :=
@@ -160,7 +164,7 @@ def purgeCases : List PurgeCase := [
       graph := [⟨0, "Store", []⟩, ⟨5, "Clerk", [("store", 0)]⟩, ⟨1, "Order", [("clerk", 5)]⟩,
         ⟨2, "Cancelled", [("order", 1)]⟩, ⟨3, "Hold", [("order", 1)]⟩] },
     pcs := [cancelPurge], root := 1, spares := false,
-    givenUp := "a guarded read, but the purge does not spare what it permits (`purgeSpares`): the hold of the cancelled order is a witness of a restoration at depth 2, which the purge removes" },
+    givenUp := "not a guarded read: the order is written inside a negative condition; nor does the purge spare what it permits (`purgeSpares`): the hold of the cancelled order is a witness of a restoration at depth 2, which the purge removes" },
   -- No check of the read's text implies `purgeSpares`: on an untyped graph, a fact any read permits can
   -- descend from a cancelled root the read never names.
   { feed := {
@@ -214,6 +218,20 @@ def purgeCases : List PurgeCase := [
         ⟨3, "Cancelled", [("order", 2)]⟩, ⟨4, "Suspended", [("clerk", 1)]⟩] },
     pcs := [cancelPurge], root := 2,
     givenUp := "not a guarded read: the order is written inside a negative condition, beside the clerk's suspension, which holds back the cancellation's restoration" },
+  { feed := {
+      name := "purge-guard-root-beside-root",
+      description := "Not a guarded read (jinaga-spec#165 T19b): a store's clerks that have an order not cancelled and no line not removed; lines are roots too. The order is written inside a positive condition, the line inside a negative one beside it, each carrying its purge condition. Line 4 is live and order 2 cancelled. The line condition's excluding feed holds the clerk's whole level, the order with it, so it sends order 2; the cancellation's feed holds the clerk filtered by the line condition, which line 4 fails, so the trigger is never sent.",
+      source := "jinaga/jinaga-spec#165",
+      spec := spec [("s", "Store")] [unknown "k" "Clerk" [path [r "store" "Store"] "s",
+        exists' [unknown "o" "Order" [path [r "clerk" "Clerk"] "k",
+          notExists [unknown "c" "Cancelled" [path [r "order" "Order"] "o"]]]],
+        notExists [unknown "l" "Line" [path [r "clerk" "Clerk"] "k",
+          notExists [unknown "x" "Removed" [path [r "line" "Line"] "l"]]]]]] (fact "k"),
+      givens := [("s", 0)],
+      graph := [⟨0, "Store", []⟩, ⟨1, "Clerk", [("store", 0)]⟩, ⟨2, "Order", [("clerk", 1)]⟩,
+        ⟨3, "Cancelled", [("order", 2)]⟩, ⟨4, "Line", [("clerk", 1)]⟩] },
+    pcs := [cancelPurge, removePurge], root := 2,
+    givenUp := "not a guarded read: the line is written inside a negative condition beside the order, and holds back the cancellation's excluding feed" },
   { feed := {
       name := "purge-unguarded-root-in-child",
       description := "Not a guarded read (jinaga-spec#165 T19b): a store's clerks, each with its orders and their holds, the cancellation a purge condition; the order is written only in a child specification, without the purge condition. The order is cancelled and held. The child's feeds send the hold, which the purge removes. jinaga.js's `testSpecificationForCompliance` reads only the top-level matches, so it admits the read.",
@@ -282,7 +300,7 @@ def purgeCases : List PurgeCase := [
       graph := [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨7, "Order", [("store", 0)]⟩,
         ⟨8, "Cancelled", [("order", 7)]⟩, ⟨2, "Cancelled", [("order", 1), ("other", 7)]⟩, ⟨3, "Line", [("order", 1)]⟩] },
     pcs := [cancelPurge], root := 1,
-    givenUp := "the graph breaks `sparesTriggers`: a purge removes another root's trigger" }]
+    givenUp := "the graph breaks `sparesTriggers`: a purge removes another root's trigger, and keeps that root" }]
 
 
 end JinagaSpec

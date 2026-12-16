@@ -17,5 +17,9 @@ def main (args : List String) : IO UInt32 := do
   | ["trigger", seeds, n] => triggerScreen seeds.toNat! n.toNat!
   | ["reach", seeds, n] => reachScreen seeds.toNat! n.toNat!
   | ["guarded", seeds, n] => guardedOnScreen seeds.toNat! n.toNat!
+  | ["nested", seeds, n] => do
+    for (k, (t, f)) in (← nestedScreen seeds.toNat! n.toNat!).toList.mergeSort (fun a b => a.1 ≤ b.1) do
+      IO.println s!"  {k}: fails on {f} of {t}"
+    return 0
   | ["purge"] => purgeScreens
   | _ => IO.println "usage: check-feeds mutants"; return 2

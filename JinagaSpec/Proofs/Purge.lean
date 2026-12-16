@@ -139,10 +139,6 @@ theorem Match.isGuardedFlat_iff {pcs : List PurgeCondition} {m : Match} : m.isGu
     Bool.or_eq_true, Bool.not_eq_true', List.any_eq_false, List.any_eq_true, isRootType_iff, not_exists, not_and,
     Match.carriesPurge_iff]
 
-theorem holdsRoot_iff {pcs : List PurgeCondition} {ms : List Match} :
-    holdsRoot pcs ms = true ↔ ∃ x ∈ deepMatches ms, RootType pcs x.unknown.type := by
-  simp [holdsRoot, isRootType_iff]
-
 mutual
 theorem unitMatchesOk_iff {pcs : List PurgeCondition} : ∀ {ms : List Match}, unitMatchesOk pcs ms = true ↔ UnitMatchesOk pcs ms
   | [] => by simp [unitMatchesOk, UnitMatchesOk]
@@ -154,8 +150,7 @@ theorem unitConditionsOk_iff {pcs : List PurgeCondition} {u : Label} :
   | [] => by simp [unitConditionsOk, UnitConditionsOk]
   | .path _ :: cs => by simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs)]
   | .existential b ms :: cs => by
-    cases b <;> simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs),
-      unitMatchesOk_iff (ms := ms), holdsRoot_iff]
+    cases b <;> simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms)]
 end
 
 theorem Match.isGuardedBy_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedBy pcs = true ↔ m.GuardedBy pcs := by

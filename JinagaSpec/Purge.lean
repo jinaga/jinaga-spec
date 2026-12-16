@@ -145,12 +145,12 @@ type, in the read or a child specification, carries each purge condition
 on its type as a negative condition; no condition but a purge condition
 holds a path condition through a root's type (jinaga.js's
 `hasIntermediateType`); and a match of a root's type written inside a
-condition is admitted only where the enclosing match's conditions cannot
-hold back its guard's excluding feed: they hold no negative condition but
-purge conditions and conditions that themselves hold a root
-(`unitConditionsOk`). The screened failure is a clerk's suspension beside
-the order's condition, holding back the excluding feed that carries the
-order's cancellation. An application reaches a root through a guarded
+condition is admitted only where nothing can hold back its guard's
+excluding feed: the conditions it is written in, and those beside them,
+are positive, apart from purge conditions (`unitConditionsOk`). The
+screened failures are a clerk's suspension beside the order's condition,
+and a line's negative condition beside it, holding back the excluding feed
+that carries the order's cancellation. An application reaches a root through a guarded
 read, then reads below it with a *secondary* read given the root.
 
 What a guarded read buys is screened, not proved (`check-feeds purge`,
@@ -252,28 +252,25 @@ def Match.isGuardedFlat (pcs : List PurgeCondition) (m : Match) : Bool :=
   m.carriesPurge pcs && m.conditions.all fun c => c.isPurgeOn pcs m.unknown ||
     (!(deepConditions [c]).any (isRootType pcs ·.unknown.type) && !c.passesRoot pcs)
 
-/-- Some match of `ms`, at any depth, is of a root's type. -/
-def holdsRoot (pcs : List PurgeCondition) (ms : List Match) : Bool := (deepMatches ms).any (isRootType pcs ·.unknown.type)
-
 mutual
 /-- The matches inside a condition of a unit that holds a root: a match of a
 root's type guarded with nothing of a root's type below it; any other with
-no negative condition but one that holds a root. -/
+no negative condition but a purge condition. -/
 def unitMatchesOk (pcs : List PurgeCondition) : List Match → Bool
   | [] => true
   | .mk u cs :: ms =>
     (if isRootType pcs u.type then (Match.mk u cs).isGuardedFlat pcs else unitConditionsOk pcs u cs) && unitMatchesOk pcs ms
 
 /-- The conditions on the match whose unknown is `u`, in a unit that holds a
-root: each a purge condition, a path condition, a positive condition whose
-matches pass `unitMatchesOk`, or a negative one that holds a root and
-whose matches pass it. -/
+root: each a purge condition, a path condition, or a positive condition
+whose matches pass `unitMatchesOk`. A negative condition, even one that
+holds a root, holds back the guard feed of a root beside it
+(`purge-guard-root-beside-root`). -/
 def unitConditionsOk (pcs : List PurgeCondition) (u : Label) : List Condition → Bool
   | [] => true
   | c :: cs => (c.isPurgeOn pcs u || match c with
       | .path _ => true
-      | .existential true ms => unitMatchesOk pcs ms
-      | .existential false ms => holdsRoot pcs ms && unitMatchesOk pcs ms) && unitConditionsOk pcs u cs
+      | .existential e ms => e && unitMatchesOk pcs ms) && unitConditionsOk pcs u cs
 end
 
 /-- The match is guarded under the purge conditions `pcs`. It carries each
@@ -283,10 +280,11 @@ root's type written inside a condition is reached through the level of the
 match the condition is on, so every excluding feed of a negative condition
 in that level sends it, while the nested root's own guard feed is cut with
 those negative conditions holding it back
-(`purge-guard-root-in-positive-condition`). So either no condition holds a
-match of a root's type at any depth (clause (b)), or the conditions hold
-no negative condition but purge conditions, conditions that hold a root,
-and what is written on a nested root (`unitConditionsOk`). -/
+(`purge-guard-root-in-positive-condition`, `purge-guard-root-beside-root`).
+So either no condition holds a match of a root's type at any depth (clause
+(b)), or the conditions hold no negative condition but purge conditions,
+at any depth, beside what is written on a nested root
+(`unitConditionsOk`). -/
 def Match.isGuardedBy (pcs : List PurgeCondition) (m : Match) : Bool :=
   m.carriesPurge pcs && m.conditions.all (fun c => c.isPurgeOn pcs m.unknown || !c.passesRoot pcs) &&
     (m.conditions.all (fun c => c.isPurgeOn pcs m.unknown || !(deepConditions [c]).any (isRootType pcs ·.unknown.type)) ||
@@ -333,8 +331,7 @@ def UnitConditionsOk (pcs : List PurgeCondition) (u : Label) : List Condition �
   | [] => True
   | c :: cs => (c.isPurgeOn pcs u = true ∨ match c with
       | .path _ => True
-      | .existential true ms => UnitMatchesOk pcs ms
-      | .existential false ms => (∃ x ∈ deepMatches ms, RootType pcs x.unknown.type) ∧ UnitMatchesOk pcs ms) ∧
+      | .existential e ms => e = true ∧ UnitMatchesOk pcs ms) ∧
     UnitConditionsOk pcs u cs
 end
 

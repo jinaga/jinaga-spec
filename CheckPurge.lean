@@ -893,20 +893,27 @@ def pairRun (pcs : List PurgeCondition) (T S : Specification) (env : Env) (steps
 /-! ### Roots inside conditions (jinaga-spec#165 T19b)
 
 Clause (b) at first refused every match of a root's type inside a
-condition. The counterexamples (`purge-guard-root-in-*`) need more: another
-negative condition on the same match. `Match.isGuardedBy` now admits a root
-inside a condition when the conditions hold no negative condition but
-purge conditions, conditions that hold a root, and what is written on the
-nested root (`unitConditionsOk`). This screen explores that boundary. -/
+condition. The counterexamples (`purge-guard-root-in-*`,
+`purge-guard-root-beside-root`) need more: a negative condition, other than
+a purge condition, on the same match, whether or not it holds a root.
+`Match.isGuardedBy` now admits a root inside a condition when the
+conditions hold no negative condition but purge conditions, at any depth,
+beside what is written on the nested root (`unitConditionsOk`). This
+screen explores that boundary. -/
 
 /-- A clerk's read with an order written inside its conditions: in a
 positive or a negative condition, sometimes two deep, sometimes beside a
-suspension, a positive sibling, or a hold and a line on the order. -/
-def genNested (guard : Name → Condition) : Gen Specification := do
+suspension, a positive sibling, a sibling that holds another root (an
+order, or a line reached by `z`, guarded when lines are roots), or a hold
+and a line on the order. -/
+def genNested (lroot : Bool) (guard : Name → Condition) : Gen Specification := do
+  let line := fun (n : Name) (cs : List Condition) =>
+    unknown n "L" (cs ++ if lroot then [notExists [unknown (n ++ "y") "Y" [path [rl "l" "L"] n]]] else [])
   let mut ocs := [path [rl "k" "K"] "k", guard "o"]
   if ← chance 1 3 then ocs := ocs ++ [notExists [unknown "h" "H" [path [rl "a" "A"] "o"]]]
   if ← chance 1 3 then ocs := ocs ++ [exists' [unknown "l" "L" [path [rl "a" "A"] "o",
     notExists [unknown "n" "N" [path [rl "l" "L"] "l"]]]]]
+  if ← chance 1 4 then ocs := ocs ++ [notExists [line "m" [path [rl "a" "A"] "o"]]]
   let o := unknown "o" "A" ocs
   let inner : Condition ← do
     if ← chance 1 4 then
@@ -918,6 +925,10 @@ def genNested (guard : Name → Condition) : Gen Specification := do
   let mut kcs := [path [rl "r" "R"] "s", inner]
   if ← chance 1 2 then kcs := kcs ++ [notExists [unknown "z" "Z" [path [rl "k" "K"] "k"]]]
   if ← chance 1 3 then kcs := kcs ++ [exists' [unknown "y" "Z" [path [rl "k" "K"] "k"]]]
+  if ← chance 1 2 then
+    -- A sibling that holds another root, negative or positive.
+    let sib := if ← chance 1 2 then line "l2" [path [rl "z" "K"] "k"] else unknown "o2" "A" [path [rl "k" "K"] "k", guard "o2"]
+    kcs := kcs ++ [if ← chance 2 3 then notExists [sib] else exists' [sib]]
   if ← chance 1 4 then kcs := kcs.rotateRight 1
   let mut comps : List Component := [.fact "k" "k"]
   if ← chance 1 3 then comps := comps ++ [.specification "orders" [unknown "co" "A" [path [rl "k" "K"] "k", guard "co"]]
@@ -936,15 +947,22 @@ def nestedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) :=
     for i in [0:perSeed] do
       let (pcs, guard) := guardedPcs.getD (i % 3) ([], fun _ => path [] "")
       let ((T, g, env), g') := (do
-        let T ← genNested guard
+        let T ← genNested (pcs.length == 2) guard
         let g ← genModelGraph (10 + (← below 10)) (← pick [0, 1, 3])
         return (T, g, T.bindGivens [← pick [0, 1]])).run gen
       gen := g'
       unless feedReady T do continue
       let ok := deliversTriggers pcs (T.feedsUnder pcs) g env
       if T.isGuardedRead pcs then stats := tally stats "trigger delivery, a root inside a condition" !ok
-      else stats := tally stats "mutant: a root inside any condition, on the reads unitConditionsOk refuses" !ok
+      else stats := tally stats "mutant: a root inside any condition, on the reads isGuardedRead refuses" !ok
   return stats
+
+/-- The first form of `Graph.sparesTriggers`: no root's purge removes
+another root's trigger, or an ancestor of one, whether or not it keeps that
+root. The screen counts the runs where only the weak form holds. -/
+def sparesTriggersStrong (g : Graph) (pcs : List PurgeCondition) : Bool :=
+  (g.roots pcs).all fun r => (g.roots pcs).all fun r' =>
+    r == r' || (g.ancestorsOf (g.triggers pcs r)).all (g.purgeKeeps pcs r')
 
 /-- **The guarded screens on random graphs** (`check-feeds guarded seeds n`;
 `scripts/verify.sh` runs a few seeds through `purgeScreens`): counts, per
@@ -988,8 +1006,10 @@ def guardedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) :
       let readsS := fun (x : PairState) (roots : List FactId) =>
         roots.all fun r => sameSet (S.read x.Q (S.bindGivens [r])) (S.read x.R (S.bindGivens [r]))
       let live := fun (x : PairState) => x.roots.filter (deliver F x.R env).contains
+      let weakOnly := st && !sparesTriggersStrong g pcs
       if st then stats := tally stats "store is purgeRoots, any order" !(storeIs (g.purgeRoots pcs))
       else stats := tally stats "mutant: store is purgeRoots without sparesTriggers" !(storeIs (g.purgeRoots pcs))
+      if weakOnly then stats := tally stats "store is purgeRoots, any order: of which only the weak sparesTriggers holds" !(storeIs (g.purgeRoots pcs))
       let conv := [A, B].all fun x => readsT x && readsS x (live x)
       if st && sp T env none && !hypsS then
         stats := tally stats "mutant: pair convergence without purgeSpares for S at the other roots" !conv
@@ -997,6 +1017,7 @@ def guardedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) :
       let hit := A.ever.any fun φ => !(g.purgeRoots pcs).any (·.id == φ)
       stats := tally stats "runs with hypotheses where a purged fact was sent" !hit
       stats := tally stats "pair convergence" !conv
+      if weakOnly then stats := tally stats "pair convergence: of which only the weak sparesTriggers holds" !conv
       stats := tally stats "mutant: S converges given every root T read" !([A, B].all fun x => readsS x x.roots)
       stats := tally stats "mutant: replica's store is the replicator's, cut to what was sent" !([A, B].all fun x =>
         idsOf x.Q == idsOf (x.R.filter fun f => (g.ancestorsOf (x.ever ++ T.given.filterMap (fun l => env l.name) ++ x.roots)).contains f.id))
@@ -1019,8 +1040,7 @@ def nestedHistory : Graph :=
   [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Line", [("order", 1)]⟩, ⟨3, "Note", [("line", 2)]⟩,
     ⟨4, "Removed", [("line", 2)]⟩, ⟨5, "Cancelled", [("order", 1)]⟩]
 
-def nestedPcs : List PurgeCondition :=
-  [cancelPurge, spec [("l", "Line")] [unknown "x" "Removed" [path [rl "line" "Line"] "l"]] (.composite [])]
+def nestedPcs : List PurgeCondition := [cancelPurge, removePurge]
 
 /-- A store's guarded orders (`T`), the notes of an order's lines (`S`),
 and the history: order 4 with line 6 and its note 7, a fetch, then line 6
@@ -1055,7 +1075,7 @@ def guardedOnCases : IO UInt32 := do
   for c in purgeCases do
     let ok := deliversTriggers c.pcs (c.feed.spec.feedsUnder c.pcs) c.feed.graph c.feed.env
     if c.feed.spec.isGuardedRead c.pcs && isUnchained c.pcs && !ok then throw <| IO.userError s!"{c.feed.name}: a guarded read withholds a trigger"
-    if c.feed.name.startsWith "purge-guard-root-in" && ok then
+    if c.feed.name.startsWith "purge-guard-root-" && ok then
       throw <| IO.userError s!"{c.feed.name} no longer shows clause (b) is needed"
   for (n, pcs, h1, _) in arrivalOrders do
     if Graph.sparesTriggers (h1.flatten.foldl (fun (g : Graph) f => g ++ g.newIn [f]) []) pcs then
