@@ -73,6 +73,13 @@ last checked; check the issue before acting on one.
   Trigger delivery's proof is open, blocked on a guard-feed lemma
   (`docs/tiers.md`, T19b). jinaga.js's compliance check admits eight
   unguarded purge vectors (not filed).
+  **Purge is on hold** (decided by the user 2026-12-16). The proposed
+  change to jinaga-spec#20 is posted there. The next purge work, to be
+  taken up in a later session, is the proof of trigger delivery (the
+  guard-feed lemma), then narrowing clause (b) on that proof, the
+  remaining screened statements, and filing the purge divergences in
+  jinaga.js and jinaga-server. Work turns to the library fixes for the
+  stages already landed.
 - **A grant travels with what it grants** (design (d), decided by the user
   2026-12-12, jinaga-spec#165 T18). A match's *grants* are the other
   matches of its level that join a given it and the matches it needs do not
