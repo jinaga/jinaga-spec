@@ -492,7 +492,7 @@
    ],
    "diff": "Character-code order, which jinaga.net and the spec's printer use and which jinaga.js prints now."
   },
-  "short": "Same specification, two hashes"
+  "short": "One specification gets two hashes"
  },
  {
   "id": "error-given-condition-feeds",
@@ -1385,7 +1385,7 @@
  {
   "id": "error-swapped-givens-reader",
   "kind": "error",
-  "title": "A reader is admitted because swapping two same-type givens makes the rule name them",
+  "title": "A reader the rule does not name is admitted because jinaga.js also tries two same-type givens swapped",
   "say": "Documents have a primary and a secondary group, and the rule shares each document with the primary group's owner. Alice owns the primary group and Mallory owns the secondary one. Mallory asks for the document with the groups in the right order. jinaga.js also tries the groups swapped, finds Mallory as the owner of the swapped primary, and admits him.",
   "spec": {
    "label": "Shared with the owner of the primary group",

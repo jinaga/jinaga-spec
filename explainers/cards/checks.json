@@ -342,7 +342,7 @@
   "kind": "check",
   "story": "Messages in a topic that a reader has not read.",
   "title": "A read that joins a given inside a condition needs a wider tier than a plain chain.",
-  "say": "Each tier is a syntactic check a client can run, with a theorem about every read it accepts. The chain tier admits a read where each match joins the match before it and each condition names only the match it is written on, with at most one condition per match: 273 of the 362 specifications jinaga.js's tests build feeds for. The polar chain tier (278) admits one positive and one negative condition on a match. The gate chain tier admits a condition on a given, such as a group that is not frozen. The context chain tier (307) admits a first match that also joins a given or an enclosing unknown, so a condition may also name a given. Messages the user has not read name the user inside the condition, which only the context chain tier accepts. Messages nobody has read is the same read without the user and passes at the chain tier.",
+  "say": "Each tier is a syntactic check a client can run, with a theorem about every read it accepts. The chain tier admits a read where each match joins the match before it and each condition names only the match it is written on, with at most one condition per match: 273 of the 362 specifications that jinaga.js's tests build feeds for. The polar chain tier (278) admits one positive and one negative condition on a match. The gate chain tier admits a condition on a given, such as a group that is not frozen. The context chain tier (307) admits a first match that also joins a given or an enclosing unknown, so a condition may also name a given. Messages the user has not read name the user inside the condition, which only the context chain tier accepts. Messages nobody has read is the same read without the user and passes at the chain tier.",
   "fail": {
    "tag": "Needs the context chain tier",
    "lines": [
@@ -427,7 +427,7 @@
   "provenance": {
    "frames": "none"
   },
-  "short": "Condition naming a given: wider tier"
+  "short": "Condition naming a given needs a wider tier"
  },
  {
   "id": "check-bound-grant-before",

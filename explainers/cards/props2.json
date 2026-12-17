@@ -941,7 +941,7 @@
     ]
    }
   ],
-  "short": "Repeated condition, same feeds"
+  "short": "Repeated condition keeps the same feeds"
  },
  {
   "id": "rule-shares-read-feed-serves-it",
@@ -2005,7 +2005,7 @@
     ]
    }
   ],
-  "short": "Joined feeds, either writing"
+  "short": "Feeds stay joined in either writing"
  },
  {
   "id": "pipelines-ignore-arrival-order",
