@@ -777,7 +777,7 @@
  {
   "id": "restoring-feed-stops-before-next-condition",
   "kind": "error",
-  "title": "A restored account never receives the mirror that its next condition reads",
+  "title": "After a freeze is thawed, the replica never receives the account's mirror",
   "say": "An account is listed when it has no unthawed freeze and has a mirror that is not retired. When a freeze is thawed, jinaga.js sends a restoring feed that brings the account back, but that feed stops at the freeze and never goes on to the mirror condition written after it. The mirror never reaches the replica, so the account does not appear in the replica's list.",
   "spec": {
    "label": "Accounts",
@@ -1107,7 +1107,7 @@
   "id": "rule-on-two-predecessor-paths-throws",
   "kind": "error",
   "title": "A rule that follows two predecessor paths from the new fact could not be evaluated, so every write threw",
-  "say": "A link joins two items, and a rule says only an owner of the workspaces of both endpoints may author it. The rule has one owner matched against two paths from the link. jinaga.js splits a rule into a head the store can run on the new fact and a tail that needs successors. For this rule it gave up and ran the whole rule as the tail, whose given is the link being authored. That link is not in the store yet, so the rule threw on every write, including the legitimate ones.",
+  "say": "A link joins two items, and a rule says only an owner of the workspaces of both endpoints may author it. The rule has one owner matched against two paths from the link. jinaga.js splits a rule into a head that the store can run on the new fact and a tail that needs successors. For this rule it gave up and ran the whole rule as the tail, whose given is the link being authored. That link is not in the store yet, so the rule threw on every write, including the legitimate ones.",
   "spec": {
    "label": "Authorization rule",
    "lines": [
@@ -1233,7 +1233,7 @@
      "hl"
     ]
    ],
-   "diff": "Each path becomes a head match with its own label (__s0, __s1), so the tail's givens are two workspaces the store can resolve."
+   "diff": "Each path becomes a head match with its own label (__s0, __s1), so the tail's givens are two workspaces that the store can resolve."
   },
   "experience": "crash",
   "issue": {
@@ -1248,7 +1248,7 @@
   "id": "batch-notified-without-dependency-order",
   "kind": "error",
   "title": "A saved batch is announced to listeners at once, so a fact can be announced before its predecessor",
-  "say": "A replica saves a project and its deletion in one batch. The batch arrives with the project first, because a fact is always listed after its predecessors. jinaga.js starts the notification for every fact in the batch at the same moment, so the deletion's listeners can run before the project's. The observer buffers rows whose parent has not arrived and replays them later, which hides the problem but never evicts the buffer.",
+  "say": "A replica saves a project and its deletion in one batch. The batch arrives with the project first, because a fact is always listed after its predecessors. jinaga.js starts the notification for every fact in the batch at the same moment, so the deletion's listeners can run before the project's. The observer buffers rows whose parent has not arrived and replays them later, which hides the problem but never evicts what it buffers.",
   "spec": {
    "label": "Batch saved together",
    "lines": [
@@ -1325,7 +1325,7 @@
   "id": "row-stream-removes-a-row-that-stays",
   "kind": "error",
   "title": "The stream of result rows withdraws an account that still has a current mirror",
-  "say": "A list shows accounts with at least one mirror that has not been retired. An account has two mirrors and one of them is retired. The account stays in the list. The jinaga.js inverse for a retirement says \"remove the account\", and the stream of result rows passed that on without asking whether the account is still in the result, so a consumer was told to drop a row its own store still returns.",
+  "say": "A list shows accounts with at least one mirror that has not been retired. An account has two mirrors and one of them is retired. The account stays in the list. The jinaga.js inverse for a retirement says \"remove the account\", and the stream of result rows passed that on without asking whether the account is still in the result, so a consumer was told to drop a row that its own store still returns.",
   "spec": {
    "label": "Accounts with a current mirror",
    "lines": [
@@ -1579,7 +1579,7 @@
      "} => u1"
     ]
    ],
-   "why": "On the new graph the only mirror is retired, so the kept condition is false and the removal is never reported."
+   "why": "On the new graph the only mirror is retired, so the condition that the notification still requires is false, and the removal is never reported."
   },
   "pass": {
    "tag": "Proven definition",
@@ -1861,7 +1861,7 @@
   "id": "repeated-label-compares-rate-to-rehired",
   "kind": "error",
   "title": "A label reused by a child specification makes the SQL builder compare a rate to a rehire",
-  "say": "A restaurant lists servers who are not terminated unless rehired, with each server's current rates. The rehire and the rate both use the label sr. jinaga.js joined them into one feed that declares sr twice, and jinaga-server took the second sr for the first's fact, so building the SQL threw \"Type mismatch: Rate is compared to Rehired\". A replica subscribed through jinaga-server got no rates for a rehired server.",
+  "say": "A restaurant lists servers who are not terminated unless rehired, with each server's current rates. The rehire and the rate both use the label sr. jinaga.js joined them into one feed that declares sr twice, and jinaga-server resolved the second sr to the first sr's fact, so building the SQL threw \"Type mismatch: Rate is compared to Rehired\". A replica subscribed through jinaga-server got no rates for a rehired server.",
   "spec": {
    "label": "Servers with current rates",
    "lines": [
@@ -1977,7 +1977,7 @@
      "bad"
     ]
    ],
-   "why": "jinaga-server takes the second sr for the first's fact when building the SQL."
+   "why": "jinaga-server resolves the second sr to the first sr's fact when building the SQL."
   },
   "pass": {
    "tag": "Proven definition",

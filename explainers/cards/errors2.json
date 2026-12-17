@@ -46,7 +46,7 @@
   "fine": {
    "vector": "well-formed/child-redeclares-a-given",
    "theorem": "isWellFormedDeep_iff, feeds_cover, feeds_defer",
-   "note": "Behaviour before the fix is quoted from the issue, since the checkout is past the fix. On the current checkout, wellFormedErrors on the vector's object answers The name 'p1' has already been used, run with the conformance probe's wellformed script logic. The feed theorems assume every descendant specification is valid."
+   "note": "Behavior before the fix is quoted from the issue, since the checkout is past the fix. On the current checkout, wellFormedErrors, run on the vector's object with the conformance probe's well-formedness logic, answers \"The name 'p1' has already been used\". The feed theorems assume every descendant specification is valid."
   },
   "provenance": {
    "frames": "none"
@@ -184,7 +184,7 @@
   "fine": {
    "vector": null,
    "theorem": "WellFormed, isWellFormed_iff",
-   "note": "The refusal message is quoted from the issue, since the checkout is past the fix (#453). On the current checkout parseSpecification accepts the text and describeSpecification prints it unchanged, which was run on the current checkout. The proven validity definition never required the condition to join its unknown."
+   "note": "The refusal message is quoted from the issue, since the checkout is past the fix (#453). Run on the current checkout, parseSpecification accepts the text and describeSpecification prints it unchanged. The proven validity definition never required the condition to join its unknown."
   },
   "provenance": {
    "frames": "none"
@@ -320,7 +320,7 @@
   "fine": {
    "vector": null,
    "theorem": "isConnectedDeep, Connected.lean",
-   "note": "Behaviour before the fix is quoted from the issue, since the checkout is past #442. The current parser, run for this card, throws DisconnectedSpecificationError on this text and accepts the child-specification writing. The port's isConnectedDeep on the object answers false."
+   "note": "Behavior before the fix is quoted from the issue, since the checkout is past #442. The current parser, run for this card, throws DisconnectedSpecificationError on this text and accepts the child-specification writing. The port's isConnectedDeep on the object answers false."
   },
   "provenance": {
    "frames": "none"
@@ -454,7 +454,7 @@
   "fine": {
    "vector": null,
    "theorem": "Describe.lean sorts by String.le (code point)",
-   "note": "Both orders were computed in Node: localeCompare gives alpha username userName Zone, a character-code comparison gives Zone alpha userName username, and the current jinaga.js prints the second. The earlier printer's behaviour is quoted from the issue. Locale order can differ between hosts."
+   "note": "Both orders were computed in Node: localeCompare gives alpha username userName Zone, a character-code comparison gives Zone alpha userName username, and the current jinaga.js prints the second. The earlier printer's behavior is quoted from the issue. Locale order can differ between hosts."
   },
   "provenance": {
    "frames": "none"
@@ -490,7 +490,7 @@
      "hl"
     ]
    ],
-   "diff": "Character-code order, which jinaga.net and the spec's printer use and which jinaga.js prints now."
+   "diff": "Character-code order, which Jinaga.NET and the spec's printer use and which jinaga.js prints now."
   },
   "short": "One specification gets two hashes"
  },
@@ -752,7 +752,7 @@
   "fine": {
    "vector": "inverse/unused-given",
    "theorem": "usedGivens, invertSpecification (Inverse.lean), candidates_complete",
-   "note": "The inverse vector runner was run against jinaga.js, which reports that inverting threw: The labels with types [A] are not connected to the rest of the graph. The inverse shown on the right is the vector's expected inverse."
+   "note": "The inverse vector runner was run against jinaga.js, which reports that inverting threw \"The labels with types [A] are not connected to the rest of the graph\". The inverse shown on the right is the vector's expected inverse."
   },
   "provenance": {
    "frames": "none"
@@ -994,7 +994,7 @@
     ]
    },
    {
-    "cap": "<b>Delete 2</b> arrives. Both lanes send the event and the delete, which are what lets a client see the exclusion.",
+    "cap": "<b>Delete 2</b> arrives. Both lanes send the event and the delete, which let a client see the exclusion.",
     "shows": [],
     "lanes": [
      {
@@ -1028,7 +1028,7 @@
     ]
    },
    {
-    "cap": "<b>Restore 3</b> arrives and undoes the delete. The proven feeds keep the event and the delete. jinaga.js sends neither.",
+    "cap": "<b>Restore 3</b> arrives and undoes the delete. The proven feeds still send the event and the delete. jinaga.js sends neither.",
     "shows": [],
     "lanes": [
      {
@@ -1385,8 +1385,8 @@
  {
   "id": "error-swapped-givens-reader",
   "kind": "error",
-  "title": "A reader the rule does not name is admitted because jinaga.js also tries two same-type givens swapped",
-  "say": "Documents have a primary and a secondary group, and the rule shares each document with the primary group's owner. Alice owns the primary group and Mallory owns the secondary one. Mallory asks for the document with the groups in the right order. jinaga.js also tries the groups swapped, finds Mallory as the owner of the swapped primary, and admits him.",
+  "title": "A reader that the rule does not name is admitted because jinaga.js also tries two same-type givens swapped",
+  "say": "Documents have a primary and a secondary group, and the rule shares each document with the primary group's owner. Alice owns the primary group and Mallory owns the secondary one. Mallory asks for the document with the groups in the right order. jinaga.js also tries the groups swapped, finds Mallory as the owner of the swapped primary, and admits Mallory.",
   "spec": {
    "label": "Shared with the owner of the primary group",
    "lines": [
@@ -1528,7 +1528,7 @@
     ]
    },
    {
-    "cap": "<b>Document 15</b> arrives, primary group 4, secondary group 5. The rule shares it with Alice only. The proven lane refuses Mallory. jinaga.js admits him and sends the document.",
+    "cap": "<b>Document 15</b> arrives, primary group 4, secondary group 5. The rule shares it with Alice only. The proven lane refuses Mallory. jinaga.js admits Mallory and sends the document.",
     "shows": [],
     "lanes": [
      {
@@ -1727,7 +1727,7 @@
   ],
   "steps": [
    {
-    "cap": "<b>Alice</b> (user 100) owns group 4. She asks for the documents in the group's archives, without the equality, a query the rule does not cover.",
+    "cap": "<b>Alice</b> (user 100) owns group 4. She asks for the documents in the group's archives, without the equality, a query that the rule does not cover.",
     "shows": [],
     "lanes": [
      {

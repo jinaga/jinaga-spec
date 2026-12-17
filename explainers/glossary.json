@@ -45,7 +45,7 @@
   "id": "chain",
   "term": "chain",
   "re": "chains?",
-  "def": "A read in which each match joins the one before it by one path, and each match has at most one existential condition."
+  "def": "A read in which each match joins the one before it by one path, and each match has at most one positive or negative condition."
  },
  {
   "id": "polar-chain",

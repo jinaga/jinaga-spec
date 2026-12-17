@@ -2,7 +2,7 @@
  {
   "id": "split-keeps-the-rules-meaning",
   "kind": "property",
-  "title": "Splitting a rule into an in-memory head and a store tail returns the rule's own result.",
+  "title": "Splitting a rule into an in-memory head and a store tail returns the rule's own result",
   "say": "An employee works in an office, and the rule asks for that office's presidents. The head finds the office from the employee, which can be done in memory. The tail then asks the store for presidents of that office, one office at a time. Presidents arrive one by one, and at every step the head and tail together return the same presidents as the whole rule.",
   "spec": {
    "lines": [
@@ -207,7 +207,7 @@
     ]
    },
    {
-    "cap": "<b>A president of the second office arrives.</b> The tail is only asked about the office the head bound, so it is not found. The whole rule does not return it either.",
+    "cap": "<b>A president of the second office arrives.</b> The tail is asked only about the office that the head bound, so it does not find this president. The whole rule does not return it either.",
     "shows": [
      "President 3"
     ],
@@ -325,8 +325,8 @@
  {
   "id": "streams-stay-exact",
   "kind": "property",
-  "title": "A stream that adds and removes rows as facts arrive always holds exactly the rows a fresh read would return.",
-  "say": "A company lists the accounts of an owner that are not frozen, where a freeze lifted by an unfreeze no longer counts. Facts arrive one at a time. After each one, the stream re-checks the rows the new fact might change and reports an add or a remove. Whenever a reader looks, the stream holds the same rows as a read of the whole graph.",
+  "title": "A stream that adds and removes rows as facts arrive always holds exactly the rows that a fresh read would return",
+  "say": "A company lists an owner's accounts that are not frozen, where a freeze lifted by an unfreeze no longer counts. Facts arrive one at a time. After each one, the stream re-checks the rows that the new fact might change and reports an add or a remove. Whenever a reader looks, the stream holds the same rows as a read of the whole graph.",
   "spec": {
    "lines": [
     [
@@ -558,8 +558,8 @@
  {
   "id": "feeds-cover-the-read",
   "kind": "property",
-  "title": "A replica that holds only what the feeds deliver reads the same results as the replicator, nested reads included.",
-  "say": "A tenant has events, each event has names, and each name has notes that have not been retracted. The query returns the events and, nested inside, their names and each name's live notes. Facts arrive one at a time. At every step the replica holds what the feeds delivered, plus the facts those depend on, and reading there returns the same nested result as reading the replicator.",
+  "title": "A replica that holds only what the feeds deliver reads the same results as the replicator, nested reads included",
+  "say": "A tenant has events, each event has names, and each name has notes that have not been retracted. The query returns the events and, nested inside, their names and each name's live notes. Facts arrive one at a time. At every step the replica holds what the feeds delivered, plus the facts those depend on, and reading those facts returns the same nested result as reading the replicator.",
   "spec": {
    "lines": [
     [
@@ -808,7 +808,7 @@
     ]
    },
    {
-    "cap": "<b>Note 3 on that name arrives.</b> It is delivered. The notes are a child of the child, and the replica reads it.",
+    "cap": "<b>Note 3 on that name arrives.</b> It is delivered. The notes are a child of the child, and the replica reads the note.",
     "shows": [
      "Event 1",
      "Name 2",
@@ -1127,8 +1127,8 @@
  {
   "id": "monotone-cover",
   "kind": "property",
-  "title": "Facts delivered on any earlier graph, together with those delivered now, still cover the current read.",
-  "say": "A group has documents, and the query pairs a first document that is not deleted with a second document that is not archived and not linked from the first. A link is delivered while it might remove a pair, and once the first document is deleted the feeds stop delivering it. A replica keeps what it has already saved, so what it holds is everything delivered so far, and reading that returns the replicator's rows at every step. This is why a replica converges while facts arrive.",
+  "title": "Facts delivered on any earlier graph, together with those delivered now, still cover the current read",
+  "say": "A group has documents, and the query pairs a first document that is not deleted with a second document that is not archived and not linked from the first. A link is delivered while it might remove a pair, and once the first document is deleted the feeds stop delivering the link. A replica keeps what it has already saved, so what it holds is everything delivered so far, and reading that returns the replicator's rows at every step. This is why a replica converges while facts arrive.",
   "spec": {
    "lines": [
     [
@@ -1470,8 +1470,8 @@
  {
   "id": "paging-converges",
   "kind": "property",
-  "title": "A set of facts that is new to a feed is always ahead of the replica's bookmark, so paging by bookmark never skips one.",
-  "say": "A replica pages each feed by a bookmark: it asks for the sets of facts after the bookmark, saves them, and moves the bookmark to the last set it received. A set's position is its fact ids, largest first. A set that appears after a new fact arrives contains that fact, whose id is larger than every earlier id, so its position is larger than every earlier position and lies beyond the bookmark. Facts arrive below, and each new set is shown beyond its feed's bookmark.",
+  "title": "A set of facts that is new to a feed is always ahead of the replica's bookmark, so paging by bookmark never skips one",
+  "say": "A replica pages each feed by a bookmark: it asks for the sets of facts after the bookmark, saves them, and moves the bookmark to the last set it received. A set's position is its fact ids, largest first. A set that appears after a new fact arrives contains that fact, whose id is larger than every earlier id, so its position is larger than every earlier position and lies beyond the bookmark. In the graph below, facts arrive one at a time, and each new set is shown beyond its feed's bookmark.",
   "spec": {
    "lines": [
     [
@@ -1680,7 +1680,7 @@
     "shows": [
      "Event 1"
     ],
-    "cap": "<b>Event 1 arrives.</b> New set at position [1] is beyond bookmark none. The replica pages it and moves that feed's bookmark forward."
+    "cap": "<b>Event 1 arrives.</b> New set at position [1], in a feed with no bookmark yet. The replica pages it and moves that feed's bookmark forward."
    },
    {
     "lanes": [
@@ -1717,7 +1717,7 @@
      "Event 1",
      "Name 2"
     ],
-    "cap": "<b>Name 2 arrives.</b> New set at position [2,1] is beyond bookmark none. The replica pages it and moves that feed's bookmark forward."
+    "cap": "<b>Name 2 arrives.</b> New set at position [2,1], in a feed with no bookmark yet. The replica pages it and moves that feed's bookmark forward."
    },
    {
     "lanes": [
@@ -1763,7 +1763,7 @@
      "Name 2",
      "Note 3"
     ],
-    "cap": "<b>Note 3 arrives.</b> New set at position [3,2,1] is beyond bookmark none. The replica pages it and moves that feed's bookmark forward."
+    "cap": "<b>Note 3 arrives.</b> New set at position [3,2,1], in a feed with no bookmark yet. The replica pages it and moves that feed's bookmark forward."
    },
    {
     "lanes": [
@@ -1880,7 +1880,7 @@
      "Name 2",
      "Note 3"
     ],
-    "cap": "<b>Retract 5 arrives, which removes one set of facts and adds another.</b> New set at position [5,4,2,1] is beyond bookmark none. The replica pages it and moves that feed's bookmark forward."
+    "cap": "<b>Retract 5 arrives, which removes one set of facts and adds another.</b> New set at position [5,4,2,1], in a feed with no bookmark yet. The replica pages it and moves that feed's bookmark forward."
    },
    {
     "lanes": [
@@ -2039,7 +2039,7 @@
  {
   "id": "excluded-entities-deferred",
   "kind": "property",
-  "title": "A deleted document's comments are not sent to a new client.",
+  "title": "A deleted document's comments are not sent to a new client",
   "say": "The query shows a group's visible comments on documents that are not deleted. Facts arrive one at a time. At each step, a client that subscribes right then receives exactly the green facts. A comment on a deleted document stays on the server.",
   "spec": {
    "lines": [

@@ -48,7 +48,13 @@ caveat.
   names the hypothesis it needs.
 - No em dashes.
 
-`validate.mjs` checks the data shape and the em-dash rule.
+- Restore "that" in a relative clause whose subject is a quantifier or a noun
+  phrase: "a label that nothing declares", "a check that a specification must
+  pass".
+
+`validate.mjs` checks the data shape and the em-dash rule, and warns on the
+relative clauses above. A warning is a prompt to reread: if the sentence parses
+one way, add the phrase to `reviewed` in `validate.mjs`.
 
 ## Facts that move
 

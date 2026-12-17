@@ -1038,7 +1038,7 @@
   "fine": {
    "vector": "feed-stream/membership-removed",
    "theorem": "Rule.grantShares_read, Replicator.feed_of_bound",
-   "note": "The answers (200, 403, 200) are the vector's expected answers; the reference port's stream runner reproduces all twelve feed-stream vectors. Facts of other users and groups in the vector were left out of the picture. The theorems prove the feed is never answered 400 and that the rule's feeds cover it; the 403 and 200 come from the rule's user query, shown by this vector rather than proved here."
+   "note": "The answers (200, 403, 200) are the vector's expected answers; the reference port's stream runner reproduces all twelve feed-stream vectors. Facts of other users and groups in the vector were left out of the picture. The theorems prove that the feed is never answered 400 and that the rule's feeds cover it; the 403 and 200 come from the rule's user query, shown by this vector rather than proved here."
   },
   "provenance": {
    "frames": "computed"
@@ -1100,7 +1100,7 @@
    ]
   ],
   "lanes": [
-   "Eve's feed stream"
+   "The user's feed stream"
   ],
   "steps": [
    {
@@ -1190,7 +1190,7 @@
     ]
    },
    {
-    "cap": "<b>The membership is removed.</b> The rule no longer names the user. The stream wakes and the answer is 403: the endpoint refuses, it does not report a bad request.",
+    "cap": "<b>The membership is removed.</b> The rule no longer names the user. The stream wakes and the answer is 403: the endpoint refuses the user and does not report a bad request.",
     "shows": [],
     "lanes": [
      {
@@ -1633,8 +1633,8 @@
  {
   "id": "tier-feeds-joined-and-cover",
   "kind": "property",
-  "title": "Each feed joins its excluding fact to its document, and a replica holding the feeds reads the read's rows, in either writing",
-  "say": "A read asks for a group's documents unless archived and unless deleted. Cut as written, each feed joins its excluding fact to the document it excludes, so none pairs every document with every deletion. The conditions can be written before the group path or after it. In both writings the feeds send the same facts at each step, and a client holding only those facts reads the rows the server reads.",
+  "title": "Each feed joins its excluding fact to its document, and a replica holding the feeds reads the replicator's rows, in either writing",
+  "say": "A read asks for a group's documents unless archived and unless deleted. Cut as written, each feed joins its excluding fact to the document it excludes, so none pairs every document with every deletion. The conditions can be written before the group path or after it. In both writings the feeds send the same facts at each step, and a client holding only those facts reads the same rows as the server.",
   "spec": {
    "label": "Documents unless archived and unless deleted",
    "lines": [
