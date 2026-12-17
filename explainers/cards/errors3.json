@@ -1091,7 +1091,7 @@
   "id": "error-disconnected-spec-reaches-sql",
   "kind": "error",
   "experience": "badspec",
-  "title": "jinaga-server answers a specification whose two chains nothing joins by pairing every row of one with every row of the other",
+  "title": "jinaga-server answers a specification whose two chains are not joined by pairing every row of one with every row of the other",
   "say": "A specification has two givens, and a chain of facts hangs from each, with nothing joining the chains. The read endpoints passed it to SQL, which cross-joined the givens and returned every pairing of the two chains. The proven definition refuses it before it runs. jinaga-server now refuses it in the parser with a 400, by raising its jinaga dependency to the release that detects a disconnected specification.",
   "spec": {
    "label": "Two chains, nothing joins them",

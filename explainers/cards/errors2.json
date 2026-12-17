@@ -275,7 +275,7 @@
  {
   "id": "error-parser-accepts-disconnected",
   "kind": "error",
-  "title": "The parser accepted a specification whose two chains nothing joins, so a store would build every pairing",
+  "title": "The parser accepted a specification whose two chains are not joined, so a store would build every pairing",
   "say": "The query asks for every employee of one office and every employee of another, with nothing relating the two lists. Run as written, the store pairs each employee of the first office with each of the second. A replica that parsed this text from outside handed it straight to its store. The independent parts belong in child specifications.",
   "spec": {
    "label": "Two chains, no join",
@@ -791,7 +791,7 @@
      "bad"
     ]
    ],
-   "why": "The unused given p2 becomes a match nothing connects, and the tree-pruning step throws instead of returning an inverse."
+   "why": "The unused given p2 becomes a match that nothing connects, and the tree-pruning step throws instead of returning an inverse."
   },
   "pass": {
    "tag": "Proven definition",

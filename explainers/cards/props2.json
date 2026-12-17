@@ -766,7 +766,7 @@
   "fine": {
    "vector": "feeds/repeated-negative-condition",
    "theorem": "grantFeeds_canonical, grantFeeds_nodup",
-   "note": "Computed by running the reference port on both writings (the vector's text and its rewritten text): each gives two feeds with equal identities (a hash of the feed, computed with stand-in start facts) and equal delivered facts at every step. The theorems prove each feed is canonical and uses each label once; that the two writings give equal identities is checked here and by the vector, not stated by these theorems."
+   "note": "Computed by running the reference port on both writings (the vector's text and its rewritten text): each gives two feeds with equal identities (a hash of the feed, computed with stand-in start facts) and equal delivered facts at every step. The theorems prove that each feed is canonical and uses each label once; that the two writings give equal identities is checked here and by the vector, not stated by these theorems."
   },
   "provenance": {
    "frames": "computed"
@@ -2035,7 +2035,7 @@
   "fine": {
    "vector": "cascade/group-sum-count",
    "theorem": "ops_order_independent, tiers_order_independent (Proofs/Cascade)",
-   "note": "The two orders are the vector's first and second. The outputs at each step were derived by hand from the operations (sum and count of the rows each category holds), not by running the pipeline library, and the final output matches the vector's expected output. The theorem applies to operation lists that each leave the input holding the same rows."
+   "note": "The two orders are the vector's first and second. The outputs at each step were derived by hand from the operations (sum and count of the rows that each category holds), not by running the pipeline library, and the final output matches the vector's expected output. The theorem applies to operation lists that each leave the input holding the same rows."
   },
   "provenance": {
    "frames": "derived"
