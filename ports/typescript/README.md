@@ -62,18 +62,29 @@ builds (`counter`), and the runner holds the count to each vector's
 `built`. It renames a specification
 that repeats a label first (`distinct-labels.ts`, `withDistinctLabels`), and
 refuses one whose renaming `well-formed.ts`'s `isConnectedDeep` refuses, and `npm run vectors` holds
-that check to each well-formedness vector's `expected.connected`. Against jinaga.js's own
-`buildFeeds`, a replica of its feeds must read the vector's results, except on
-the vectors the runner names in `jinagaMisses`, of which there are none now. A
-`buildFeeds` that throws covers nothing. Its feeds
-differ from the vector's, so the other two are reported.
+that check to each well-formedness vector's `expected.connected`.
+
+Without `PORT`, the runner holds jinaga.js's own `buildFeeds` to the feeds
+production serves, not to the feeds cut as written: each vector's
+`grantFeeds` (`Specification.feeds` of the
+feed form). Its feeds must equal `grantFeeds`, structurally and in order; a
+replica holding what they deliver must read the vector's results; and,
+givens aside, they must send exactly the facts `grantFeeds` sends
+(`grantSends`). All three must pass on every vector. Where a feed of
+`grantFeeds` is not joined (`isJoined`, `well-formed.ts`), production
+refuses the specification, as its feed would be a product; jinaga.js must
+refuse it too, and the runner reports it as expected
+(`own-paths-team-alerts`). The runner decides this from `isJoined`, not from
+a list of names. A `buildFeeds` that throws on any other vector covers
+nothing, and fails.
 
 `feed-builder.ts` also cuts excluding feeds at what each condition depends on
 (`dependentFeedsOf`, jinaga-spec#156): the runner holds it to each vector's
 `dependentFeeds`, and the two orders of a `reordered` vector to
-`reorderedSameKeys` and `reorderedSameKeysAsWritten`. jinaga.js cuts as
-written. The runner names the vectors on which that makes its two orders
-differ in feed keys (`jinagaCutsAsWritten`), and reports each as expected.
+`reorderedSameKeys` and `reorderedSameKeysAsWritten`. Against jinaga.js, the
+two orders of a `reordered` vector must give feeds of the same keys exactly
+when their `grantFeeds` do. The vectors carry no field for that, so the
+runner cuts both orders with `grant.ts`'s `grantFeedsOf`.
 Rules' feeds are cut as written (`writtenFeedsOf`).
 `ownFeedsOf` cuts each excluding feed at what its condition's own paths
 need (`ownFeeds`, jinaga-spec#165 T16, a candidate): the runner holds it to

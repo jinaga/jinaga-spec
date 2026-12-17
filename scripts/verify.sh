@@ -93,8 +93,9 @@ if [ -d "$jinaga/src/specification" ]; then
     cands="$(mktemp -d)/candidates-dump.json"
     (cd ../.. && lake exe check-inverse dump-candidates "$cands" 1 > /dev/null)
     npx tsx reference-diff.ts "$cands" | grep -E "specifications|FAIL"
-    # The feed vectors: the reference implementation must pass them; jinaga.js's
-    # buildFeeds is reported, and must miss a result only where the runner says.
+    # The feed vectors: the reference implementation must pass them, held to the
+    # feeds cut as written; jinaga.js's buildFeeds must pass them too, held to
+    # the feeds production serves (grantFeeds).
     JINAGA_JS="$jinaga" PORT=./feed-builder.ts npm run --silent feeds | grep -E "feed vectors|FAIL"
     JINAGA_JS="$jinaga" npm run --silent feeds | grep -E "feed vectors|FAIL|expected"
     JINAGA_JS="$jinaga" npm run --silent audit | tail -2

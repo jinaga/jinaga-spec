@@ -13,7 +13,7 @@ description: "Compare jinaga-spec's Lean definitions and TypeScript ports agains
 | What | Command |
 |---|---|
 | Split and well-formedness vectors vs jinaga.js | `JINAGA_JS=../../../jinaga.js npm run --silent vectors` |
-| Feed vectors vs jinaga.js `buildFeeds` (misses reported) | `JINAGA_JS=../../../jinaga.js npm run --silent feeds` |
+| Feed vectors vs jinaga.js `buildFeeds`, held to `grantFeeds` (must all pass) | `JINAGA_JS=../../../jinaga.js npm run --silent feeds` |
 | Feed vectors vs the port (must all pass) | `JINAGA_JS=../../../jinaga.js PORT=./feed-builder.ts npm run --silent feeds` |
 | Inverse vectors vs jinaga.js / the reference | `npm run --silent inverse`, `PORT=./inverse-candidates.ts npm run --silent inverse` |
 | Cascade vectors | `npm run --silent cascade` |

@@ -9,26 +9,33 @@
 //    replicator serves `GET /feeds/{hash}`), deliver the vector's facts. This
 //    shows that jinaga.js reads feeds as the reference semantics does. It must
 //    pass.
-// 2. The implementation under test, `buildFeeds` from jinaga.js's
-//    src/specification/feed-builder.ts, or from PORT:
+// 2. The implementation under test, `buildFeeds` from PORT, or from jinaga.js's
+//    src/specification/feed-builder.ts. With PORT it is held to the feeds cut
+//    as written (`feeds`):
 //    a. its feeds equal the vector's, structurally and in order, and
 //    b. a replica holding what its feeds deliver, with their predecessors,
 //       reads the vector's results, its child specifications' included at
 //       every depth (`feeds_cover`), and
 //    c. they deliver no fact the vector's feeds do not: a new client is not
 //       sent what the specification defers (`feeds_defer`).
-//    With PORT all must pass, and a port that exports `walk` and `counter`
-//    must build as many partial feeds as `built`, walking the specification
-//    renamed apart. Against jinaga.js, 2b must pass except on the
-//    vectors named in `jinagaMisses`, and 2a and 2c are reported.
+//    A port that exports `walk` and `counter` must also build as many partial
+//    feeds as `built`, walking the specification renamed apart.
+//    jinaga.js is held to the feeds production serves (`grantFeeds`,
+//    `Specification.feeds` of the feed form):
+//    a. its feeds equal `grantFeeds`, structurally and in order,
+//    b. a replica holding what they deliver reads the vector's results, as
+//       above, and
+//    c. they send exactly the facts `grantFeeds` sends (`grantSends`), besides
+//       the givens.
+//    All three must pass. Where a feed of `grantFeeds` is not joined
+//    (`isJoined`: a product, which production refuses to serve), jinaga.js
+//    must refuse the specification instead, and nothing else is checked.
 // 3. Cut at what each condition depends on (jinaga-spec#156): with PORT, its
 //    `dependentFeedsOf` makes the vector's `dependentFeeds`, and, for a vector
 //    with another order (`reordered`), the two orders' feeds have the same keys
 //    (`reorderedSameKeys`) cut that way and as written
-//    (`reorderedSameKeysAsWritten`). Against jinaga.js, whose `buildFeeds` cuts
-//    as written, the two orders' keys must agree with
-//    `reorderedSameKeysAsWritten`, and differ from `reorderedSameKeys` only on
-//    the vectors named in `jinagaCutsAsWritten`.
+//    (`reorderedSameKeysAsWritten`). Against jinaga.js, the two orders' feeds
+//    must have the same keys exactly when the two orders' `grantFeeds` do.
 //    With PORT, its `placedFeedsOf` also makes the vector's `placedFeeds`
 //    (option B: placed, then cut so), and, for a vector with its conditions
 //    written on other matches (`moved`), the two writings' feeds have the same
@@ -39,8 +46,9 @@
 //    placed form reaches is the vector's `reached`, each cut's feeds withhold
 //    and send as `withholds` and `withholdSends` say, and each cut of the
 //    placed form passes `withholdChecks` as the vector says. Against
-//    jinaga.js nothing about withholding is checked or reported: run
-//    scripts/measure-tiers/order.mts with WITHHOLD=1 for that.
+//    jinaga.js, withholding is checked only through 2a and 2c, its feeds and
+//    what they send held to `grantFeeds` and `grantSends`: run
+//    scripts/measure-tiers/order.mts with WITHHOLD=1 for more.
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -48,6 +56,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isHostedDeep, withDistinctLabels } from "./distinct-labels.ts";
 import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
 import { isReorderOf } from "./writings.ts";
+import { isJoined } from "./well-formed.ts";
 import { deliver as deliverFeed, reached, withholdChecks, withholdForm, withholdsOn } from "./withhold.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
 import { grantFeedsOf, grantFeedsOfForm, isGrantsBefore, isGrantsOutside, permitted, withholdPChecks, withholdsPOn } from "./grant.ts";
@@ -64,23 +73,6 @@ const strict = process.env.PORT !== undefined;
 const implementation = strict
     ? await import(pathToFileURL(resolve(process.env.PORT!)).href)
     : await load("src/specification/feed-builder.ts");
-
-/**
- * The vectors jinaga.js's `buildFeeds` is expected to miss a result on. None:
- * misses of the feeds themselves were fixed by jinaga/jinaga.js#429 and #432
- * (docs/findings.md), and the refusal of `random-2`, whose given `p2` no match
- * uses, by jinaga/jinaga.js#442 and #443.
- */
-const jinagaMisses = new Set<string>();
-
-/**
- * The vectors whose two orders jinaga.js's `buildFeeds` gives feeds of
- * different keys, where cut at what each condition depends on they have the
- * same (jinaga-spec#156; recorded in docs/findings.md, not filed): jinaga.js
- * cuts an excluding feed at the whole feed so far, as written
- * (src/specification/feeds.ts, `addExclusion` and `addConditions`).
- */
-const jinagaCutsAsWritten = new Set<string>(["archived-or-deleted", "deleted-and-archived-documents", "deleted-or-archived", "restoration-cut-from-its-condition", "tagged-documents", "tagged-documents-tag-first", "tagged-documents-typed"]);
 
 /** Whether two lists of feeds have the same keys (`Specification.feedKey`). */
 const sameKeys = (a: any[], b: any[]) => sameSet(a.map(f => feedKeyPairs(feedKey(f))), b.map(f => feedKeyPairs(feedKey(f))));
@@ -168,12 +160,17 @@ const readsExpected = (v: any, read: { rows: unknown[]; nested: string[] }) =>
     (v.expected.nestedResults === undefined || sameSet(read.nested, v.expected.nestedResults.map(nestedKey)));
 
 let failures = 0;
-let structural = 0, covered = 0, bounded = 0, total = 0;
+let structural = 0, covered = 0, bounded = 0, total = 0, refusedAsProduction = 0;
 const report: string[] = [];
 for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()) {
     const v = JSON.parse(readFileSync(join(vectorsDir, file), "utf8"));
     total++;
     const expectedFeeds = v.expected.feeds.map((f: any) => f.specification);
+    const grantFeeds = v.expected.grantFeeds.map((f: any) => f.specification);
+    // The feeds the implementation under test is held to, and whether
+    // production refuses the specification: a feed it would serve is a product.
+    const targetFeeds = strict ? expectedFeeds : grantFeeds;
+    const productionRefuses = !strict && !grantFeeds.every((f: any) => isJoined(f));
     const givenIds = new Set(Object.values(v.givens) as number[]);
 
     // 1. jinaga.js reads the vector's feeds as the reference semantics does.
@@ -190,7 +187,7 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     try { feeds = normalize(implementation.buildFeeds(structuredClone(v.specification))); }
     catch (e: any) { refused = e.message; }
     let same = true;
-    try { deepStrictEqual(feeds, normalize(expectedFeeds)); } catch { same = false; }
+    try { deepStrictEqual(feeds, normalize(targetFeeds)); } catch { same = false; }
     // The port's walk builds as many partial feeds as the vector says
     // (`built`): a walk that builds every one and then filters does not.
     if (strict) {
@@ -327,22 +324,35 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
             if (other !== undefined && isWritingOf(v.specification, other) !== writing) {
                 failures++; console.log(`FAIL ${v.name}: whether the other is a writing (isWritingOf) differs from the vector's`);
             }
-    } else if (!strict && v.expected.reordered !== undefined) {
+    } else if (productionRefuses) {
+        // Production refuses it, so jinaga.js must, and there is nothing else to compare.
+        if (refused === undefined) {
+            failures++; report.push(`FAIL ${v.name}: a feed production would serve is a product, but jinaga.js's buildFeeds accepts the specification`);
+        } else {
+            refusedAsProduction++;
+            report.push(`expected ${v.name}: jinaga.js refuses it, as production does (a feed of grantFeeds is not joined)`);
+        }
+        continue;
+    } else if (v.expected.reordered !== undefined) {
+        // The vectors carry no field for this: the runner cuts both orders as production does.
         const keysAgree = sameKeys(feeds, normalize(implementation.buildFeeds(structuredClone(v.expected.reordered))));
-        if (keysAgree !== v.expected.reorderedSameKeysAsWritten) {
-            failures++; report.push(`FAIL ${v.name}: jinaga.js's two orders ${keysAgree ? "agree" : "differ"} in feed keys, which the spec's cut as written does not`);
-        } else if (keysAgree !== v.expected.reorderedSameKeys) {
-            if (!jinagaCutsAsWritten.has(v.name)) failures++;
-            report.push(`${jinagaCutsAsWritten.has(v.name) ? "expected" : "FAIL"} ${v.name}: jinaga.js cuts as written, so its two orders differ in feed keys (jinaga-spec#156)`);
-        } else if (jinagaCutsAsWritten.has(v.name)) {
-            report.push(`${v.name}: jinaga.js's two orders now agree in feed keys; remove it from jinagaCutsAsWritten`);
+        const grantAgree = sameKeys(grantFeedsOf(structuredClone(v.specification)), grantFeedsOf(structuredClone(v.expected.reordered)));
+        if (keysAgree !== grantAgree) {
+            failures++; report.push(`FAIL ${v.name}: jinaga.js's two orders ${keysAgree ? "agree" : "differ"} in feed keys, and grantFeeds' ${grantAgree ? "agree" : "differ"}`);
         }
     }
     // Deferral: a new client is sent nothing the vector's feeds do not send.
+    // Against jinaga.js, it is sent exactly what grantFeeds sends.
     const sent = await deliver(v, feeds).catch(() => [] as number[]);
-    const extra = sent.filter(id => !givenIds.has(id) && !v.expected.delivered.includes(id));
+    const targetSends: number[] = strict ? v.expected.delivered : v.expected.grantSends;
+    const extra = sent.filter(id => !givenIds.has(id) && !targetSends.includes(id));
     if (extra.length === 0) bounded++;
     else if (strict) { failures++; console.log(`FAIL ${v.name}: sends ${JSON.stringify(extra)}, which the vector's feeds withhold`); }
+    else { failures++; report.push(`FAIL ${v.name}: jinaga.js's feeds send ${JSON.stringify(extra)}, which grantFeeds withholds`); }
+    if (!strict && refused === undefined) {
+        const missing = targetSends.filter(id => !givenIds.has(id) && !sent.includes(id));
+        if (missing.length > 0) { failures++; report.push(`FAIL ${v.name}: jinaga.js's feeds do not send ${JSON.stringify(missing)}, which grantFeeds sends`); }
+    }
     // A feed the store cannot read covers nothing.
     const results = refused !== undefined ? `buildFeeds threw: ${refused}`
         : await deliver(v, feeds).then(ids => readReplica(v, ids), (e: Error) => `an error: ${e.message}`);
@@ -351,13 +361,13 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     if (strict) {
         if (!same) { failures++; console.log(`FAIL ${v.name}: feeds differ from the vector's`); }
         if (!covers) { failures++; console.log(`FAIL ${v.name}: a replica reads ${JSON.stringify(results)}, expected ${JSON.stringify(v.expected.nestedResults ?? v.expected.results)}`); }
-    } else if (!covers) {
-        if (!jinagaMisses.has(v.name)) failures++;
-        report.push(`${jinagaMisses.has(v.name) ? "expected" : "FAIL"} ${v.name}: a replica of jinaga.js's feeds reads ${JSON.stringify(results)}, expected ${JSON.stringify(v.expected.nestedResults ?? v.expected.results)}`);
-    } else if (jinagaMisses.has(v.name)) {
-        report.push(`${v.name}: jinaga.js's feeds now cover it; remove it from jinagaMisses`);
+    } else {
+        if (!same && refused === undefined) { failures++; report.push(`FAIL ${v.name}: jinaga.js's feeds differ from grantFeeds`); }
+        if (!covers) { failures++; report.push(`FAIL ${v.name}: a replica of jinaga.js's feeds reads ${JSON.stringify(results)}, expected ${JSON.stringify(v.expected.nestedResults ?? v.expected.results)}`); }
     }
 }
 for (const line of report) console.log(line);
-console.log(`${total} feed vectors: ${structural} with the vector's feeds, ${covered} covered, ${bounded} sending no more than the vector's (${strict ? process.env.PORT : "jinaga.js"})`);
+console.log(strict
+    ? `${total} feed vectors: ${structural} with the vector's feeds, ${covered} covered, ${bounded} sending no more than the vector's (${process.env.PORT})`
+    : `${total} feed vectors: ${structural} with grantFeeds, ${covered} covered, ${bounded} sending no more than grantFeeds, ${refusedAsProduction} refused as production refuses (jinaga.js)`);
 process.exit(failures === 0 ? 0 : 1);
