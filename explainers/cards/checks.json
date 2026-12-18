@@ -3,7 +3,7 @@
   "id": "check-well-formed",
   "kind": "check",
   "story": "An employee's office, and a revocation that has to refer to something real.",
-  "title": "A condition that names a label nothing declares is refused when the specification is loaded.",
+  "title": "A condition that names an undeclared label is refused when the specification is loaded.",
   "say": "This query lists an employee's office unless it has been revoked. The revocation condition points at a label called nosuch, which no match declares, so it cannot mean any fact. The well-formedness check walks every label a condition names and refuses the specification before a feed is built from it. The vector keeps the original types (Employee, Office), which are not the running company domain.",
   "fail": {
    "tag": "Refused",
@@ -342,7 +342,7 @@
   "kind": "check",
   "story": "Messages in a topic that a reader has not read.",
   "title": "A read that joins a given inside a condition needs a wider tier than a plain chain.",
-  "say": "Each tier is a syntactic check a client can run, with a theorem about every read it accepts. The chain tier admits a read where each match joins the match before it and each condition names only the match it is written on, with at most one condition per match: 273 of the 362 specifications jinaga.js's tests build feeds for. The polar chain tier (278) admits one positive and one negative condition on a match. The gate chain tier admits a condition on a given, such as a group that is not frozen. The context chain tier (307) admits a first match that also joins a given or an enclosing unknown, so a condition may also name a given. Messages the user has not read name the user inside the condition, which only the context chain tier accepts. Messages nobody has read is the same read without the user and passes at the chain tier.",
+  "say": "Each tier is a syntactic check a client can run, with a theorem about every read it accepts. The chain tier admits a read where each match joins the match before it and each condition names only the match it is written on, with at most one condition per match: 273 of the 362 specifications that jinaga.js's tests build feeds for. The polar chain tier (278) admits one positive and one negative condition on a match. The gate chain tier admits a condition on a given, such as a group that is not frozen. The context chain tier (307) admits a first match that also joins a given or an enclosing unknown, so a condition may also name a given. Messages the user has not read name the user inside the condition, which only the context chain tier accepts. A read of the messages that nobody has read is the same read without the user, and it passes at the chain tier.",
   "fail": {
    "tag": "Needs the context chain tier",
    "lines": [
@@ -427,7 +427,7 @@
   "provenance": {
    "frames": "none"
   },
-  "short": "Condition naming a given: wider tier"
+  "short": "Condition naming a given needs a wider tier"
  },
  {
   "id": "check-bound-grant-before",
@@ -696,7 +696,7 @@
  {
   "id": "check-bound-feed",
   "kind": "check",
-  "story": "A user's memberships beside the documents each member has hidden or restored.",
+  "story": "A user's memberships beside the documents that each member has hidden or restored.",
   "title": "A read is accepted only if every feed cut from it passes the check the feeds endpoint makes.",
   "say": "This read passes every other check on its own: well formed, connected, every match has a path condition, and no grant is written after what it grants. One of its feeds does not. The feed that holds the membership with the document's hiding as a filter moves the hiding onto the document, and the membership, which joins the user, becomes a grant of the document written after it. The feeds endpoint would refuse that feed with 400, so the read is refused with 400 too, and an accepted read never has a feed the endpoint refuses. Putting the membership first and the hiding on the document avoids it.",
   "fail": {
