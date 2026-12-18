@@ -15,11 +15,11 @@ function linkify(html,used){
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=id=>document.getElementById(id);
 const code=lines=>(lines||[]).map(l=>{const t=Array.isArray(l)?l[0]:l,c=Array.isArray(l)?l[1]:'';return c?`<span class="${c}">${esc(t)}</span>`:esc(t)}).join('\n');
-const EXP={leak:['Sees data they should not','The library sends facts that the proven feeds withhold.'],
+const EXP={leak:['A user sees data they should not','The library sends facts that the proven feeds withhold.'],
 stale:['The screen is missing or wrong','A result never arrives, or a client holds rows that its own store rejects.'],
 crash:['The app errors','A valid specification throws instead of running.'],
 badspec:['A specification is wrongly accepted or refused','The library accepts a specification that the proofs refuse, or refuses one they accept.'],
-identity:['One meaning, two identities','Two writings of one read, or one writing on two machines, get different feeds or hashes.']};
+identity:['One meaning gets two identities','Two writings of one read, or one writing on two machines, get different feeds or hashes.']};
 const GROUPS=[['check','Checks','Each check is an executable function. A refused specification sits beside the smallest accepted one, with the differing line marked.'],
 ['property','Properties','Each property is stated in plain words and then stepped through, one arriving fact at a time. Green facts are sent to a client that subscribes at that step.'],
 ['error','Errors','Each error shows the proven feeds beside the library. A red fact is one the library sends and the proofs withhold. A dashed red fact is one the proofs send and the library omits.']];

@@ -3,8 +3,8 @@
   "id": "check-well-formed",
   "kind": "check",
   "story": "An employee's office, and a revocation that has to refer to something real.",
-  "title": "A condition that names an undeclared label is refused when the specification is loaded.",
-  "say": "This query lists an employee's office unless it has been revoked. The revocation condition points at a label called nosuch, which no match declares, so it cannot mean any fact. The well-formedness check walks every label a condition names and refuses the specification before a feed is built from it. The vector keeps the original types (Employee, Office), which are not the running company domain.",
+  "title": "A condition that names an undeclared label is refused when the specification is loaded",
+  "say": "This query lists an employee's office unless it has been revoked. The revocation condition points at a label called nosuch, which no match declares, so it cannot mean any fact. The well-formedness check walks every label that a condition names, and refuses the specification before a feed is built from it. The vector keeps the original types (Employee, Office), which are not the running company domain.",
   "fail": {
    "tag": "Refused",
    "lines": [
@@ -92,8 +92,8 @@
   "id": "check-distinct-labels",
   "kind": "check",
   "story": "An account with a freeze and a mirror, each named by a condition.",
-  "title": "A specification declares each label once, so a feed never confuses two matches that share a name.",
-  "say": "An account may have no freeze and, beside that, a mirror. Written with the same label y in both conditions, the specification is well formed, because neither y is in scope of the other. A feed that joins the mirror's match with the freeze's match would then see two different facts under one name. The check asks that each label is declared once, and when it is not, the second one is renamed before feeds are cut, as jinaga.js does for repeated labels (jinaga.js#387 and #426, the source of the neighbouring vectors).",
+  "title": "A specification declares each label once, so a feed never confuses two matches that share a name",
+  "say": "The read lists an account that has no freeze and has a mirror. Written with the same label y in both conditions, the specification is well formed, because neither y is in scope of the other. A feed that joins the mirror's match with the freeze's match would then see two different facts under one name. The check asks that each label is declared once, and when it is not, the second one is renamed before feeds are cut, as jinaga.js does for repeated labels (jinaga.js#387 and #426, the source of the neighboring vectors).",
   "fail": {
    "tag": "Name repeated",
    "lines": [
@@ -213,7 +213,7 @@
   "id": "check-connected",
   "kind": "check",
   "story": "A group's documents and the tags on them.",
-  "title": "A query whose matches are not joined to each other is refused, because it returns every pairing.",
+  "title": "A query whose matches are not joined to each other is refused, because it returns every pairing",
   "say": "The query below asks for a group's documents and the group's tags. Nothing connects a document to a tag except the group, so every document pairs with every tag. The server would compute and send all those pairs. This query is now refused when it is loaded, before it can run. The same refusal covers two chains joined only through a negative condition.",
   "fail": {
    "tag": "Refused",
@@ -268,7 +268,7 @@
      "}"
     ]
    ],
-   "why": "With n documents and T tags the query returns n x T rows, one per pairing, and most pairs mean nothing."
+   "why": "With D documents and T tags the query returns D x T rows, one per pairing, and most pairs mean nothing."
   },
   "pass": {
    "tag": "Accepted",
@@ -341,8 +341,8 @@
   "id": "check-tier",
   "kind": "check",
   "story": "Messages in a topic that a reader has not read.",
-  "title": "A read that joins a given inside a condition needs a wider tier than a plain chain.",
-  "say": "Each tier is a syntactic check a client can run, with a theorem about every read it accepts. The chain tier admits a read where each match joins the match before it and each condition names only the match it is written on, with at most one condition per match: 273 of the 362 specifications that jinaga.js's tests build feeds for. The polar chain tier (278) admits one positive and one negative condition on a match. The gate chain tier admits a condition on a given, such as a group that is not frozen. The context chain tier (307) admits a first match that also joins a given or an enclosing unknown, so a condition may also name a given. Messages the user has not read name the user inside the condition, which only the context chain tier accepts. A read of the messages that nobody has read is the same read without the user, and it passes at the chain tier.",
+  "title": "A read that joins a given inside a condition needs a wider tier than a plain chain",
+  "say": "Each tier is a syntactic check that a client can run, with a theorem about every read it accepts. The chain tier admits a read where each match joins the match before it and each condition names only the match it is written on, with at most one condition per match. It admits 273 of the 362 specifications that jinaga.js's tests build feeds for. The polar chain tier (278) admits one positive and one negative condition on a match. The gate chain tier admits a condition on a given, such as a group that is not frozen. The context chain tier (307) admits a first match that also joins a given or an enclosing unknown, so a condition may also name a given. A read of the messages that the user has not read names the user inside the condition, and the context chain tier is the first tier that accepts it. A read of the messages that nobody has read is the same read without the user, and it passes at the chain tier.",
   "fail": {
    "tag": "Needs the context chain tier",
    "lines": [
@@ -433,8 +433,8 @@
   "id": "check-bound-grant-before",
   "kind": "check",
   "story": "A group's live documents, shown to a member.",
-  "title": "A membership that grants access to a document must be written before the document.",
-  "say": "This read lists a group's documents that have not been deleted, given the user's membership of the group. The membership joins the user, which the document does not, so it grants access to the document, and the document has a negative condition. When the membership is written after the document, the walk that serves a replica has not reached the grant when it reaches the document, and the read is refused with 400 when a client presents it. Written membership first, the same read is accepted.",
+  "title": "A membership that grants access to a document must be written before the document",
+  "say": "This read lists a group's documents that have not been deleted, given the user's membership of the group. The membership joins the user, which the document does not, so it grants access to the document, and the document has a negative condition. When the membership is written after the document, the walk that serves a replica has not reached the grant when it reaches the document, and the read is refused with 400 when a client presents it. With the membership written first, the same read is accepted.",
   "fail": {
    "tag": "Refused",
    "lines": [
@@ -482,7 +482,7 @@
      "} => d"
     ]
    ],
-   "why": "The grant (membership) comes after the document it grants, so cut G cannot hold it in the document's states."
+   "why": "The grant (membership) comes after the document it grants, so cut G reaches the document before its grant."
   },
   "pass": {
    "tag": "Accepted",
@@ -546,7 +546,7 @@
   "id": "check-bound-grant-outside",
   "kind": "check",
   "story": "A group's documents, shown to a user who has been granted access.",
-  "title": "A grant may not be written as a positive condition on the thing it grants.",
+  "title": "A grant may not be written as a positive condition on the thing it grants",
   "say": "The user's access to a document can be revoked, and the document can be deleted. When the access is written inside the document as a positive condition, the deletion's feed and the access's own feed each hold the other as a guard. A replica would not converge. The read is refused with 400 when a client presents it. Writing the access as a match of its own, after the document it names, removes the cycle. The accepted writing joins one row per access, and is a different read in that sense.",
   "fail": {
    "tag": "Refused",
@@ -697,8 +697,8 @@
   "id": "check-bound-feed",
   "kind": "check",
   "story": "A user's memberships beside the documents that each member has hidden or restored.",
-  "title": "A read is accepted only if every feed cut from it passes the check the feeds endpoint makes.",
-  "say": "This read passes every other check on its own: well formed, connected, every match has a path condition, and no grant is written after what it grants. One of its feeds does not. The feed that holds the membership with the document's hiding as a filter moves the hiding onto the document, and the membership, which joins the user, becomes a grant of the document written after it. The feeds endpoint would refuse that feed with 400, so the read is refused with 400 too, and an accepted read never has a feed the endpoint refuses. Putting the membership first and the hiding on the document avoids it.",
+  "title": "A read is accepted only if every feed cut from it passes the check that the feeds endpoint makes",
+  "say": "This read passes every other check on its own: well formed, connected, every match has a path condition, and no grant is written after what it grants. One of its feeds does not. The feed that holds the membership with the document's hiding as a filter moves the hiding onto the document, and the membership, which joins the user, becomes a grant of the document written after it. The feeds endpoint would refuse that feed with 400, so the read is refused with 400 too, and an accepted read never has a feed that the endpoint refuses. Putting the membership first and the hiding on the document avoids it.",
   "fail": {
    "tag": "Refused",
    "lines": [

@@ -59,7 +59,7 @@
   "fine": {
    "vector": "content/rule-feed-not-joined",
    "theorem": "Rule.isConnectable, Rule.feeds (jinaga-spec#104)",
-   "note": "Reproduced on the jinaga.js checkout (df939e5) by calling its rule-combining function (DistributionRules.combine) on each writing; the vector's own text is the document-first one. The rule is the vector's rule with its type names kept. Recorded as jinaga.js#480; its state was not read from GitHub (the API was unavailable), and the behaviour is still present on main."
+   "note": "Reproduced on the jinaga.js checkout (df939e5) by calling its rule-combining function (DistributionRules.combine) on each writing; the vector's own text is the document-first one. The rule is the vector's rule with its type names kept. Recorded as jinaga.js#480; its state was not read from GitHub (the API was unavailable), and the behavior is still present on main."
   },
   "provenance": {
    "frames": "none"
@@ -108,7 +108,7 @@
   "kind": "error",
   "experience": "identity",
   "title": "jinaga.js builds three feeds for a document list whose deleted condition is written twice, where the proven definition builds two",
-  "say": "A group's undeleted documents mean the same whether the condition 'not deleted' is written once or twice. The proven definition collapses the repeat and gets two feeds either way. jinaga.js keeps the repeat and builds a third feed that crosses the two conditions. Because it decides a read by comparing the read's feeds with each rule's, a rule and the same rule with a condition repeated can end up sharing different reads.",
+  "say": "A read of a group's undeleted documents means the same whether the condition 'not deleted' is written once or twice. The proven definition collapses the repeat and gets two feeds either way. jinaga.js keeps the repeat and builds a third feed that crosses the two conditions. Because it decides a read by comparing the read's feeds with each rule's, a rule and the same rule with a condition repeated can end up sharing different reads.",
   "spec": {
    "label": "The condition written twice",
    "lines": [
@@ -140,7 +140,7 @@
   "fine": {
    "vector": "established/repeated-condition-rule",
    "theorem": "Specification.feedForm (collapse before cutting), jinaga-spec#143",
-   "note": "Reproduced by running jinaga.js's feed builder (df939e5) on both writings. The written-once text is the vector's undeletedDocuments; the twice text is its undeletedTwice. Recorded as jinaga.js#484; its state was not read from GitHub, and the behaviour is still present on main."
+   "note": "Reproduced by running jinaga.js's feed builder (df939e5) on both writings. The written-once text is the vector's undeletedDocuments; the twice text is its undeletedTwice. Recorded as jinaga.js#484; its state was not read from GitHub, and the behavior is still present on main."
   },
   "provenance": {
    "frames": "none"
@@ -378,7 +378,7 @@
     ]
    },
    {
-    "cap": "<b>The user is given access to the document.</b> Both send the document and its access: the read now returns the document.",
+    "cap": "<b>The user is given access to the document.</b> Both lanes send the document and its access: the read now returns the document.",
     "shows": [
      "Document 2"
     ],
@@ -422,7 +422,7 @@
     ]
    },
    {
-    "cap": "<b>The access is revoked.</b> The read returns nothing. Both lanes send the revocation, so a new subscriber holds the document and its access, which the revoked user can read.",
+    "cap": "<b>The access is revoked.</b> The read returns nothing. Both lanes send the document, its access and the revocation, so a new subscriber holds the document and its access, and the revoked user can read them.",
     "shows": [],
     "lanes": [
      {
@@ -632,7 +632,7 @@
   "kind": "error",
   "experience": "leak",
   "title": "jinaga.js sends a closed group's items, because its feeds ignore the condition written on the given",
-  "say": "A group's items are read given that the group is not closed. The group is closed, so the read has no result and its items stay on the server. The proven definition moves the condition from the given onto a new first match that the later matches name, so the closure guards every feed. jinaga.js has its own version of that move, which leaves the later matches naming the given (the form the spec had before it was fixed), and the feeds it builds from the specification as written carry no guard from the condition.",
+  "say": "A group's items are read given that the group is not closed. The group is closed, so the read has no result and its items stay on the server. The proven definition moves the condition from the given onto a new first match that the later matches name, so the closure guards every feed. jinaga.js has its own version of that move, which leaves the later matches naming the given (the form that the spec had before it was fixed), and the feeds it builds from the specification as written carry no guard from the condition.",
   "spec": {
    "label": "Given the group is not closed",
    "lines": [
@@ -933,7 +933,7 @@
     ]
    },
    {
-    "cap": "<b>Document 2 commits first.</b> Its save took fact_id 8 before the other save took 7, but committed earlier. The reader polls and receives it, and the reader's bookmark moves to 8.",
+    "cap": "<b>Document 2 commits first.</b> Its save took fact_id 8, after the other save took 7, but committed first. The reader polls and receives it, and the reader's bookmark moves to 8.",
     "shows": [
      "Document 2"
     ],

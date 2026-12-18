@@ -18,7 +18,7 @@ const gloss = JSON.parse(read('glossary.json'));
 const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jinaga checks, properties and errors by example</title>
-<meta name="description" content="Illustrated cards for each check a Jinaga specification must pass, each property proved about it, and each error found in jinaga.js and jinaga-server.">
+<meta name="description" content="Illustrated cards for each check that a Jinaga specification must pass, each property proved about it, and each error found in jinaga.js and jinaga-server.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>${read('engine.css')}</style></head><body>
 <nav class="top" id="top"></nav>
