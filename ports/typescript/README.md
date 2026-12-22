@@ -321,6 +321,20 @@ written; let a rule with a user query name an anonymous reader; refuse an
 anonymous subscriber 403; refuse a user 401; refuse an anonymous subscriber
 401 a feed no rule has) must each fail some vector. Needs no jinaga.js checkout.
 
+## Feed log vectors
+
+```
+npm run feed-log
+PORT=./my-feed-log.ts npm run feed-log
+```
+
+Runs each `vectors/feed-log/` interleaving against `feed-log.ts`, the port
+of `JinagaSpec/FeedLog.lean`, or against the `FeedLog` class that `PORT`
+exports: `step(event)` applies one event, and `pageOf(reader, limit)` answers
+what a read would return now. Every read's page and bookmark must equal the
+vector's, in order. The protocol's mutants run in Lean
+(`FeedLogMutants.lean`). Needs no jinaga.js checkout.
+
 ## Established feed vectors
 
 ```

@@ -189,12 +189,16 @@ theorem ReaderInv.grow {d d' : Db} {rd : Reader} (hd : Dense d) (hd' : Dense d')
   got y hy := let ⟨a, b⟩ := h.got y hy; ⟨hg.1.subset a, b⟩
   sorted := h.sorted
 
+/-- What a read reads: the reader's snapshot, or the log as committed. -/
+theorem ReaderInv.view {d : Db} {rd : Reader} (hd : Dense d) (h : ReaderInv d rd) :
+    Dense (rd.snap.getD d) ∧ Grows (rd.snap.getD d) d ∧ rd.bookmark ≤ (rd.snap.getD d).mark := by
+  cases hs : rd.snap with
+  | none => exact ⟨hd, Grows.refl d, h.le⟩
+  | some v => exact h.snap v hs
+
 theorem ReaderInv.read {d : Db} {rd : Reader} (hd : Dense d) (h : ReaderInv d rd) (limit : Nat) :
     ReaderInv d (rd.read d limit) := by
-  obtain ⟨hv, ⟨hp, hr⟩, hb⟩ : Dense (rd.snap.getD d) ∧ Grows (rd.snap.getD d) d ∧ rd.bookmark ≤ (rd.snap.getD d).mark := by
-    cases hs : rd.snap with
-    | none => exact ⟨hd, Grows.refl d, h.le⟩
-    | some v => exact h.snap v hs
+  obtain ⟨hv, ⟨hp, hr⟩, hb⟩ := h.view hd
   have q := page_spec hv hb limit
   refine ⟨Nat.le_trans q.le (hv.mark_le hd hp), (fun _ h => nomatch h), fun y hy hle => ?_, fun y hy => ?_, ?_⟩
   · simp only [Reader.read, Reader.page, List.mem_append]
@@ -372,14 +376,11 @@ theorem delivered {s : State} (h : Reach s) {x : Row} (hx : x ∈ s.db.rows) (r 
         by_cases hq : r = q
         · subst q
           simp only [↓reduceIte, Reads, beq_self_eq_true, Bool.true_and, decide_eq_true_eq]
-          have hr := hi.reader r
-          obtain ⟨hvd, ⟨hp, _⟩, hb, hxv⟩ : Dense ((s.readers r).snap.getD s.db) ∧
-              Grows ((s.readers r).snap.getD s.db) s.db ∧
-              (s.readers r).bookmark ≤ ((s.readers r).snap.getD s.db).mark ∧
-              x ∈ ((s.readers r).snap.getD s.db).rows := by
+          obtain ⟨hvd, -, hb⟩ := (hi.reader r).view hd
+          have hxv : x ∈ ((s.readers r).snap.getD s.db).rows := by
             cases hs : (s.readers r).snap with
-            | none => exact ⟨hd, Grows.refl _, hr.le, hx⟩
-            | some v => exact ⟨(hr.snap v hs).1, (hr.snap v hs).2.1, (hr.snap v hs).2.2, hv v hs⟩
+            | none => exact hx
+            | some v => exact hv v hs
           have q := page_spec hvd hb limit
           refine ⟨q.mono, fun hl => ?_, (fun _ h => nomatch h)⟩
           rcases q.progress hl with h | h

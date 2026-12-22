@@ -9030,6 +9030,170 @@ be guarded (`Specification.isGuardedRead`). Write-up: `docs/tiers.md`, T19b.
   `purge-in-negative` and the five `purge-guard-root-*`. It does not check that
   purge conditions are unchained. Not filed.
 
+## Feed log: the append in one transaction (jinaga-spec#158)
+
+jinaga-server's feed log (branch `claude/lucid-euler-834q9k` at `8fec256`,
+`src/postgres/feed-log.ts`, `src/feeds/feed-log/reservations.ts`) appends to
+a logged feed instance in #158's three transactions: reserve positions under
+the instance row's lock, insert the tuples without it, then resolve the
+reservation and move `W`. Its load test (`integration-test/load/RESULTS.md`,
+"fix 3") finds those three transactions, about 16 statements, the main write
+cost left, and proposes one transaction. `FeedLog.lean` states that protocol
+and `Proofs/FeedLog.lean` proves it safe. Established by proof, the vectors
+of `vectors/feed-log/` and the mutants of `FeedLogMutants.lean`.
+
+**The protocol.** One transaction per append, at read committed:
+
+```
+append(batches):                          -- one transaction
+  lock each instance row the batches name, in instance_id order,
+    SELECT … FOR UPDATE                   -- held until COMMIT or ROLLBACK
+  for each locked instance i:
+    fresh := its tuples with no positioned row in i's log, each once
+    insert fresh[k] at position W_i + 1 + k
+      ON CONFLICT (instance_id, hashes)   -- a tombstone: take the position,
+      DO UPDATE SET position = EXCLUDED.position WHERE position IS NULL
+    W_i := W_i + |fresh|
+  COMMIT                                  -- on any error: ROLLBACK
+```
+
+Readers do not change: one statement returns the rows with
+`bookmark < position ≤ W` not removed, and the next bookmark. Removal does not
+change: its own transaction, a tombstone when the row is not there yet. Every
+positioned insert holds the instance's lock, so `fresh` is exact; only a
+tombstone can meet the insert on the unique key, and it then takes the
+position and stays removed (`Db.push` with `removed`). With the server's
+`DO NOTHING` instead the position stays empty, which is safe but leaves a gap.
+
+**The counter is one, not two.** Every writer on this path keeps the
+positions `1 … W` with no gap, so `N = W + 1`, and nothing is ever pending to
+observers: a transaction's insert and its `W` commit together, and nothing
+another transaction sees is reserved. `FeedLog.lean` keeps only `W`
+(`Db.mark`). The pending reservations, their statuses, the fence and the
+`next_position` column are not needed once every writer takes this path.
+
+**What is proved.** Over every interleaving of writers (`begin`, `commit`,
+`abort`), removals and readers (`snap` then `read`), from the empty log:
+
+| requirement (#158 comment) | theorem | hypotheses |
+|---|---|---|
+| Unique, monotonic allocation; no hole from a rollback | `reach_dense`: positions are `1 … W` in commit order | reachable |
+| Watermark monotonicity | `run_mark_mono` | none |
+| No late publication | `no_late_publication`: a row of any later state at or below `W` is a row now | reachable |
+| Watermark safety and maximality | `committed_visible`: every committed row is at or below `W`, and `reach_dense`: `W` is the last position | reachable |
+| Read completeness | `reach_caught`: every row at or below a reader's bookmark was served to it, unless removed | reachable |
+| No row twice; a tuple once | `reach_got_sorted`, `reach_tup_nodup` | reachable |
+| Deletion stability | `remove_stable`, `page_not_removed` | none |
+| Rollback | `abort_restores` | none |
+| The fundamental theorem | `delivered`: a reader that reads `x.pos` times with a positive limit receives committed row `x`, unless removed | reachable; `x` committed; the reader's open snapshot, if any, holds `x` |
+| Equivalence to #158 | `merged_refines` | none |
+| Deadlock freedom | `ordered_no_cycle` | every transaction locks in one order |
+
+`delivered`'s bound is crude, one read per position, because the proof uses
+only that every read of at least one row moves the bookmark: a full page to its
+last position, a short one to `W`. Eventual publication needs no hypothesis
+on other writers: a row is at or below `W` from the commit that inserts it,
+so a writer that never finishes holds back no one's publication, only other
+appends to the same instance, which wait for its lock. Writer independence
+(#158's "a writer can complete without waiting for earlier writers") is given
+up on purpose: appends to one instance are serialized.
+
+**Refinement.** `merged_refines`: every interleaving of the merged protocol
+leaves the readers, their bookmarks and every page they were served, as some
+interleaving of #158's three transactions (`State158.step`) does, with
+nothing pending and `N = W + 1`. Each tuple the merged transaction inserts is
+#158's `reserve 1`, `insert`, `complete` run back to back
+(`push_refines`); the merged commit hides the states between them, which
+only removes observations. So what holds of #158's readers holds of the
+merged protocol's.
+
+**Rolling upgrade.** While three-transaction writers may still run, the merged
+writer must read `N` and the pending reservations under the lock, insert at
+`N, N + 1, …`, set `N`, and set `W := max(W, min(P) - 1 or N - 1)`, exactly
+#158's `resolve`. That transaction is #158's reserve, insert and complete run
+back to back under one lock and committed together, so it is a behavior of
+#158 by definition; `push_refines` is its case with nothing pending. After the
+upgrade, `W := W + |fresh|` is the same rule.
+
+**Mutants** (`FeedLogMutants.lean`; each is caught by the named vector, and
+`lake exe vectors` refuses a set that leaves one uncaught):
+
+| mutant | breaks | caught by |
+|---|---|---|
+| `unlockBeforeCommit`: the lock released once `W` is read (an advisory lock released early); the next writer reads the committed `W` | `reach_dense` (two rows at one position), `delivered` | `unlock-before-commit` |
+| `publishAtBegin`: `W` committed when positions are allocated | `no_late_publication`, `delivered` | `publish-at-begin` |
+| `sequence`: positions from a sequence, outside the lock, not rolled back; `W` moved to the committer's last position (jinaga-server#203's hole) | `no_late_publication`, `reach_dense` | `commit-order`, `abort-leaves-no-gap` |
+| `twoStatements`: a reader reads rows, then `W` in a later statement | `reach_caught` | `snapshot` |
+| `noDedup`: no unique key | `reach_tup_nodup` | `appended-twice` |
+| `noTombstone`: a removal marks only an inserted row | `remove_stable` | `remove-before-insert` |
+
+The lock must be held to commit: `unlockBeforeCommit` and `sequence` are the
+two ways of letting a later allocation commit first, and both fail.
+
+**Initialization.** The backfill (`initialize`, step 3) appends through the
+same `append`, so through the same lock. A tuple both the backfill and a
+writer append is appended once (`appended-twice`), and with the merged
+protocol, with no gap. The argument that one of the two appends it (step 1
+commits the instance row and its shape's count before the backfill snapshot;
+a save committing after the snapshot finds the shape) reads only the order of
+commits and statements, and does not change.
+
+**Several instances.** A save that appends to several instances locks their
+rows in `instance_id` order and holds them to commit. Readers read one
+instance per statement, so the per-instance argument applies to each
+instance unchanged (#158's comment, "feed non-atomicity"); the save's
+transaction makes its instances' appends commit together, which no reader can
+observe and no theorem needs. `ordered_no_cycle` gives deadlock freedom when
+every transaction that waits for an instance row or a tuple key holds only
+locks before it in one order (instance rows by `instance_id`, then tuple keys
+by `(instance_id, hashes)`).
+
+**Divergences in jinaga-server at `8fec256`** (confirmed by reading the
+code; nothing is filed):
+
+1. *The load test's reason for fix 3.* `RESULTS.md` says the reservation
+   transaction can go "since saves are already serialized by the save lock".
+   `afterSave` runs after the save commits (`postgres-store.ts`, the
+   `committed` callback), when the save's advisory lock is released, so log
+   appends are not serialized by it. The merged protocol is safe because of
+   the instance row's lock, held to commit, and it serializes appends to one
+   instance; its cost is contention on a hot instance, which the matrix's
+   `W = 16` cells should show.
+2. *Gaps.* The insert reserves `tuples.length` positions and inserts with
+   `ON CONFLICT (instance_id, hashes) DO NOTHING`, so a tuple already logged
+   (the backfill race) or already tombstoned leaves its position empty. Safe:
+   a resolved gap. `reach_dense` does not hold of the server; with the
+   protocol above it does.
+3. *Stranded reservations.* A crash between reserve and resolve leaves a
+   pending reservation that holds `W` until the instance is evicted (the
+   module's own "Limits"). With one transaction, a crash rolls back and
+   nothing is stranded; the reservation table, its fence and the abort path
+   go.
+4. *"Positions are never reused within a generation."* True of the three
+   transactions. With one, a rolled-back append's positions are taken by the
+   next, by design: they were above `W`, so no bookmark ever named them. The
+   invariant to document becomes "never reused once published".
+5. *Eviction's lock order.* `evictWhere` marks instances evicted with one
+   `UPDATE … WHERE instance_id = ANY(…)` (or `fact_types && …`), which locks
+   the rows in scan order, not `instance_id` order, while reserve and resolve
+   lock with `ORDER BY instance_id FOR UPDATE`. So `ordered_no_cycle`'s
+   hypothesis fails for an eviction of several instances against an append to
+   two of them, and Postgres can abort one of them as a deadlock. Not a safety
+   problem (a failed append evicts; a failed eviction is retried), but the
+   merged protocol holds the locks across the insert, so the window grows. A
+   `SELECT … ORDER BY instance_id FOR UPDATE` before the `UPDATE` closes it.
+
+Not divergent: `resolve` computes `max(W, min(P) - 1 or N - 1)` from the
+reservations of the instance's generation under the lock, as
+`Db158.resolve`; reads take `W` and the rows in one statement, or in one
+`REPEATABLE READ` transaction when mapping a fact-id bookmark; removal is its
+own transaction with a tombstone, as `remove` is.
+
+**Not modelled.** Eviction and generations (a log rebuilt is a new log, and a
+bookmark of an old generation restarts at 0); the fact-id bookmark crossing to
+a log (`resumePosition`); crash recovery beyond rollback; the save and
+`afterSave`'s inverses (which tuples an append carries).
+
 ## Where the proof effort went
 
 | file | what it proves |
@@ -9070,6 +9234,7 @@ be guarded (`Specification.isGuardedRead`). Write-up: `docs/tiers.md`, T19b.
 | `Proofs/Cascade/Pipeline.lean` | A five-step pipeline is correct and independent of arrival order, from the steps' theorems alone. |
 | `Proofs/Feeds.lean` | A feed has only path conditions, so a tuple new to a feed binds a new fact. |
 | `Proofs/Cursor.lean` | Paging by bookmark keeps a replica caught up from the first page to an empty one while the graph grows. |
+| `Proofs/FeedLog.lean` | The feed log appended in one transaction: positions `1 … W` with no gap, no late publication, every row at or below a bookmark served, a reader that keeps reading receives every committed row, refinement of #158's three transactions, and no lock cycle under one lock order. |
 | `Proofs/Cover.lean` | A flat level, then any level, agrees on a replica holding what its feeds deliver; every flat feed is scoped and binds each label once; a replica holding what the flat feeds deliver finds the replicator's solutions. |
 | `Proofs/Content.lean` | The content store's read and write meet SEC-1 to SEC-5 for every policy, after any history of saves and uploads; an admitted reader is served and an authorized upload stored. |
 | `Proofs/ContentCache.lean` | A cache of read decisions that drops an entry on every fresh batch whose inverse candidates name its key or user never changes an answer, so SEC-1 holds at every read (SEC-7, pointwise). |

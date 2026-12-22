@@ -1326,6 +1326,46 @@ refused 403 alike, with no challenge).
 `ports/typescript/run-feed-stream-vectors.ts` (`npm run feed-stream`) runs
 them.
 
+## `feed-log/<name>.json`
+
+A feed instance's log appended in one transaction (`JinagaSpec/FeedLog.lean`,
+jinaga-spec#158): an interleaving of writers, removals and readers, with the
+page and next bookmark each read returns. Generated from
+`JinagaSpec/FeedLogCases.lean`; each case names the mutants of
+`FeedLogMutants.lean` it catches, and `lake exe vectors` refuses a set of
+cases that leaves one uncaught.
+
+```jsonc
+{
+  "name": "publish-at-begin",
+  "description": "...",
+  "source": "jinaga-spec#158",
+  "steps": [
+    { "begin": { "writer": 1, "tuples": [1] } },   // lock the row to append these
+    { "read": { "reader": 0, "limit": 10 },
+      "expected": { "page": [], "bookmark": 0 } },
+    { "commit": { "writer": 1 } },
+    { "read": { "reader": 0, "limit": 10 },
+      "expected": { "page": [ { "position": 1, "tuple": 1 } ], "bookmark": 1 } }
+  ]
+}
+```
+
+Events: `begin` (a writer locks the instance's row to append the tuples; it
+does nothing while another writer holds the lock), `commit` (the holder's
+tuples not already in the log take the next positions, and `W` moves to the
+last), `abort` (the holder rolls back), `remove` (a tuple is recorded removed,
+whether or not it is in the log yet), `snap` (a reader's snapshot is taken)
+and `read` (a page from the reader's snapshot, or from the log as committed
+when it has none). A page is the rows after the bookmark, at or below `W`,
+not removed, in position order, at most `limit` of them; a full page moves
+the bookmark to its last position, a short one to `W`. `expected` is the page
+and bookmark of the read, before it is applied. Tuples, writers and readers
+are numbers. The cases: `commit-order`, `publish-at-begin`,
+`unlock-before-commit`, `abort-leaves-no-gap`, `snapshot`, `appended-twice`,
+`remove-before-insert`, `remove-after-read` and `pages`.
+`ports/typescript/run-feed-log-vectors.ts` (`npm run feed-log`) runs them.
+
 ## `purge/<name>.json`
 
 A read, the purge conditions of its model (jinaga-spec#20), a graph and a
