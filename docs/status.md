@@ -582,6 +582,21 @@ last checked; check the issue before acting on one.
   rows and six divergences at `8fec256` are in `docs/findings.md`, "Feed
   log: the append in one transaction". Not filed.
 
+- The feed log's watermark cache (2026-12-22), on
+  `claude/lucid-euler-834q9k`. `FeedLogCache.lean` states jinaga-server's
+  per-process watermark cache (`watermark-cache.ts`) over one instance with
+  generations, several processes, tokens, notifications with delay and
+  listener failures; `Proofs/FeedLogCache.lean` proves `stutters` (the
+  readers end as without the cache, the answered reads left out),
+  `refill_mono`, `offer_refused`, `answers_le`, and liveness bounded by the
+  save's return or the notification's delivery (`done_fresh`,
+  `deliver_fresh`, `stale_in_flight`). Six mutants, each caught by a vector
+  (`vectors/feed-log-cache/`); ported to `ports/typescript/feed-log-cache.ts`.
+  One divergence at jinaga-server `1124cbc`: a `NOTIFY` payload over
+  Postgres's 8000 bytes fails the append and the eviction that should
+  recover it, leaving logs ready without the save's tuples
+  (`docs/findings.md`, "Feed log: the watermark cache"). Not filed.
+
 - jinaga-spec#165, the tiers of specifications, T1 (2026-12-08), on
   `claude/zealous-rubin-dxp9dk-t1-chain`. `isChain` (`Chain.lean`, ported to
   `ports/typescript/chain.ts`, vectors `vectors/chain/`) decides

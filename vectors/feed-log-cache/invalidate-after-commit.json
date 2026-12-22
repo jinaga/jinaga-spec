@@ -1,0 +1,17 @@
+{"steps":
+ [{"listen": {"process": 0}},
+  {"begin": {"tuples": [1], "process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [], "cached": false, "bookmark": {"position": 0, "generation": 0}}},
+  {"commit": {"process": 0}},
+  {"done": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}],
+    "cached": false,
+    "bookmark": {"position": 1, "generation": 0}}}],
+ "source": "jinaga-server watermark-cache.ts",
+ "name": "invalidate-after-commit",
+ "description":
+ "Process 0 locks to append tuple 1, reader 0 reads watermark 0 while the transaction is open, and process 0 caches it; the append commits and its save returns. The next read goes to the database and returns tuple 1. Invalidated before the commit instead, the cache keeps the watermark read in between, and the read is answered empty after the save has returned, until the notification reaches process 0's own listener."}

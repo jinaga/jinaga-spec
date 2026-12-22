@@ -1,0 +1,20 @@
+{"steps":
+ [{"listen": {"process": 0}},
+  {"token": {"reader": 0, "process": 0}},
+  {"stmt": {"reader": 0, "limit": 10},
+   "expected":
+   {"page": [], "cached": false, "bookmark": {"position": 0, "generation": 0}}},
+  {"begin": {"tuples": [1], "process": 1}},
+  {"commit": {"process": 1}},
+  {"done": {"process": 1}},
+  {"deliver": {"process": 0}},
+  {"offer": {"reader": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}],
+    "cached": false,
+    "bookmark": {"position": 1, "generation": 0}}}],
+ "source": "jinaga-server watermark-cache.ts",
+ "name": "refill-after-notification",
+ "description":
+ "Reader 0's read takes its token and reads watermark 0. Process 1 appends tuple 1, and its notification reaches process 0 before the read returns, so the read's offer of watermark 0 is refused. Reader 0 reads again, from the database, and receives tuple 1. Without the token, the stale watermark is cached after the notification that should have dropped it, and the read is answered empty until some later notification."}

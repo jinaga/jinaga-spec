@@ -1,0 +1,30 @@
+{"steps":
+ [{"listen": {"process": 0}},
+  {"begin": {"tuples": [1, 2], "process": 1}},
+  {"commit": {"process": 1}},
+  {"done": {"process": 1}},
+  {"deliver": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}, {"tuple": 2, "position": 2}],
+    "cached": false,
+    "bookmark": {"position": 2, "generation": 0}}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [], "cached": true, "bookmark": {"position": 2, "generation": 0}}},
+  {"begin": {"tuples": [3], "process": 1}},
+  {"commit": {"process": 1}},
+  {"done": {"process": 1}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [], "cached": true, "bookmark": {"position": 2, "generation": 0}}},
+  {"deliver": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 3, "position": 3}],
+    "cached": false,
+    "bookmark": {"position": 3, "generation": 0}}}],
+ "source": "jinaga-server watermark-cache.ts",
+ "name": "delayed-until-delivered",
+ "description":
+ "Process 1 appends tuples 1 and 2, and its notification reaches process 0. Reader 0 reads them from the database, and process 0 caches watermark 2; the reader's next read is answered from the cache. Process 1 appends tuple 3; until its notification reaches process 0 the cache still answers, with no tuples and the bookmark unchanged (a delay, not a skip). Once it arrives, the next read goes to the database and returns tuple 3."}

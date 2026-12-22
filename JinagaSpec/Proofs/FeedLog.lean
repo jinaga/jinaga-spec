@@ -231,14 +231,14 @@ theorem ReaderInv.read {d : Db} {rd : Reader} (hd : Wf d) (h : ReaderInv d rd) (
 /-- A snapshot and a read keep every reader's invariant: the reader's own,
 and the others' untouched. -/
 theorem readers_snap {d : Db} {rs : Nat → Reader} (hd : Wf d) (h : ∀ q, ReaderInv d (rs q)) (r : Nat) :
-    ∀ q, ReaderInv d (setReader rs r { rs r with snap := some d } q) := by
-  intro q; unfold setReader; split
+    ∀ q, ReaderInv d (setAt rs r { rs r with snap := some d } q) := by
+  intro q; unfold setAt; split
   · exact { h r with snap := fun v hv => by cases hv; exact ⟨hd, Grows.refl _, (h r).le⟩ }
   · exact h q
 
 theorem readers_read {d : Db} {rs : Nat → Reader} (hd : Wf d) (h : ∀ q, ReaderInv d (rs q)) (r limit : Nat) :
-    ∀ q, ReaderInv d (setReader rs r ((rs r).read d limit) q) := by
-  intro q; unfold setReader; split
+    ∀ q, ReaderInv d (setAt rs r ((rs r).read d limit) q) := by
+  intro q; unfold setAt; split
   · exact (h r).read hd limit
   · exact h q
 
@@ -379,12 +379,12 @@ theorem delivered {s : State} (h : Inv s) {x : Row} (hx : x ∈ s.db.rows) (r : 
         (∀ v, ((s.step e).readers r).snap = some v → x ∈ v.rows ∧ x.pos ≤ v.mark) := by
       cases e with
       | snap q =>
-        simp only [State.step, setReader, Reads]
+        simp only [State.step, setAt, Reads]
         split
         · subst q; exact ⟨Nat.le_refl _, nofun, fun v hv' => by cases hv'; exact ⟨hx, h.bounded x hx⟩⟩
         · exact ⟨Nat.le_refl _, nofun, hv⟩
       | read q limit =>
-        simp only [State.step, setReader]
+        simp only [State.step, setAt]
         by_cases hq : r = q
         · subst q
           simp only [↓reduceIte, Reads, beq_self_eq_true, Bool.true_and, decide_eq_true_eq]

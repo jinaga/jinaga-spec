@@ -2119,12 +2119,36 @@ def feedLog158EventToJson : FeedLog.Event158 → Json
   | .snap r => Json.mkObj [("snap", Json.mkObj [("reader", Json.num r)])]
   | .read r l => Json.mkObj [("read", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
 
-def feedLogVector {ε : Type} (toJson : ε → Json) (answers : List ε → List (Option (List FeedLog.Row × Nat)))
+def feedLogCacheEventToJson : FeedLog.CEvent → Json
+  | .begin p ts => Json.mkObj [("begin", Json.mkObj [("process", Json.num p),
+      ("tuples", Json.arr (ts.map fun (t : Nat) => Json.num t).toArray)])]
+  | .commit p => Json.mkObj [("commit", Json.mkObj [("process", Json.num p)])]
+  | .abort p => Json.mkObj [("abort", Json.mkObj [("process", Json.num p)])]
+  | .evict p => Json.mkObj [("evict", Json.mkObj [("process", Json.num p)])]
+  | .remove t => Json.mkObj [("remove", Json.mkObj [("tuple", Json.num t)])]
+  | .done p => Json.mkObj [("done", Json.mkObj [("process", Json.num p)])]
+  | .deliver p => Json.mkObj [("deliver", Json.mkObj [("process", Json.num p)])]
+  | .listen p => Json.mkObj [("listen", Json.mkObj [("process", Json.num p)])]
+  | .deaf p => Json.mkObj [("deaf", Json.mkObj [("process", Json.num p)])]
+  | .token p r => Json.mkObj [("token", Json.mkObj [("process", Json.num p), ("reader", Json.num r)])]
+  | .stmt r l => Json.mkObj [("stmt", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
+  | .offer r => Json.mkObj [("offer", Json.mkObj [("reader", Json.num r)])]
+  | .read p r l => Json.mkObj [("read", Json.mkObj [("process", Json.num p), ("reader", Json.num r),
+      ("limit", Json.num l)])]
+
+def feedLogPage (a : List FeedLog.Row × Nat) : Json :=
+  Json.mkObj [("page", Json.arr (a.1.map feedLogRowToJson).toArray), ("bookmark", Json.num a.2)]
+
+def feedLogCachePage (a : List FeedLog.Row × FeedLog.Bookmark × Bool) : Json :=
+  Json.mkObj [("page", Json.arr (a.1.map feedLogRowToJson).toArray),
+    ("bookmark", Json.mkObj [("generation", Json.num a.2.1.gen), ("position", Json.num a.2.1.pos)]),
+    ("cached", Json.bool a.2.2)]
+
+def feedLogVector {ε α : Type} (toJson : ε → Json) (expected : α → Json) (answers : List ε → List (Option α))
     (c : FeedLog.Case ε) : Json :=
   let steps := (c.events.zip (answers c.events)).map fun (e, a) =>
     match toJson e, a with
-    | Json.obj kvs, some (p, b) => Json.obj (kvs.insert "expected" (Json.mkObj [
-        ("page", Json.arr (p.map feedLogRowToJson).toArray), ("bookmark", Json.num b)]))
+    | Json.obj kvs, some a => Json.obj (kvs.insert "expected" (expected a))
     | j, _ => j
   Json.mkObj [
     ("name", c.name),
@@ -2215,12 +2239,17 @@ def main (args : List String) : IO Unit := do
   | .ok () => pure ()
   for c in FeedLog.cases do
     IO.FS.writeFile (feedLogDir / s!"{c.name}.json")
-      ((feedLogVector feedLogEventToJson FeedLog.answers c).pretty ++ "\n")
+      ((feedLogVector feedLogEventToJson feedLogPage FeedLog.answers c).pretty ++ "\n")
   let upgradeDir := root / "feed-log-upgrade"
   IO.FS.createDirAll upgradeDir
   for c in FeedLog.upgradeCases do
     IO.FS.writeFile (upgradeDir / s!"{c.name}.json")
-      ((feedLogVector feedLog158EventToJson FeedLog.answers158 c).pretty ++ "\n")
+      ((feedLogVector feedLog158EventToJson feedLogPage FeedLog.answers158 c).pretty ++ "\n")
+  let cacheDir := root / "feed-log-cache"
+  IO.FS.createDirAll cacheDir
+  for c in FeedLog.cacheCases do
+    IO.FS.writeFile (cacheDir / s!"{c.name}.json")
+      ((feedLogVector feedLogCacheEventToJson feedLogCachePage FeedLog.cacheAnswers c).pretty ++ "\n")
   let streamDir := root / "feed-stream"
   IO.FS.createDirAll streamDir
   checkStreamCases

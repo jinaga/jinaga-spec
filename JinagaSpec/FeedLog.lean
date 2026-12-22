@@ -114,8 +114,8 @@ def Reader.page (rd : Reader) (current : Db) (limit : Nat) : List Row × Nat :=
 def Reader.read (rd : Reader) (current : Db) (limit : Nat) : Reader :=
   { bookmark := (rd.page current limit).2, snap := none, got := rd.got ++ (rd.page current limit).1 }
 
-/-- The readers, with reader `r` replaced by `rd`. -/
-def setReader (rs : Nat → Reader) (r : Nat) (rd : Reader) : Nat → Reader :=
+/-- The readers (or processes), with the one at `r` replaced by `rd`. -/
+def setAt {α : Type} (rs : Nat → α) (r : Nat) (rd : α) : Nat → α :=
   fun q => if q = r then rd else rs q
 
 /-- The steps of an interleaving. -/
@@ -151,8 +151,8 @@ def State.step (s : State) : Event → State
     | none => s
   | .abort w => if s.holds w then { s with holder := none } else s
   | .remove t => { s with db := { s.db with removed := t :: s.db.removed } }
-  | .snap r => { s with readers := setReader s.readers r { s.readers r with snap := some s.db } }
-  | .read r limit => { s with readers := setReader s.readers r ((s.readers r).read s.db limit) }
+  | .snap r => { s with readers := setAt s.readers r { s.readers r with snap := some s.db } }
+  | .read r limit => { s with readers := setAt s.readers r ((s.readers r).read s.db limit) }
 
 def State.run (s : State) (es : List Event) : State := es.foldl State.step s
 
@@ -248,8 +248,8 @@ def State158.step (s : State158) : Event158 → State158
       { s with db := { s.db with next := log.mark + 1, log } }
     else s
   | .remove t => { s with db := { s.db with log := { s.db.log with removed := t :: s.db.log.removed } } }
-  | .snap r => { s with readers := setReader s.readers r { s.readers r with snap := some s.db.log } }
-  | .read r limit => { s with readers := setReader s.readers r ((s.readers r).read s.db.log limit) }
+  | .snap r => { s with readers := setAt s.readers r { s.readers r with snap := some s.db.log } }
+  | .read r limit => { s with readers := setAt s.readers r ((s.readers r).read s.db.log limit) }
 
 def State158.run (s : State158) (es : List Event158) : State158 := es.foldl State158.step s
 

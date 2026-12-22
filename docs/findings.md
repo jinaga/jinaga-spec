@@ -9274,6 +9274,133 @@ bookmark of an old generation restarts at 0); the fact-id bookmark crossing to
 a log (`resumePosition`); crash recovery beyond rollback; the save and
 `afterSave`'s inverses (which tuples an append carries).
 
+## Feed log: the watermark cache
+
+jinaga-server (branch `claude/lucid-euler-834q9k` at `1124cbc`,
+`src/feeds/feed-log/watermark-cache.ts`, `src/postgres/feed-log.ts`) answers
+a caught-up read of a log from a per-process cache of the log's watermark,
+without a database connection. `FeedLogCache.lean` states the protocol over
+one instance, with generations and several processes, and
+`Proofs/FeedLogCache.lean` proves it. Established by proof, the vectors of
+`vectors/feed-log-cache/`, and the mutants of `FeedLogMutants.lean`.
+
+**The protocol.**
+
+```
+read(process P, bookmark (g, p)):
+  if P listens and its entry is (g, w) with p >= w:
+    return no tuples, bookmark (g, p)          -- no database access
+  t := P.seq                                   -- the token, before the statement
+  page, (g', W) := one statement               -- from 0 if the log is not of generation g
+  offer(P, t, (g', W)) when it returns:
+    refused unless P listens and P.seq = t
+    an entry of generation g' with a higher watermark is kept
+invalidate(P): P.seq += 1; drop P's entry
+  after each commit of P's own append or eviction, before its save returns
+  on each notification delivered to P's listener (sent by every commit that
+    moves a watermark or a generation, in its transaction; delivered in
+    commit order, after any delay)
+  when P's listener comes up, and when it drops (no entry is kept while it
+    is down; the notifications sent meanwhile are lost)
+```
+
+**Safety needs none of the invalidation protocol.** `stutters`: after any
+interleaving, the log and every reader are exactly as after the same events
+without the cache, the reads the cache answered left out (`Skips`). A read
+the cache answers changes nothing (`cached_read`), so it cannot skip or
+repeat a tuple, whatever the entry holds; every theorem of the log without
+the cache holds with it. An entry above the true watermark would answer no
+reader at all (no bookmark passes the watermark); an entry below it delays
+readers. So `watermark-cache.ts`'s "Safety" paragraph argues a property
+that holds for a simpler reason, and the tokens, the invalidations and the
+listener's flush are all for liveness. Requirement 1 ("the cached path never
+advances a bookmark past an unreceived tuple") is `stutters`.
+
+**Liveness is bounded by the save's return or the notification's
+delivery, nothing stronger.**
+
+| requirement | theorem | hypotheses |
+|---|---|---|
+| No skip: the tuples a reader receives are those it receives without the cache, up to delay | `stutters`, `cached_read` | none |
+| A refill never lowers a cached `W` within a generation | `refill_mono` | none |
+| A stale refill after an invalidation is impossible (token rule) | `offer_refused`; with `done_fresh`, `deliver_fresh` | none; reached |
+| Own commit: once the save returns, the cache answers no bookmark below the mark it left | `done_fresh` | reached from the empty log |
+| Other process: once its notification is delivered, the same | `deliver_fresh` | reached |
+| The cache is stale only while a notification of the current mark is on its way | `stale_in_flight` | reached |
+| An entry of generation `g` answers only a bookmark of generation `g` | `answers_le` | none |
+
+`done_fresh` and `deliver_fresh` hold whatever happens after the save's
+return or the delivery (`∀ es`), so the next read of a reader that has not
+passed every position that commit published goes to the database, which reads
+a state that includes the commit; a reader that has passed them has been
+served every row of the commit, unless removed. That last step is `caught`
+of `FeedLog.lean`'s log, which `Base` is within a generation; it is argued
+here, not proved of `Base`, whose generations `FeedLog.lean` does not have. `stale_in_flight`
+is the statement the listener's flush is for: with a notification lost and the
+entry kept, the cache is stale with none on its way, for good.
+
+The proofs carry two ghosts, a process's floor (the committed mark at its
+latest invalidation) and each notification's mark (jinaga-server's payload
+names the instance). The invariant `CInv`: the floor and every queued mark
+are committed; an entry is live, at or past the floor, and the current mark
+unless the current mark is queued last; and a read whose token is still the
+process's count read at or past the floor, the current mark unless queued.
+The floor never falls (`floor_mono`), and `done` and `deliver` move it to the
+committed mark.
+
+**Mutants** (`cacheMutants`; each caught by the named vector, which answers
+differently in a page, not only in whether the cache answered):
+
+| mutant | breaks | caught by |
+|---|---|---|
+| `noToken`: an offer is taken whatever invalidated since its token | `deliver_fresh`, `done_fresh` | `refill-after-notification` |
+| `invalidateBeforeCommit`: a process invalidates when its append takes the lock | `done_fresh` | `invalidate-after-commit` |
+| `keepWhileDeaf`: the entry is kept while the listener is down and when it returns | `stale_in_flight` | `listener-down` |
+| `answerAcrossGeneration`: an entry answers a bookmark of any generation | `answers_le` | `generation` |
+| `advanceBookmark`: an entry answers a bookmark of its generation below it, with its watermark | `stutters` | `cache-below-bookmark` |
+| `lowerOnRefill`: an offer replaces the entry with a lower watermark of its generation | `refill_mono` | `refill-keeps-higher` |
+
+`lowerOnRefill` breaks no liveness theorem: a lower watermark from a fresh
+read is as fresh by `CInv`, and only answers more reads from the cache that
+the database would have served. It is a requirement because those readers
+would wait for a notification for no reason.
+
+**Divergences in jinaga-server at `1124cbc`.** The cache follows the
+protocol: the token is taken before the statement (`readLog`), every offer
+checks it and the epoch, every own commit invalidates after its transaction
+in a `finally` (`append`) or after it (`evictWhere`, `initialize`), every
+transaction that moves a watermark or evicts notifies inside it, the listener
+flushes on `listening()` and `deaf()`, and `answersEmpty` checks the
+generation and returns the bookmark unchanged. Not divergent: the transition
+to `ready` and the re-initialization of an evicted row do not notify, since
+an entry comes only from a ready page and every re-initialization follows an
+eviction that notified; `prune` refuses only more offers; a process that has
+never initialized a log never listens, and so never caches.
+
+1. *The notification can make the transaction that sends it fail.* Postgres
+   refuses a `NOTIFY` payload of 8000 bytes or more ("payload string too
+   long", confirmed against Postgres 16). `append` notifies
+   `string_agg(instance_id::text, ',')` over every instance whose watermark
+   it moves, and `evictLocked` the ids of every instance it evicts. A save
+   that appends to roughly a thousand instances or more (seven-digit ids,
+   about 8 bytes each) fails its append; `keepLogs` then evicts the same
+   instances, whose notification is as long, so the eviction fails, and so
+   does its retry on a pooled connection. The logs stay ready without the
+   save's tuples, which no reader then receives: a violation of the log's
+   own `delivered`, caused by the cache's notification. `evictAll` fails the
+   same way past about a thousand live instances. The model assumes a commit
+   can always notify. Fix: notify in chunks under the limit (several
+   `pg_notify` calls in the same transaction are delivered together, in
+   order), or notify a fixed token such as the empty payload or the shape
+   and let a listener drop every entry. Found by reading the code; the limit
+   was confirmed against Postgres, the server's path was not run.
+
+**Not modelled.** Several instances (jinaga-server keeps one entry and an
+invalidation sequence per instance, and an epoch for the cache; with one
+instance they are one count); `prune` and `setEnabled`; the evicted and
+initializing states, in which reads go to the fallback; the fact-id bookmark
+crossing to a log (its read offers like any other database read).
+
 ## Where the proof effort went
 
 | file | what it proves |

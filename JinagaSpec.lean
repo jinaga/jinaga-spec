@@ -173,5 +173,7 @@ import JinagaSpec.Proofs.DependentRule
 import JinagaSpec.Proofs.SeveralConditions
 import JinagaSpec.ContextChainCases
 import JinagaSpec.FeedLog
+import JinagaSpec.FeedLogCache
 import JinagaSpec.FeedLogCases
 import JinagaSpec.Proofs.FeedLog
+import JinagaSpec.Proofs.FeedLogCache

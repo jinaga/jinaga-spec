@@ -333,7 +333,11 @@ Runs each `vectors/feed-log/` interleaving against `FeedLog` and each
 `feed-log.ts`, the port of `JinagaSpec/FeedLog.lean`, or in the module `PORT`
 names: `step(event)` applies one event, and `pageOf(reader, limit)` answers
 what a read would return now. Every read's page and bookmark must equal the
-vector's, in order. The protocol's mutants run in Lean
+vector's, in order. Each `vectors/feed-log-cache/` interleaving runs against
+`FeedLogCache` in `feed-log-cache.ts`, the port of
+`JinagaSpec/FeedLogCache.lean`, or in the module `CACHE_PORT` names:
+`answerOf(event)` answers a read or a statement as `[rows, bookmark,
+cached]` before `step(event)` applies it. The protocol's mutants run in Lean
 (`FeedLogMutants.lean`). Needs no jinaga.js checkout.
 
 These vectors check the TypeScript port of the model, not jinaga-server. The

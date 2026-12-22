@@ -1,7 +1,8 @@
 // Runs the feed log vectors against the TypeScript port of the model, not
 // against jinaga-server: vectors/feed-log/ against the merged append
-// (`FeedLog`), and vectors/feed-log-upgrade/ against the rolling upgrade
-// (`FeedLog158`).
+// (`FeedLog`), vectors/feed-log-upgrade/ against the rolling upgrade
+// (`FeedLog158`), and vectors/feed-log-cache/ against the watermark cache
+// (`FeedLogCache`, feed-log-cache.ts, or the module CACHE_PORT names).
 //
 //   npm run --silent feed-log
 //   PORT=./my-feed-log.ts npm run --silent feed-log
@@ -11,7 +12,9 @@
 // `step(event)` applies one event of a vector, and `pageOf(reader, limit)`
 // answers what a read would return now, as `[rows, bookmark]` with each row
 // `{ pos, tup }`. Every read's page and bookmark must equal its `expected`, in
-// order.
+// order. A cache vector's expected answer also has the bookmark's generation
+// and whether the cache answered; the cache port answers through
+// `answerOf(event)`, as `[rows, bookmark, cached]`, for a read or a statement.
 //
 // The mutants of the protocol run in Lean (FeedLogMutants.lean), where the
 // generator requires that each is caught by a named vector.
@@ -23,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsRoot = resolve(process.env.VECTORS ?? join(here, "../../vectors"));
 const { FeedLog, FeedLog158 } = await import(pathToFileURL(resolve(process.env.PORT ?? join(here, "feed-log.ts"))).href);
+const { FeedLogCache } = await import(pathToFileURL(resolve(process.env.CACHE_PORT ?? join(here, "feed-log-cache.ts"))).href);
 
 let failures = 0;
 let count = 0;
@@ -42,6 +46,29 @@ for (const [kind, Log] of [["feed-log", FeedLog], ["feed-log-upgrade", FeedLog15
                     failures++;
                     console.log(`FAIL ${v.name}, step ${i}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
                 }
+            }
+            log.step(event);
+        });
+    }
+}
+{
+    const vectorsDir = join(vectorsRoot, "feed-log-cache");
+    const files = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort();
+    count += files.length;
+    for (const file of files) {
+        const v = JSON.parse(readFileSync(join(vectorsDir, file), "utf8"));
+        const log = new FeedLogCache();
+        v.steps.forEach((step: any, i: number) => {
+            const { expected, ...event } = step;
+            const answer = log.answerOf(event);
+            const actual = answer === undefined ? undefined : {
+                page: answer[0].map((r: any) => ({ position: r.pos, tuple: r.tup })),
+                bookmark: answer[1],
+                cached: answer[2]
+            };
+            if (!isDeepStrictEqual(actual, expected)) {
+                failures++;
+                console.log(`FAIL ${v.name}, step ${i}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
             }
             log.step(event);
         });

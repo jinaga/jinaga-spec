@@ -1387,6 +1387,39 @@ pending), `append` (the merged writer: when `N = W + 1`, the new `tuples` at
 `W + 1` with a reservation stranded, and its drain) and `rolling-upgrade`.
 `npm run feed-log` runs them against `FeedLog158`.
 
+## `feed-log-cache/<name>.json`
+
+A feed log with a watermark cache in each process (`CState.step`,
+`JinagaSpec/FeedLogCache.lean`; jinaga-server's `watermark-cache.ts`).
+Generated from `cacheCases` in `JinagaSpec/FeedLogCases.lean`; `lake exe
+vectors` refuses a set that leaves a mutant of `cacheMutants`
+(`FeedLogMutants.lean`) uncaught. Each `read` and `stmt` step's `expected`
+is its page, its next bookmark (`generation` and `position`) and whether the
+cache answered it (`cached`), before it is applied.
+
+Events, each naming the process (`process`) or reader (`reader`) it is of:
+`begin` (the process's append locks the instance's row, if free), `commit`
+(the holder's new tuples take the next positions; if that changed the
+instance, every listening process is sent a notification), `abort`, `evict`
+(when the lock is free: the generation moves on and the log starts empty;
+notifies), `remove`, `done` (the process's save returns: it invalidates),
+`deliver` (the oldest notification sent to the process arrives: it
+invalidates), `listen` and `deaf` (the listener comes up or drops: the entry
+is dropped and the notifications on their way are lost), `token` (a reader's
+read in the process takes the count of invalidations), `stmt` (its statement
+reads the database), `offer` (it returns and offers the generation and
+watermark it read) and `read` (a whole read: answered from the cache when the
+process listens and has an entry of the bookmark's generation at or below its
+position, with no tuples and the bookmark unchanged; else a token, a
+statement and an offer at once). To invalidate is to drop the entry and count
+one invalidation; an offer is refused unless the process listens and its
+count is the token, and keeps an entry of its generation with a higher
+watermark. A read from a bookmark of another generation reads from position
+0. The cases: `delayed-until-delivered`, `own-write`,
+`cache-below-bookmark`, `refill-after-notification`,
+`invalidate-after-commit`, `listener-down`, `generation` and
+`refill-keeps-higher`. `npm run feed-log` runs them against `FeedLogCache`.
+
 ## `purge/<name>.json`
 
 A read, the purge conditions of its model (jinaga-spec#20), a graph and a

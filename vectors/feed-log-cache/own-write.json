@@ -1,0 +1,20 @@
+{"steps":
+ [{"listen": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [], "cached": false, "bookmark": {"position": 0, "generation": 0}}},
+  {"begin": {"tuples": [1], "process": 0}},
+  {"commit": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [], "cached": true, "bookmark": {"position": 0, "generation": 0}}},
+  {"done": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}],
+    "cached": false,
+    "bookmark": {"position": 1, "generation": 0}}}],
+ "source": "jinaga-server watermark-cache.ts",
+ "name": "own-write",
+ "description":
+ "Process 0 caches watermark 0 and appends tuple 1 itself. A read between its commit and the return of its save may still be answered from the cache; once the save returns, the next read goes to the database and returns tuple 1, though the notification has not reached process 0's listener."}

@@ -30,6 +30,23 @@ And of `State158.step`, the rolling upgrade (`upgradeMutants`):
 - `unguarded`: the merged writer appends at `W + 1` and sets `N = W + 1`
   whatever is reserved. Breaks `inv158_reach` (two rows at one position), so
   a reader's bookmark passes a tuple it never receives.
+
+And of `CState.step`, the watermark cache (`cacheMutants`), each named for
+the theorem of `Proofs/FeedLogCache.lean` it breaks:
+
+- `noToken`: a read's offer is taken whatever invalidated since its token.
+  Breaks `deliver_fresh` and `done_fresh`.
+- `invalidateBeforeCommit`: a process invalidates when its append takes the
+  lock, not after it commits. Breaks `done_fresh`.
+- `keepWhileDeaf`: the entry is kept while the listener is down, and when it
+  comes back. Breaks `stale_in_flight`: a notification lost while it was down
+  leaves the entry stale with none in flight.
+- `answerAcrossGeneration`: an entry answers a bookmark of any generation.
+  Breaks `answers_le`.
+- `advanceBookmark`: an entry also answers a bookmark of its generation below
+  its watermark, with the watermark as the bookmark. Breaks `stutters`.
+- `lowerOnRefill`: an offer replaces the entry even with a lower watermark of
+  its generation. Breaks `refill_mono`.
 -/
 namespace JinagaSpec.FeedLog
 
@@ -96,11 +113,11 @@ def MState.step (m : Mutant) (s : MState) : Event → MState
   | .remove t =>
     if m.noTombstone && !s.db.rows.any (·.tup == t) then s
     else { s with db := { s.db with removed := t :: s.db.removed } }
-  | .snap r => { s with readers := setReader s.readers r { s.readers r with snap := some s.db } }
+  | .snap r => { s with readers := setAt s.readers r { s.readers r with snap := some s.db } }
   | .read r limit =>
     let rd := s.readers r
     let (p, b) := (s.view m rd).page rd.bookmark limit
-    { s with readers := setReader s.readers r { bookmark := b, snap := none, got := rd.got ++ p } }
+    { s with readers := setAt s.readers r { bookmark := b, snap := none, got := rd.got ++ p } }
 
 /-- The answers of a case's events under the mutant. -/
 def mutantAnswers (m : Mutant) : List Event → List (Option (List Row × Nat)) :=
@@ -126,10 +143,79 @@ def upgradeMutants : List (String × (State158 → Event158 → State158)) := [
   ("unguarded", State158.unguarded)
 ]
 
+/-! ## The watermark cache -/
+
+structure CacheMutant where
+  noToken : Bool := false
+  invalidateBeforeCommit : Bool := false
+  keepWhileDeaf : Bool := false
+  answerAcrossGeneration : Bool := false
+  advanceBookmark : Bool := false
+  lowerOnRefill : Bool := false
+
+/-- The bookmark the cache answers a read from `b` with, if it answers. -/
+def CacheMutant.answers (m : CacheMutant) (c : Proc) (b : Bookmark) : Option Bookmark :=
+  match c.live, c.entry with
+  | true, some e =>
+    if (m.answerAcrossGeneration || e.gen == b.gen) && e.pos ≤ b.pos then some b
+    else if m.advanceBookmark && e.gen == b.gen then some e
+    else none
+  | _, _ => none
+
+def CacheMutant.offer (m : CacheMutant) (c : Proc) (t : Nat) (seen : Bookmark) : Proc :=
+  if c.live && (m.noToken || t == c.seq) then
+    { c with entry := some (match c.entry with
+      | some e => if !m.lowerOnRefill && e.gen = seen.gen && seen.pos ≤ e.pos then e else seen
+      | none => seen) }
+  else c
+
+def CState.mstep (m : CacheMutant) (s : CState) (e : CEvent) : CState :=
+  match e with
+  | .begin p _ =>
+    let s' := { s with base := s.base.step e }
+    if m.invalidateBeforeCommit && s.base.holder.isNone then
+      { s' with procs := setAt s.procs p ((s.procs p).invalidate s.cur) }
+    else s'
+  | .done _ => if m.invalidateBeforeCommit then s else s.step e
+  | .listen p | .deaf p =>
+    if m.keepWhileDeaf then
+      { s with procs := setAt s.procs p { s.procs p with live := e matches .listen _, queue := [] } }
+    else s.step e
+  | .offer r =>
+    match s.pending r with
+    | some ⟨p, t, some seen⟩ => { s with procs := setAt s.procs p (m.offer (s.procs p) t seen), pending := setAt s.pending r none }
+    | _ => s
+  | .read p r limit =>
+    let rd := s.base.readers r
+    match m.answers (s.procs p) rd.bookmark with
+    | some b => { s with base := { s.base with readers := setAt s.base.readers r { rd with bookmark := b } } }
+    | none => { s with base := s.base.readAt r limit, procs := setAt s.procs p (m.offer (s.procs p) (s.procs p).seq s.cur) }
+  | _ => s.step e
+
+def CState.manswer (m : CacheMutant) (s : CState) : CEvent → Option (List Row × Bookmark × Bool)
+  | .read p r limit =>
+    let b := (s.base.readers r).bookmark
+    match m.answers (s.procs p) b with
+    | some b' => some ([], b', true)
+    | none => let x := s.base.inst.page b limit; some (x.1, x.2, false)
+  | e => s.answer e
+
+def mutantCacheAnswers (m : CacheMutant) : List CEvent → List (Option (List Row × Bookmark × Bool)) :=
+  answersOf {} (CState.mstep m) (CState.manswer m)
+
+def cacheMutants : List (String × CacheMutant) := [
+  ("noToken", { noToken := true }),
+  ("invalidateBeforeCommit", { invalidateBeforeCommit := true }),
+  ("keepWhileDeaf", { keepWhileDeaf := true }),
+  ("answerAcrossGeneration", { answerAcrossGeneration := true }),
+  ("advanceBookmark", { advanceBookmark := true }),
+  ("lowerOnRefill", { lowerOnRefill := true })
+]
+
 /-- Each case catches the mutants it names, by answering differently from
 `oracle`; every mutant is caught. -/
-def checkFamily {ε μ : Type} (cases : List (Case ε)) (oracle : List ε → List (Option (List Row × Nat)))
-    (mutants : List (String × μ)) (run : μ → List ε → List (Option (List Row × Nat))) : Except String Unit := do
+def checkFamily {ε μ α : Type} [BEq α] (cases : List (Case ε)) (oracle : List ε → List (Option α))
+    (mutants : List (String × μ)) (run : μ → List ε → List (Option α)) : Except String Unit := do
   for c in cases do
     for label in c.catches do
       match mutants.find? (·.1 == label) with
@@ -149,5 +235,9 @@ def checkCases : Except String Unit := do
       throw s!"feed log case {c.name}: the mutant family differs from State.step"
   checkFamily cases answers feedLogMutants mutantAnswers
   checkFamily upgradeCases answers158 upgradeMutants fun step => answersOf {} step State158.answer
+  for c in cacheCases do
+    unless mutantCacheAnswers {} c.events == cacheAnswers c.events do
+      throw s!"feed log cache case {c.name}: the mutant family differs from CState.step"
+  checkFamily cacheCases cacheAnswers cacheMutants mutantCacheAnswers
 
 end JinagaSpec.FeedLog
