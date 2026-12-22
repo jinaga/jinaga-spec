@@ -33,13 +33,17 @@ namespace JinagaSpec.FeedLog
 /-- The positions of the log are `1 … W`, in commit order, with no gap. -/
 def Dense (d : Db) : Prop := d.rows.map (·.pos) = List.range' 1 d.mark
 
-/-- `d'` extends `d`: its rows begin with `d`'s, and it removes at least as much. -/
-def Grows (d d' : Db) : Prop := d.rows <+: d'.rows ∧ d.removed ⊆ d'.removed
+/-- `d'` extends `d`: its rows begin with `d`'s, it removes at least as much,
+and its watermark is no lower. -/
+def Grows (d d' : Db) : Prop := d.rows <+: d'.rows ∧ d.removed ⊆ d'.removed ∧ d.mark ≤ d'.mark
 
-theorem Grows.refl (d : Db) : Grows d d := ⟨List.prefix_refl _, List.Subset.refl _⟩
+theorem Grows.refl (d : Db) : Grows d d := ⟨List.prefix_refl _, List.Subset.refl _, Nat.le_refl _⟩
 
 theorem Grows.trans {d₁ d₂ d₃ : Db} (h₁ : Grows d₁ d₂) (h₂ : Grows d₂ d₃) : Grows d₁ d₃ :=
-  ⟨h₁.1.trans h₂.1, List.Subset.trans h₁.2 h₂.2⟩
+  ⟨h₁.1.trans h₂.1, List.Subset.trans h₁.2.1 h₂.2.1, Nat.le_trans h₁.2.2 h₂.2.2⟩
+
+theorem Grows.remove (d : Db) (t : Nat) : Grows d { d with removed := t :: d.removed } :=
+  ⟨List.prefix_refl _, List.subset_cons_self _ _, Nat.le_refl _⟩
 
 theorem Dense.length {d : Db} (h : Dense d) : d.rows.length = d.mark := by
   simpa using congrArg List.length h
@@ -50,9 +54,6 @@ theorem Dense.pos {d : Db} (h : Dense d) {y : Row} (hy : y ∈ d.rows) : 1 ≤ y
 
 theorem Dense.sorted {d : Db} (h : Dense d) : d.rows.Pairwise (fun a b => a.pos < b.pos) :=
   List.pairwise_map.mp (h ▸ List.pairwise_lt_range' 1)
-
-theorem Dense.mark_le {v d : Db} (hv : Dense v) (hd : Dense d) (hp : v.rows <+: d.rows) : v.mark ≤ d.mark :=
-  hv.length ▸ hd.length ▸ hp.length_le
 
 /-- A row of a log that extends a dense `v`, at or below `v`'s watermark, is
 one of `v`'s rows. -/
@@ -86,10 +87,7 @@ theorem push_nodup {d : Db} (h : (d.rows.map (·.tup)).Nodup) (t : Nat) : ((d.pu
 theorem push_grows (d : Db) (t : Nat) : Grows d (d.push t) := by
   unfold Db.push; split
   · exact Grows.refl d
-  · exact ⟨List.prefix_append _ _, List.Subset.refl _⟩
-
-theorem push_mark (d : Db) (t : Nat) : d.mark ≤ (d.push t).mark := by
-  unfold Db.push; split <;> simp
+  · exact ⟨List.prefix_append _ _, List.Subset.refl _, Nat.le_succ _⟩
 
 /-- What every step of an append keeps, the append keeps. -/
 theorem append_induct (P : Db → Prop) (hp : ∀ d t, P d → P (d.push t)) {d : Db} (h : P d) (ts : List Nat) :
@@ -183,9 +181,9 @@ structure ReaderInv (d : Db) (rd : Reader) : Prop where
 
 theorem ReaderInv.grow {d d' : Db} {rd : Reader} (hd : Dense d) (hd' : Dense d') (hg : Grows d d')
     (h : ReaderInv d rd) : ReaderInv d' rd where
-  le := Nat.le_trans h.le (hd.mark_le hd' hg.1)
+  le := Nat.le_trans h.le hg.2.2
   snap v hv := let ⟨a, b, c⟩ := h.snap v hv; ⟨a, b.trans hg, c⟩
-  caught y hy hle := (h.caught y (hd.frozen hd' hg.1 hy (Nat.le_trans hle h.le)) hle).imp id (hg.2 ·)
+  caught y hy hle := (h.caught y (hd.frozen hd' hg.1 hy (Nat.le_trans hle h.le)) hle).imp id (hg.2.1 ·)
   got y hy := let ⟨a, b⟩ := h.got y hy; ⟨hg.1.subset a, b⟩
   sorted := h.sorted
 
@@ -198,9 +196,9 @@ theorem ReaderInv.view {d : Db} {rd : Reader} (hd : Dense d) (h : ReaderInv d rd
 
 theorem ReaderInv.read {d : Db} {rd : Reader} (hd : Dense d) (h : ReaderInv d rd) (limit : Nat) :
     ReaderInv d (rd.read d limit) := by
-  obtain ⟨hv, ⟨hp, hr⟩, hb⟩ := h.view hd
+  obtain ⟨hv, ⟨hp, hr, hm⟩, hb⟩ := h.view hd
   have q := page_spec hv hb limit
-  refine ⟨Nat.le_trans q.le (hv.mark_le hd hp), (fun _ h => nomatch h), fun y hy hle => ?_, fun y hy => ?_, ?_⟩
+  refine ⟨Nat.le_trans q.le hm, (fun _ h => nomatch h), fun y hy hle => ?_, fun y hy => ?_, ?_⟩
   · simp only [Reader.read, Reader.page, List.mem_append]
     by_cases hb' : y.pos ≤ rd.bookmark
     · exact (h.caught y hy hb').imp .inl id
@@ -237,9 +235,7 @@ theorem Inv.step {s : State} (h : Inv s) (e : Event) : Inv (s.step e) := by
       · exact h
     · exact h
   | abort w => simp only [State.step]; split <;> exact ⟨h.dense, h.nodup, h.reader⟩
-  | remove t =>
-    exact ⟨h.dense, h.nodup, fun r => (h.reader r).grow h.dense h.dense
-      ⟨List.prefix_refl _, List.subset_cons_self _ _⟩⟩
+  | remove t => exact ⟨h.dense, h.nodup, fun r => (h.reader r).grow h.dense h.dense (Grows.remove _ t)⟩
   | snap r =>
     refine ⟨h.dense, h.nodup, fun q => ?_⟩
     simp only [State.step, readers_setReader]
@@ -280,37 +276,34 @@ theorem reach_dense {s : State} (h : Reach s) : s.db.rows.map (·.pos) = List.ra
 theorem reach_tup_nodup {s : State} (h : Reach s) : (s.db.rows.map (·.tup)).Nodup :=
   (reach_inv h).nodup
 
-theorem step_grows (s : State) (e : Event) : Grows s.db (s.step e).db ∧ s.db.mark ≤ (s.step e).db.mark := by
+theorem step_grows (s : State) (e : Event) : Grows s.db (s.step e).db := by
   cases e with
   | commit w =>
     simp only [State.step]
     split
     · split
-      · exact ⟨append_grows _ _, append_induct (s.db.mark ≤ ·.mark) (fun _ t h => Nat.le_trans h (push_mark _ t)) (Nat.le_refl _) _⟩
-      · exact ⟨Grows.refl _, Nat.le_refl _⟩
-    · exact ⟨Grows.refl _, Nat.le_refl _⟩
-  | begin w ts => simp only [State.step]; split <;> exact ⟨Grows.refl _, Nat.le_refl _⟩
-  | abort w => simp only [State.step]; split <;> exact ⟨Grows.refl _, Nat.le_refl _⟩
-  | remove t => exact ⟨⟨List.prefix_refl _, List.subset_cons_self _ _⟩, Nat.le_refl _⟩
-  | snap r => exact ⟨Grows.refl _, Nat.le_refl _⟩
-  | read r limit => exact ⟨Grows.refl _, Nat.le_refl _⟩
+      · exact append_grows _ _
+      · exact Grows.refl _
+    · exact Grows.refl _
+  | begin w ts => simp only [State.step]; split <;> exact Grows.refl _
+  | abort w => simp only [State.step]; split <;> exact Grows.refl _
+  | remove t => exact Grows.remove _ t
+  | snap r => exact Grows.refl _
+  | read r limit => exact Grows.refl _
 
-theorem run_grows (s : State) (es : List Event) : Grows s.db (s.run es).db ∧ s.db.mark ≤ (s.run es).db.mark := by
+theorem run_grows (s : State) (es : List Event) : Grows s.db (s.run es).db := by
   induction es generalizing s with
-  | nil => exact ⟨Grows.refl _, Nat.le_refl _⟩
-  | cons e es ih =>
-    have h₁ := step_grows s e
-    have h₂ := ih (s.step e)
-    exact ⟨h₁.1.trans h₂.1, Nat.le_trans h₁.2 h₂.2⟩
+  | nil => exact Grows.refl _
+  | cons e es ih => exact (step_grows s e).trans (ih (s.step e))
 
 /-- The watermark never decreases. -/
 theorem run_mark_mono (s : State) (es : List Event) : s.db.mark ≤ (s.run es).db.mark :=
-  (run_grows s es).2
+  (run_grows s es).2.2
 
 /-- Once `W` has reached a position, no row ever appears at or below it. -/
 theorem no_late_publication {s : State} (h : Reach s) (es : List Event) :
     ∀ y ∈ (s.run es).db.rows, y.pos ≤ s.db.mark → y ∈ s.db.rows :=
-  fun _ hy hle => (reach_inv h).dense.frozen (reach_inv (h.run es)).dense (run_grows s es).1.1 hy hle
+  fun _ hy hle => (reach_inv h).dense.frozen (reach_inv (h.run es)).dense (run_grows s es).1 hy hle
 
 /-- Every row at or below a reader's bookmark has been served to it, unless
 it was removed. -/
@@ -392,7 +385,7 @@ theorem delivered {s : State} (h : Reach s) {x : Row} (hx : x ∈ s.db.rows) (r 
       | commit w => simp only [State.step]; split <;> (try split) <;> exact ⟨Nat.le_refl _, nofun, hv⟩
       | abort w => simp only [State.step]; split <;> exact ⟨Nat.le_refl _, nofun, hv⟩
       | remove t => exact ⟨Nat.le_refl _, nofun, hv⟩
-    refine ih (h.run [e]) ((step_grows s e).1.1.subset hx) key.2.2 ?_
+    refine ih (h.run [e]) ((step_grows s e).1.subset hx) key.2.2 ?_
     have hk' := hk
     rw [List.filter_cons] at hk'
     show _ ≤ _
