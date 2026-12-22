@@ -81,10 +81,12 @@ def Db.push (d : Db) (t : Nat) : Db :=
 /-- Steps 2 to 4 of an append, as the transaction commits them. -/
 def Db.append (d : Db) (ts : List Nat) : Db := ts.foldl Db.push d
 
-/-- The rows a reader at bookmark `b` may be served, in order: after the
-bookmark, at or below the watermark, not removed. -/
+/-- The rows a reader at bookmark `b` may be served, in position order (the
+statement's `ORDER BY position`): after the bookmark, at or below the
+watermark, not removed. -/
 def Db.visible (d : Db) (b : Nat) : List Row :=
-  d.rows.filter fun r => b < r.pos && r.pos ≤ d.mark && !d.removed.contains r.tup
+  (d.rows.filter fun r => b < r.pos && r.pos ≤ d.mark && !d.removed.contains r.tup).mergeSort
+    fun x y => x.pos ≤ y.pos
 
 /-- One page after bookmark `b`, and the next bookmark (#158 §5.5,
 `pageOf` in `reservations.ts`). A full page moves the bookmark to its last
@@ -112,6 +114,10 @@ def Reader.page (rd : Reader) (current : Db) (limit : Nat) : List Row × Nat :=
 def Reader.read (rd : Reader) (current : Db) (limit : Nat) : Reader :=
   { bookmark := (rd.page current limit).2, snap := none, got := rd.got ++ (rd.page current limit).1 }
 
+/-- The readers, with reader `r` replaced by `rd`. -/
+def setReader (rs : Nat → Reader) (r : Nat) (rd : Reader) : Nat → Reader :=
+  fun q => if q = r then rd else rs q
+
 /-- The steps of an interleaving. -/
 inductive Event where
   /-- A writer locks the instance's row to append these tuples. -/
@@ -133,9 +139,6 @@ structure State where
   holder : Option (Nat × List Nat) := none
   readers : Nat → Reader := fun _ => {}
 
-def State.setReader (s : State) (r : Nat) (rd : Reader) : State :=
-  { s with readers := fun q => if q = r then rd else s.readers q }
-
 /-- Whether `w` holds the lock. -/
 def State.holds (s : State) (w : Nat) : Bool :=
   s.holder.any (·.1 == w)
@@ -148,23 +151,36 @@ def State.step (s : State) : Event → State
     | none => s
   | .abort w => if s.holds w then { s with holder := none } else s
   | .remove t => { s with db := { s.db with removed := t :: s.db.removed } }
-  | .snap r => s.setReader r { s.readers r with snap := some s.db }
-  | .read r limit => s.setReader r ((s.readers r).read s.db limit)
+  | .snap r => { s with readers := setReader s.readers r { s.readers r with snap := some s.db } }
+  | .read r limit => { s with readers := setReader s.readers r ((s.readers r).read s.db limit) }
 
 def State.run (s : State) (es : List Event) : State := es.foldl State.step s
 
 /-- A state some interleaving reaches from the empty log. -/
 def Reach (s : State) : Prop := ∃ es, s = ({} : State).run es
 
-/-! ## The three-transaction protocol of #158
+/-! ## The three-transaction protocol of #158, and the rolling upgrade
 
 The same log appended as #158 §5 does, each of its transactions one step:
 `reserve` allocates `count` positions from `N` and records them pending;
 `insert` writes a reservation's tuples, skipping any already in the log (the
 unique key), and records the committed outcome; `complete` and `abort`
 resolve a reservation and move `W` as far as the pending ones allow. The
-readers are the same, reading `log`. `merged_refines` (`Proofs/FeedLog.lean`)
-shows that what readers see of the merged protocol, they can see of this one. -/
+readers are the same, reading `log`.
+
+`append` is the merged writer during a rolling upgrade, while writers of
+#158 may still run on the same instance. Under the instance's lock it reads
+`N` and `W`, and appends as the merged protocol does only when `N = W + 1`,
+which holds exactly when nothing is reserved (`idle_iff`); it keeps `N` at
+`W + 1`. Otherwise it refuses, and jinaga-server evicts the instance (not
+modelled). A reservation stranded by a crash is drained by `complete` when
+its insert committed and by `abort` when it did not.
+
+`inv158_reach` (`Proofs/FeedLog.lean`) proves #158's invariant over every
+interleaving of both kinds of writer, `merged_switch` that a state with
+`N = W + 1` is one the merged protocol's theorems hold from, and
+`merged_refines` that what readers see of the merged protocol, they can see
+of #158. -/
 
 /-- A reservation: its first and last position, and whether its tuples have
 committed. -/
@@ -190,11 +206,19 @@ def Db158.resolve (d : Db158) (first : Nat) : Db158 :=
   let pending := d.pending.filter (·.first != first)
   { d with pending, log := { d.log with mark := max d.log.mark (watermark d.next pending) } }
 
+/-- Insert tuples at positions `p, p + 1, …`, one each, skipping a tuple that
+already holds a row (the unique key): its position stays empty. -/
+def placeRows (rows : List Row) (p : Nat) : List Nat → List Row
+  | [] => rows
+  | t :: ts => placeRows (if rows.any (·.tup == t) then rows else rows ++ [⟨p, t⟩]) (p + 1) ts
+
 inductive Event158 where
   | reserve (count : Nat)
   | insert (first : Nat) (ts : List Nat)
   | complete (first : Nat)
   | abort (first : Nat)
+  /-- The merged writer, in one transaction under the instance's lock. -/
+  | append (ts : List Nat)
   | remove (t : Nat)
   | snap (r : Nat)
   | read (r : Nat) (limit : Nat)
@@ -203,9 +227,6 @@ structure State158 where
   db : Db158 := {}
   readers : Nat → Reader := fun _ => {}
 
-def State158.setReader (s : State158) (r : Nat) (rd : Reader) : State158 :=
-  { s with readers := fun q => if q = r then rd else s.readers q }
-
 def State158.step (s : State158) : Event158 → State158
   | .reserve c =>
     if c = 0 then s else
@@ -213,8 +234,7 @@ def State158.step (s : State158) : Event158 → State158
       { s with db := { s.db with next := s.db.next + c, pending := s.db.pending ++ [r] } }
   | .insert first ts =>
     if s.db.pending.any fun r => r.first == first && !r.committed && r.last + 1 == first + ts.length then
-      let log := ((List.range ts.length).zip ts).foldl (fun (l : Db) (i, t) =>
-        if l.rows.any (·.tup == t) then l else { l with rows := l.rows ++ [⟨first + i, t⟩] }) s.db.log
+      let log := { s.db.log with rows := placeRows s.db.log.rows first ts }
       let pending := s.db.pending.map fun r => if r.first == first then { r with committed := true } else r
       { s with db := { s.db with log := log, pending := pending } }
     else s
@@ -222,21 +242,38 @@ def State158.step (s : State158) : Event158 → State158
     if s.db.pending.any fun r => r.first == first && r.committed then { s with db := s.db.resolve first } else s
   | .abort first =>
     if s.db.pending.any fun r => r.first == first && !r.committed then { s with db := s.db.resolve first } else s
+  | .append ts =>
+    if s.db.next = s.db.log.mark + 1 then
+      let log := s.db.log.append ts
+      { s with db := { s.db with next := log.mark + 1, log } }
+    else s
   | .remove t => { s with db := { s.db with log := { s.db.log with removed := t :: s.db.log.removed } } }
-  | .snap r => s.setReader r { s.readers r with snap := some s.db.log }
-  | .read r limit => s.setReader r ((s.readers r).read s.db.log limit)
+  | .snap r => { s with readers := setReader s.readers r { s.readers r with snap := some s.db.log } }
+  | .read r limit => { s with readers := setReader s.readers r ((s.readers r).read s.db.log limit) }
 
 def State158.run (s : State158) (es : List Event158) : State158 := es.foldl State158.step s
 
+/-- The merged protocol's state a #158 state is, once nothing is reserved. -/
+def State158.merged (s : State158) : State := { db := s.db.log, readers := s.readers }
+
 /-! ## Lock order
 
-A save can append to several instances. Its transaction locks their rows in
-`instance_id` order, as every other transaction that locks more than one of
-them does (`evictWhere` locks instance rows before shape rows; a removal takes
-tuple keys in `(instance_id, hashes)` order and no instance lock). A
-transaction that waits for a lock holds only locks before it in that order.
-`ordered_no_cycle` shows that then no transactions wait for one another in a
-cycle. -/
+A save can append to several instances, and other transactions lock several
+rows too. The rows locked are of two tables, ranked in one order: instance
+rows by `instance_id`, then tuple rows by `(instance_id, hashes)`. A lock is
+a number, its rank in that order. A transaction is ordered when it waits for
+a lock only while holding locks before it; `ordered_no_cycle` shows that then
+no transactions wait for one another in a cycle.
+
+The merged append is ordered: it locks its instance rows in `instance_id`
+order, then inserts tuples in `(instance_id, hashes)` order. So is a removal,
+which inserts its tombstones in `(instance_id, hashes)` order and locks no
+instance row. jinaga-server's eviction at `8fec256` (`evictWhere`) is not: it
+marks instance rows evicted with one `UPDATE` and deletes their tuples with
+one `DELETE`, each in scan order. It must lock the instance rows with
+`SELECT … ORDER BY instance_id FOR UPDATE` before the `UPDATE`, and the tuple
+rows with `SELECT … ORDER BY instance_id, hashes FOR UPDATE` before the
+`DELETE`. -/
 
 /-- A transaction's locks: those it holds, and the one it waits for. -/
 structure Locks where

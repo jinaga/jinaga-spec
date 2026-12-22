@@ -461,6 +461,8 @@ There are these kinds, among others, all generated from the definitions (`vector
   for all of them.
 - `feed-log/`: an interleaving of writers, removals and readers on one feed
   log, with the page and bookmark each read returns (jinaga-spec#158).
+- `feed-log-upgrade/`: the same for a rolling upgrade, #158's three
+  transactions and the merged writer on one log (jinaga-spec#158).
 
 The inverse vectors are named cases plus fixed random seeds. `lake exe vectors`
 refuses to write a set that leaves out any shape in its coverage list, which

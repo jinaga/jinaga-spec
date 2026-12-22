@@ -9040,7 +9040,8 @@ reservation and move `W`. Its load test (`integration-test/load/RESULTS.md`,
 "fix 3") finds those three transactions, about 16 statements, the main write
 cost left, and proposes one transaction. `FeedLog.lean` states that protocol
 and `Proofs/FeedLog.lean` proves it safe. Established by proof, the vectors
-of `vectors/feed-log/` and the mutants of `FeedLogMutants.lean`.
+of `vectors/feed-log/` and `vectors/feed-log-upgrade/`, and the mutants of
+`FeedLogMutants.lean`.
 
 **The protocol.** One transaction per append, at read committed:
 
@@ -9073,21 +9074,31 @@ another transaction sees is reserved. `FeedLog.lean` keeps only `W`
 `next_position` column are not needed once every writer takes this path.
 
 **What is proved.** Over every interleaving of writers (`begin`, `commit`,
-`abort`), removals and readers (`snap` then `read`), from the empty log:
+`abort`), removals and readers (`snap` then `read`), from any state
+satisfying `Inv`: no two rows share a position or a tuple, every row is at or
+below `W`, and every reader is caught up (below). The states the merged
+protocol reaches from the empty log satisfy it (`reach_inv`), and so does a
+state of the rolling upgrade once `N = W + 1` (`merged_switch`).
 
 | requirement (#158 comment) | theorem | hypotheses |
 |---|---|---|
-| Unique, monotonic allocation; no hole from a rollback | `reach_dense`: positions are `1 … W` in commit order | reachable |
+| Unique, monotonic allocation; no hole from a rollback | `reach_dense`: positions are `1 … W` in commit order | reached from the empty log |
 | Watermark monotonicity | `run_mark_mono` | none |
-| No late publication | `no_late_publication`: a row of any later state at or below `W` is a row now | reachable |
-| Watermark safety and maximality | `committed_visible`: every committed row is at or below `W`, and `reach_dense`: `W` is the last position | reachable |
-| Read completeness | `reach_caught`: every row at or below a reader's bookmark was served to it, unless removed | reachable |
-| No row twice; a tuple once | `reach_got_sorted`, `reach_tup_nodup` | reachable |
+| No late publication | `no_late_publication`: a row of any later state at or below `W` is a row now | none |
+| Watermark safety and maximality | `committed_visible`: every committed row is at or below `W`, and `reach_dense`: `W` is the last position | `Inv` |
+| Read completeness | `caught`: every row at or below a reader's bookmark was served to it, unless removed | `Inv` |
+| No row twice; a tuple once | `got_sorted`, `tup_nodup` | `Inv` |
 | Deletion stability | `remove_stable`, `page_not_removed` | none |
 | Rollback | `abort_restores` | none |
-| The fundamental theorem | `delivered`: a reader that reads `x.pos` times with a positive limit receives committed row `x`, unless removed | reachable; `x` committed; the reader's open snapshot, if any, holds `x` |
-| Equivalence to #158 | `merged_refines` | none |
+| The fundamental theorem | `delivered`: a reader that reads `x.pos` times with a positive limit receives committed row `x`, unless removed | `Inv`; `x` committed; the reader's open snapshot, if any, holds `x` at or below its `W` |
+| Refinement of #158 (one way) | `merged_refines` | none |
+| The rolling upgrade is safe | `inv158_reach`, `step158_grows` | none |
+| The switch | `idle_iff`: `N = W + 1` exactly when nothing is reserved; `merged_switch`: from such a state, every row above holds | #158's invariant (`inv158_reach`); `N = W + 1` |
 | Deadlock freedom | `ordered_no_cycle` | every transaction locks in one order |
+
+A page is in position order (the statement's `ORDER BY position`), not commit
+order: under #158 the two differ, and a log switched to the merged protocol
+keeps #158's rows.
 
 `delivered`'s bound is crude, one read per position, because the proof uses
 only that every read of at least one row moves the bookmark: a full page to its
@@ -9098,22 +9109,60 @@ appends to the same instance, which wait for its lock. Writer independence
 (#158's "a writer can complete without waiting for earlier writers") is given
 up on purpose: appends to one instance are serialized.
 
-**Refinement.** `merged_refines`: every interleaving of the merged protocol
-leaves the readers, their bookmarks and every page they were served, as some
-interleaving of #158's three transactions (`State158.step`) does, with
-nothing pending and `N = W + 1`. Each tuple the merged transaction inserts is
-#158's `reserve 1`, `insert`, `complete` run back to back
+**Refinement, one way.** `merged_refines`: every interleaving of the merged
+protocol leaves the readers, their bookmarks and every page they were served,
+as some interleaving of #158's three transactions (`State158.step`) does,
+with nothing pending and `N = W + 1`. Each tuple the merged transaction
+inserts is #158's `reserve 1`, `insert`, `complete` run back to back
 (`push_refines`); the merged commit hides the states between them, which
-only removes observations. So what holds of #158's readers holds of the
-merged protocol's.
+only removes observations. The converse does not hold: #158 has interleavings
+(a reservation pending while a later one commits) the merged protocol does
+not. So what holds of every #158 reader holds of every merged reader. Of
+#158, what is proved is `inv158_reach`: positions and tuples unique, no row
+published below `W` late (`step158_grows`), and every reader served every row
+at or below its bookmark, in position order, unless removed. Liveness of
+#158 is not proved, and does not hold: a stranded reservation holds `W` back
+until it is drained or the instance evicted.
 
-**Rolling upgrade.** While three-transaction writers may still run, the merged
-writer must read `N` and the pending reservations under the lock, insert at
-`N, N + 1, …`, set `N`, and set `W := max(W, min(P) - 1 or N - 1)`, exactly
-#158's `resolve`. That transaction is #158's reserve, insert and complete run
-back to back under one lock and committed together, so it is a behavior of
-#158 by definition; `push_refines` is its case with nothing pending. After the
-upgrade, `W := W + |fresh|` is the same rule.
+**The switch, and a rolling upgrade.** The first statement of this section
+said that after an upgrade "`W := W + |fresh|` is the same rule". It is only
+when `N = W + 1` and nothing is reserved. jinaga-server at `8fec256` can
+leave rows above `W` (the unique key on `feed_log_tuple` is on
+`(instance_id, hashes)` only, not on the position): a reservation whose insert
+committed and whose resolve never ran. Counterexample (`stranded-reservation`
+in `vectors/feed-log-upgrade/`): `W = 4`, `N = 7`, stranded committed rows
+`t5 @ 5`, `t6 @ 6`. A merged append of `t9` at `W + 1` inserts `t9 @ 5` and
+sets `W = 5`; a reader at `4` reading one row gets `[t5]` and bookmark `5`,
+and never receives `t9`. The mutant `unguarded` is that writer, and the
+vector catches it.
+
+The procedure proved safe (`State158.step`, `.append`):
+
+```
+merged append, during or after a rolling upgrade:  -- one transaction
+  lock the instance rows, in instance_id order, FOR UPDATE
+  for each locked instance i:
+    if N_i ≠ W_i + 1: refuse (evict i)            -- something is reserved
+    else: insert fresh at W_i + 1, …; W_i := W_i + |fresh|; N_i := W_i + 1
+  COMMIT
+draining a reservation left by a #158 writer:     -- #158's own resolve
+  complete it if its insert committed, abort it if not
+```
+
+The check is made under the lock on every append, not once: while a #158
+writer can still run it can reserve after any merged append, and the merged
+append must keep `N = W + 1` so that the reservation starts above its rows.
+`idle_iff` shows that `N = W + 1` holds exactly when no reservation is
+pending, so reading the instance row is the whole check; a check of the
+reservation table as well is redundant but harmless. Once every reservation is
+drained, `N = W + 1` (the resolve that empties the pending list sets
+`W = N - 1`), and `merged_switch` shows the state then satisfies `Inv`, so
+every merged theorem above holds from it, gaps that #158 left included.
+`inv158_reach` covers the whole upgrade: any interleaving of #158's four
+steps, merged appends, removals and readers keeps #158's invariant. Instead
+of refusing, a merged writer that finds a reservation may also append as
+#158 does (insert at `N`, `W` by #158's resolve): that is #158's reserve,
+insert and complete in one transaction, which `inv158_reach` covers too.
 
 **Mutants** (`FeedLogMutants.lean`; each is caught by the named vector, and
 `lake exe vectors` refuses a set that leaves one uncaught):
@@ -9123,9 +9172,10 @@ upgrade, `W := W + |fresh|` is the same rule.
 | `unlockBeforeCommit`: the lock released once `W` is read (an advisory lock released early); the next writer reads the committed `W` | `reach_dense` (two rows at one position), `delivered` | `unlock-before-commit` |
 | `publishAtBegin`: `W` committed when positions are allocated | `no_late_publication`, `delivered` | `publish-at-begin` |
 | `sequence`: positions from a sequence, outside the lock, not rolled back; `W` moved to the committer's last position (jinaga-server#203's hole) | `no_late_publication`, `reach_dense` | `commit-order`, `abort-leaves-no-gap` |
-| `twoStatements`: a reader reads rows, then `W` in a later statement | `reach_caught` | `snapshot` |
-| `noDedup`: no unique key | `reach_tup_nodup` | `appended-twice` |
+| `twoStatements`: a reader reads rows, then `W` in a later statement | `caught` | `snapshot` |
+| `noDedup`: no unique key | `tup_nodup` | `appended-twice` |
 | `noTombstone`: a removal marks only an inserted row | `remove_stable` | `remove-before-insert` |
+| `unguarded`: the merged writer appends at `W + 1` and sets `N = W + 1` whatever is reserved | `inv158_reach` (two rows at one position) | `stranded-reservation` |
 
 The lock must be held to commit: `unlockBeforeCommit` and `sequence` are the
 two ways of letting a later allocation commit first, and both fail.
@@ -9143,13 +9193,33 @@ rows in `instance_id` order and holds them to commit. Readers read one
 instance per statement, so the per-instance argument applies to each
 instance unchanged (#158's comment, "feed non-atomicity"); the save's
 transaction makes its instances' appends commit together, which no reader can
-observe and no theorem needs. `ordered_no_cycle` gives deadlock freedom when
-every transaction that waits for an instance row or a tuple key holds only
-locks before it in one order (instance rows by `instance_id`, then tuple keys
-by `(instance_id, hashes)`).
+observe and no theorem needs.
+
+*Lock order.* `ordered_no_cycle` gives deadlock freedom when every
+transaction waits for a lock only while holding locks before it in one order.
+The order must cover every row two transactions can both lock: instance rows
+by `instance_id`, then tuple rows by `(instance_id, hashes)`. The theorem
+takes locks as numbers, the ranks of that order; it does not model which
+statement takes which lock, so each transaction's conformance is argued from
+its SQL:
+
+| transaction | instance rows | tuple rows | ordered |
+|---|---|---|---|
+| merged append | `SELECT … ORDER BY instance_id FOR UPDATE` | insert `ORDER BY instance_id, hashes` | yes |
+| removal (`remove`) | none (reads them unlocked) | insert `ORDER BY instance_id, hashes` | yes |
+| eviction (`evictWhere`) | one `UPDATE`, scan order | one `DELETE … WHERE instance_id = ANY(…)`, scan order | no (divergences 5 and 6) |
+
+Locking instance rows in order is not enough: a removal holds tuple rows and
+no instance row, so an eviction deleting tuples in scan order can wait for a
+removal that waits for it. The eviction must lock its tuple rows with
+`SELECT 1 FROM feed_log_tuple WHERE instance_id = ANY(…) ORDER BY
+instance_id, hashes FOR UPDATE` before its `DELETE` (or the removal take the
+instance rows in order first, `FOR SHARE`, which serializes it with
+appends). #158's own writers lock reservation rows too, which the merged
+protocol has none of; their order is not argued here.
 
 **Divergences in jinaga-server at `8fec256`** (confirmed by reading the
-code; nothing is filed):
+code, and the sixth against Postgres in review; nothing is filed):
 
 1. *The load test's reason for fix 3.* `RESULTS.md` says the reservation
    transaction can go "since saves are already serialized by the save lock".
@@ -9168,7 +9238,8 @@ code; nothing is filed):
    pending reservation that holds `W` until the instance is evicted (the
    module's own "Limits"). With one transaction, a crash rolls back and
    nothing is stranded; the reservation table, its fence and the abort path
-   go.
+   go once no #158 writer can run. Until then a stranded reservation makes
+   `N ≠ W + 1`, and the merged writer must refuse (*The switch*).
 4. *"Positions are never reused within a generation."* True of the three
    transactions. With one, a rolled-back append's positions are taken by the
    next, by design: they were above `W`, so no bookmark ever named them. The
@@ -9182,6 +9253,14 @@ code; nothing is filed):
    problem (a failed append evicts; a failed eviction is retried), but the
    merged protocol holds the locks across the insert, so the window grows. A
    `SELECT … ORDER BY instance_id FOR UPDATE` before the `UPDATE` closes it.
+6. *Eviction's tuple delete.* The same `evictWhere` then runs `DELETE FROM
+   feed_log_tuple WHERE instance_id = ANY(…)`, which locks tuple rows in scan
+   order, while `remove()` takes tuple rows in `(instance_id, hashes)` order
+   and no instance row. An eviction and a removal on the same instance can
+   each hold a tuple row the other waits for; a review reproduced the
+   deadlock against Postgres. The fix is above (*Lock order*). The previous
+   version of this section, and the docstring of `FeedLog.lean`, said that
+   locking instance rows in order sufficed; it does not.
 
 Not divergent: `resolve` computes `max(W, min(P) - 1 or N - 1)` from the
 reservations of the instance's generation under the lock, as
@@ -9189,7 +9268,8 @@ reservations of the instance's generation under the lock, as
 `REPEATABLE READ` transaction when mapping a fact-id bookmark; removal is its
 own transaction with a tombstone, as `remove` is.
 
-**Not modelled.** Eviction and generations (a log rebuilt is a new log, and a
+**Not modelled.** Eviction and generations (so a refused merged append
+leaves the log as it was, where jinaga-server evicts; a log rebuilt is a new log, and a
 bookmark of an old generation restarts at 0); the fact-id bookmark crossing to
 a log (`resumePosition`); crash recovery beyond rollback; the save and
 `afterSave`'s inverses (which tuples an append carries).

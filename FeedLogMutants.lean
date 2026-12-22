@@ -24,6 +24,12 @@ theorem of `Proofs/FeedLog.lean` it breaks:
   is delivered twice.
 - `noTombstone`: a removal marks only a row already inserted. Breaks
   `remove_stable`, so a tuple removed before its insert is delivered.
+
+And of `State158.step`, the rolling upgrade (`upgradeMutants`):
+
+- `unguarded`: the merged writer appends at `W + 1` and sets `N = W + 1`
+  whatever is reserved. Breaks `inv158_reach` (two rows at one position), so
+  a reader's bookmark passes a tuple it never receives.
 -/
 namespace JinagaSpec.FeedLog
 
@@ -48,15 +54,10 @@ structure MState where
   inflight : List (Nat × Nat × List Nat) := []
   readers : Nat → Reader := fun _ => {}
 
-def MState.setReader (s : MState) (r : Nat) (rd : Reader) : MState :=
-  { s with readers := fun q => if q = r then rd else s.readers q }
-
-/-- Insert the tuples at `base + 1, …`, skipping one already in the log
-unless `dedup` is off, and move `W` up to the last. -/
-def insertAt (dedup : Bool) (d : Db) (base : Nat) (ts : List Nat) : Db :=
-  let d := ((List.range ts.length).zip ts).foldl (fun (l : Db) (i, t) =>
-    if dedup && l.rows.any (·.tup == t) then l else { l with rows := l.rows ++ [⟨base + 1 + i, t⟩] }) d
-  { d with mark := max d.mark (base + ts.length) }
+/-- Insert the tuples at `base + 1, …`, skipping one already in the log, and
+move `W` up to the last. -/
+def insertAt (d : Db) (base : Nat) (ts : List Nat) : Db :=
+  { d with rows := placeRows d.rows (base + 1) ts, mark := max d.mark (base + ts.length) }
 
 /-- `Db.append` with no unique key. -/
 def appendNoDedup (d : Db) (ts : List Nat) : Db :=
@@ -85,7 +86,7 @@ def MState.step (m : Mutant) (s : MState) : Event → MState
     match s.inflight.find? (·.1 == w) with
     | none => s
     | some (_, base, ts) =>
-      let db := if m.early then insertAt (!m.noDedup) s.db base ts
+      let db := if m.early then insertAt s.db base ts
         else if m.noDedup then appendNoDedup s.db ts else s.db.append ts
       { s with db, lock := if s.lock == some w then none else s.lock,
                inflight := s.inflight.filter (·.1 != w) }
@@ -95,16 +96,15 @@ def MState.step (m : Mutant) (s : MState) : Event → MState
   | .remove t =>
     if m.noTombstone && !s.db.rows.any (·.tup == t) then s
     else { s with db := { s.db with removed := t :: s.db.removed } }
-  | .snap r => s.setReader r { s.readers r with snap := some s.db }
+  | .snap r => { s with readers := setReader s.readers r { s.readers r with snap := some s.db } }
   | .read r limit =>
     let rd := s.readers r
     let (p, b) := (s.view m rd).page rd.bookmark limit
-    s.setReader r { bookmark := b, snap := none, got := rd.got ++ p }
+    { s with readers := setReader s.readers r { bookmark := b, snap := none, got := rd.got ++ p } }
 
 /-- The answers of a case's events under the mutant. -/
-def mutantAnswers (m : Mutant) (es : List Event) : List (Option (List Row × Nat)) :=
-  (es.foldl (fun (out, s) e => (out ++ [s.answer m e], s.step m e))
-    (([] : List (Option (List Row × Nat))), ({} : MState))).1
+def mutantAnswers (m : Mutant) : List Event → List (Option (List Row × Nat)) :=
+  answersOf {} (MState.step m) (MState.answer m)
 
 def feedLogMutants : List (String × Mutant) := [
   ("unlockBeforeCommit", { unlockBeforeCommit := true }),
@@ -115,21 +115,39 @@ def feedLogMutants : List (String × Mutant) := [
   ("noTombstone", { noTombstone := true })
 ]
 
-/-- Each case's answers by `State.step` and by the mutant family with no flag
-set agree; each case catches the mutants it names; every mutant is caught. -/
-def checkCases : Except String Unit := do
+/-- The merged writer with no check of `N = W + 1`. -/
+def State158.unguarded (s : State158) : Event158 → State158
+  | .append ts =>
+    let log := s.db.log.append ts
+    { s with db := { s.db with next := log.mark + 1, log } }
+  | e => s.step e
+
+def upgradeMutants : List (String × (State158 → Event158 → State158)) := [
+  ("unguarded", State158.unguarded)
+]
+
+/-- Each case catches the mutants it names, by answering differently from
+`oracle`; every mutant is caught. -/
+def checkFamily {ε μ : Type} (cases : List (Case ε)) (oracle : List ε → List (Option (List Row × Nat)))
+    (mutants : List (String × μ)) (run : μ → List ε → List (Option (List Row × Nat))) : Except String Unit := do
   for c in cases do
-    let oracle := answers c.events
-    unless mutantAnswers {} c.events == oracle do
-      throw s!"feed log case {c.name}: the mutant family differs from State.step"
     for label in c.catches do
-      match feedLogMutants.find? (·.1 == label) with
+      match mutants.find? (·.1 == label) with
       | none => throw s!"feed log case {c.name}: no mutant named {label}"
       | some (_, m) =>
-        unless mutantAnswers m c.events != oracle do
+        unless run m c.events != oracle c.events do
           throw s!"feed log case {c.name} does not catch the mutant \"{label}\""
-  for (label, _) in feedLogMutants do
+  for (label, _) in mutants do
     unless cases.any (·.catches.contains label) do
       throw s!"no feed log vector catches the mutant \"{label}\""
+
+/-- The mutant family with no flag set answers every case as `State.step`
+does, and both families are caught. -/
+def checkCases : Except String Unit := do
+  for c in cases do
+    unless mutantAnswers {} c.events == answers c.events do
+      throw s!"feed log case {c.name}: the mutant family differs from State.step"
+  checkFamily cases answers feedLogMutants mutantAnswers
+  checkFamily upgradeCases answers158 upgradeMutants fun step => answersOf {} step State158.answer
 
 end JinagaSpec.FeedLog

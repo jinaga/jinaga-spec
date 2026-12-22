@@ -1364,7 +1364,28 @@ and bookmark of the read, before it is applied. Tuples, writers and readers
 are numbers. The cases: `commit-order`, `publish-at-begin`,
 `unlock-before-commit`, `abort-leaves-no-gap`, `snapshot`, `appended-twice`,
 `remove-before-insert`, `remove-after-read` and `pages`.
-`ports/typescript/run-feed-log-vectors.ts` (`npm run feed-log`) runs them.
+`ports/typescript/run-feed-log-vectors.ts` (`npm run feed-log`) runs them
+against the TypeScript port of the model; jinaga-server's log, which appends
+in #158's three transactions and leaves a position empty for a tuple already
+logged, would fail `appended-twice`.
+
+## `feed-log-upgrade/<name>.json`
+
+The rolling upgrade (`State158.step`, jinaga-spec#158): #158's three
+transactions and the merged writer on one instance, with the page and next
+bookmark each read returns. Generated from `upgradeCases` in
+`JinagaSpec/FeedLogCases.lean`; `lake exe vectors` refuses a set that leaves
+a mutant of `upgradeMutants` (`FeedLogMutants.lean`) uncaught. The format is
+`feed-log/`'s, with these events: `reserve` (`count` positions from `N`,
+pending), `insert` (a pending, uncommitted reservation's `tuples` at `first,
+first + 1, …`, skipping a tuple already logged, and the reservation marked
+committed), `complete` and `abort` (resolve the reservation at `first`, if
+committed or not, and move `W` to `min(P) - 1`, or `N - 1` with nothing
+pending), `append` (the merged writer: when `N = W + 1`, the new `tuples` at
+`W + 1, …`, and `N` kept at `W + 1`; otherwise nothing), `remove`, `snap` and
+`read`. The cases: `stranded-reservation` (the counterexample to appending at
+`W + 1` with a reservation stranded, and its drain) and `rolling-upgrade`.
+`npm run feed-log` runs them against `FeedLog158`.
 
 ## `purge/<name>.json`
 

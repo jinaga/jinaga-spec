@@ -2108,9 +2108,21 @@ def feedLogEventToJson : FeedLog.Event → Json
   | .snap r => Json.mkObj [("snap", Json.mkObj [("reader", Json.num r)])]
   | .read r l => Json.mkObj [("read", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
 
-def feedLogVector (c : FeedLog.Case) : Json :=
-  let steps := (c.events.zip (FeedLog.answers c.events)).map fun (e, a) =>
-    match feedLogEventToJson e, a with
+def feedLog158EventToJson : FeedLog.Event158 → Json
+  | .reserve c => Json.mkObj [("reserve", Json.mkObj [("count", Json.num c)])]
+  | .insert f ts => Json.mkObj [("insert", Json.mkObj [("first", Json.num f),
+      ("tuples", Json.arr (ts.map fun (t : Nat) => Json.num t).toArray)])]
+  | .complete f => Json.mkObj [("complete", Json.mkObj [("first", Json.num f)])]
+  | .abort f => Json.mkObj [("abort", Json.mkObj [("first", Json.num f)])]
+  | .append ts => Json.mkObj [("append", Json.mkObj [("tuples", Json.arr (ts.map fun (t : Nat) => Json.num t).toArray)])]
+  | .remove t => Json.mkObj [("remove", Json.mkObj [("tuple", Json.num t)])]
+  | .snap r => Json.mkObj [("snap", Json.mkObj [("reader", Json.num r)])]
+  | .read r l => Json.mkObj [("read", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
+
+def feedLogVector {ε : Type} (toJson : ε → Json) (answers : List ε → List (Option (List FeedLog.Row × Nat)))
+    (c : FeedLog.Case ε) : Json :=
+  let steps := (c.events.zip (answers c.events)).map fun (e, a) =>
+    match toJson e, a with
     | Json.obj kvs, some (p, b) => Json.obj (kvs.insert "expected" (Json.mkObj [
         ("page", Json.arr (p.map feedLogRowToJson).toArray), ("bookmark", Json.num b)]))
     | j, _ => j
@@ -2202,7 +2214,13 @@ def main (args : List String) : IO Unit := do
   | .error msg => throw <| IO.userError msg
   | .ok () => pure ()
   for c in FeedLog.cases do
-    IO.FS.writeFile (feedLogDir / s!"{c.name}.json") ((feedLogVector c).pretty ++ "\n")
+    IO.FS.writeFile (feedLogDir / s!"{c.name}.json")
+      ((feedLogVector feedLogEventToJson FeedLog.answers c).pretty ++ "\n")
+  let upgradeDir := root / "feed-log-upgrade"
+  IO.FS.createDirAll upgradeDir
+  for c in FeedLog.upgradeCases do
+    IO.FS.writeFile (upgradeDir / s!"{c.name}.json")
+      ((feedLogVector feedLog158EventToJson FeedLog.answers158 c).pretty ++ "\n")
   let streamDir := root / "feed-stream"
   IO.FS.createDirAll streamDir
   checkStreamCases

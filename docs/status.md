@@ -570,13 +570,17 @@ last checked; check the issue before acting on one.
   `claude/lucid-euler-834q9k`. `FeedLog.lean` states the merged append (lock
   the instance row to commit, insert the new tuples at `W + 1, …`, set `W`)
   and `Proofs/FeedLog.lean` proves it over every interleaving: `reach_dense`,
-  `no_late_publication`, `reach_caught`, `delivered`, `merged_refines` (a
-  behavior of #158's three transactions) and `ordered_no_cycle`. Six mutants,
-  each caught by a vector (`vectors/feed-log/`); ported to
+  `no_late_publication`, `caught`, `delivered`, `merged_refines` (a
+  behavior of #158's three transactions, one way) and `ordered_no_cycle`.
+  The rolling upgrade (#158's writers and the merged writer on one instance,
+  the merged writer appending only when `N = W + 1`) keeps #158's invariant
+  (`inv158_reach`), and a state with `N = W + 1` is one the merged theorems
+  hold from (`merged_switch`). Seven mutants, each caught by a vector
+  (`vectors/feed-log/`, `vectors/feed-log-upgrade/`); ported to
   `ports/typescript/feed-log.ts`. jinaga-server is unchanged: the
-  pseudocode, the rolling-upgrade rule and five divergences at `8fec256`
-  (eviction's lock order among them) are in `docs/findings.md`, "Feed log:
-  the append in one transaction". Not filed.
+  pseudocode, the switch procedure, the lock order over instance and tuple
+  rows and six divergences at `8fec256` are in `docs/findings.md`, "Feed
+  log: the append in one transaction". Not filed.
 
 - jinaga-spec#165, the tiers of specifications, T1 (2026-12-08), on
   `claude/zealous-rubin-dxp9dk-t1-chain`. `isChain` (`Chain.lean`, ported to

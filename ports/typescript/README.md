@@ -328,12 +328,20 @@ npm run feed-log
 PORT=./my-feed-log.ts npm run feed-log
 ```
 
-Runs each `vectors/feed-log/` interleaving against `feed-log.ts`, the port
-of `JinagaSpec/FeedLog.lean`, or against the `FeedLog` class that `PORT`
-exports: `step(event)` applies one event, and `pageOf(reader, limit)` answers
+Runs each `vectors/feed-log/` interleaving against `FeedLog` and each
+`vectors/feed-log-upgrade/` interleaving against `FeedLog158`, in
+`feed-log.ts`, the port of `JinagaSpec/FeedLog.lean`, or in the module `PORT`
+names: `step(event)` applies one event, and `pageOf(reader, limit)` answers
 what a read would return now. Every read's page and bookmark must equal the
 vector's, in order. The protocol's mutants run in Lean
 (`FeedLogMutants.lean`). Needs no jinaga.js checkout.
+
+These vectors check the TypeScript port of the model, not jinaga-server. The
+server at `8fec256` appends in #158's three transactions and would fail
+`appended-twice`: a tuple already in the log leaves its reserved position
+empty, so the next tuple's position differs (`docs/findings.md`, "Feed log",
+divergence 2). A runner against the server would have to drive its
+transactions and read its pages.
 
 ## Established feed vectors
 
