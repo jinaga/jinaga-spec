@@ -577,10 +577,18 @@ last checked; check the issue before acting on one.
   (`inv158_reach`), and a state with `N = W + 1` is one the merged theorems
   hold from (`merged_switch`). Seven mutants, each caught by a vector
   (`vectors/feed-log/`, `vectors/feed-log-upgrade/`); ported to
-  `ports/typescript/feed-log.ts`. jinaga-server is unchanged: the
-  pseudocode, the switch procedure, the lock order over instance and tuple
-  rows and six divergences at `8fec256` are in `docs/findings.md`, "Feed
-  log: the append in one transaction". Not filed.
+  `ports/typescript/feed-log.ts`. The pseudocode, the switch procedure, the
+  lock order over instance and tuple rows and six divergences at `8fec256`
+  are in `docs/findings.md`, "Feed log: the append in one transaction". Not
+  filed. jinaga-server (`535681a`) now runs the merged writer alone: one
+  process per database and no #158 writer, so it dropped the upgrade path,
+  the `next_position ≠ W + 1` guard, the reservation table and the
+  eviction's ordered tuple lock (its removal locks the instance rows
+  first). The merged model's theorems from the empty log (`reach_inv`,
+  `reach_dense`, `delivered`, `no_late_publication`, …) cover what it does
+  now; `merged_switch`, `inv158_reach` with reservations, the
+  `feed-log-upgrade` vectors and the `unguarded` mutant describe a path it
+  lacks and stay as the model's history.
 
 - The feed log's watermark cache (2026-12-22), on
   `claude/lucid-euler-834q9k`. `FeedLogCache.lean` states jinaga-server's

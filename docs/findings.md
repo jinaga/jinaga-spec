@@ -9043,6 +9043,42 @@ and `Proofs/FeedLog.lean` proves it safe. Established by proof, the vectors
 of `vectors/feed-log/` and `vectors/feed-log-upgrade/`, and the mutants of
 `FeedLogMutants.lean`.
 
+**jinaga-server now: the merged writer alone (`535681a`, 2026-12-22).**
+The feed log never reached jinaga-server's main, and the server now assumes
+one process per database, so it has no #158 writer to upgrade from. It
+dropped the upgrade path: the `feed_log_reservation` table and the
+`next_position` column, the per-append guard (`next_position ≠ W + 1`
+evicts instead of appending), the eviction's delete of reservations and the
+`(instance_id, hashes)`-ordered tuple lock it took before its `DELETE`. Its
+append is the merged writer with no guard, which is the merged model itself:
+`State.step`'s `begin`, `commit` and `abort` read no `N` and check nothing.
+So what the server does now is covered from the empty log by `reach_inv`,
+`reach_dense`, `no_late_publication`, `committed_visible`, `caught`,
+`got_sorted`, `tup_nodup`, `delivered`, `remove_stable` and
+`abort_restores` (a log is always created empty, at a new generation, by
+`initialize`). Seen from #158's model, a run of `State158` from `{}` with
+only `.append`, `.remove`, `.snap` and `.read` never reserves, so
+`pending = []` throughout, and `Inv158.idle` (one direction of `idle_iff`)
+gives `N = W + 1` before every append: the guard is vacuous there. That is
+read off the invariant, not stated as a theorem of its own; `merged_refines`
+states the related direction (every merged run is a #158 run with nothing
+pending and `N = W + 1`). `merged_switch`, `inv158_reach` over interleavings
+with reservations, the vectors of `vectors/feed-log-upgrade/` and the
+`unguarded` mutant now describe a path the server lacks; they are kept as
+the model's history, and the proofs are unchanged.
+
+The lock order holds without the tuple lock. The server's removal now takes
+its instance rows with `SELECT … ORDER BY instance_id FOR UPDATE` before it
+writes tombstones, the alternative *Lock order* below names, so every
+transaction that writes a tuple row (append, removal, eviction) holds that
+instance's row first. An eviction's `DELETE` takes tuple rows in scan order,
+but no other transaction can hold a tuple row of an instance whose row the
+eviction holds, so the only locks anyone waits for are instance rows, taken
+in `instance_id` order: `ordered_no_cycle`'s hypothesis holds with tuple
+rows left out. The server's deadlock test ("evicts and removes overlapping
+tuples concurrently without a deadlock") now fails if the removal's instance
+lock is dropped.
+
 **The protocol.** One transaction per append, at read committed:
 
 ```
