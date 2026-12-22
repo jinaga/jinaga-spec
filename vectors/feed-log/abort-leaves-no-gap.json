@@ -1,0 +1,11 @@
+{"steps":
+ [{"begin": {"writer": 1, "tuples": [1]}},
+  {"abort": {"writer": 1}},
+  {"begin": {"writer": 2, "tuples": [2]}},
+  {"commit": {"writer": 2}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected": {"page": [{"tuple": 2, "position": 1}], "bookmark": 1}}],
+ "source": "jinaga-spec#158",
+ "name": "abort-leaves-no-gap",
+ "description":
+ "A writer locks to append tuple 1 and rolls back; another appends tuple 2, which takes position 1. A position allocated from a sequence is not rolled back, so tuple 2 takes position 2 and position 1 stays a permanent gap."}

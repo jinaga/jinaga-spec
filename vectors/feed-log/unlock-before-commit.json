@@ -1,0 +1,16 @@
+{"steps":
+ [{"begin": {"writer": 1, "tuples": [1]}},
+  {"begin": {"writer": 2, "tuples": [2]}},
+  {"commit": {"writer": 1}},
+  {"commit": {"writer": 2}},
+  {"begin": {"writer": 2, "tuples": [2]}},
+  {"commit": {"writer": 2}},
+  {"read": {"reader": 0, "limit": 1},
+   "expected": {"page": [{"tuple": 1, "position": 1}], "bookmark": 1}},
+  {"read": {"reader": 0, "limit": 1},
+   "expected": {"page": [{"tuple": 2, "position": 2}], "bookmark": 2}},
+  {"read": {"reader": 0, "limit": 1}, "expected": {"page": [], "bookmark": 2}}],
+ "source": "jinaga-spec#158",
+ "name": "unlock-before-commit",
+ "description":
+ "Writer 1 locks to append tuple 1 and writer 2 to append tuple 2 while writer 1's transaction is open; both commit; a reader reads one row at a time. Released before commit, the lock lets writer 2 read the watermark writer 1 has not committed, so both tuples take position 1, and the reader's second read skips one."}

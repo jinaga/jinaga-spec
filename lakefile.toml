@@ -18,6 +18,9 @@ name = "ContentMutants"
 [[lean_lib]]
 name = "LabelMutants"
 
+[[lean_lib]]
+name = "FeedLogMutants"
+
 [[lean_exe]]
 name = "check"
 root = "Check"

@@ -1,0 +1,11 @@
+{"steps":
+ [{"snap": {"reader": 0}},
+  {"begin": {"writer": 1, "tuples": [1]}},
+  {"commit": {"writer": 1}},
+  {"read": {"reader": 0, "limit": 10}, "expected": {"page": [], "bookmark": 0}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected": {"page": [{"tuple": 1, "position": 1}], "bookmark": 1}}],
+ "source": "jinaga-spec#158",
+ "name": "snapshot",
+ "description":
+ "A reader's snapshot is taken, a writer appends tuple 1 and commits, the reader's page is read from the snapshot, and it reads again. Read in two statements, rows first and then the watermark, the page has no rows and the bookmark moves past tuple 1."}

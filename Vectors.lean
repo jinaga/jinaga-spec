@@ -3,6 +3,7 @@ import JinagaSpec
 import CheckGen
 import ContentMutants
 import LabelMutants
+import FeedLogMutants
 
 /-!
 # Conformance vectors
@@ -2093,6 +2094,32 @@ def purgeVector (c : PurgeCase) : Json :=
       ("unchained", Json.bool (isUnchained c.pcs)),
       ("purgedRoots", ids ((g.purgeRoots c.pcs).map (·.id)))])]
 
+/-! ## Feed log vectors (jinaga-spec#158) -/
+
+def feedLogRowToJson (r : FeedLog.Row) : Json :=
+  Json.mkObj [("position", Json.num r.pos), ("tuple", Json.num r.tup)]
+
+def feedLogEventToJson : FeedLog.Event → Json
+  | .begin w ts => Json.mkObj [("begin", Json.mkObj [("writer", Json.num w),
+      ("tuples", Json.arr (ts.map fun (t : Nat) => Json.num t).toArray)])]
+  | .commit w => Json.mkObj [("commit", Json.mkObj [("writer", Json.num w)])]
+  | .abort w => Json.mkObj [("abort", Json.mkObj [("writer", Json.num w)])]
+  | .remove t => Json.mkObj [("remove", Json.mkObj [("tuple", Json.num t)])]
+  | .snap r => Json.mkObj [("snap", Json.mkObj [("reader", Json.num r)])]
+  | .read r l => Json.mkObj [("read", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
+
+def feedLogVector (c : FeedLog.Case) : Json :=
+  let steps := (c.events.zip (FeedLog.answers c.events)).map fun (e, a) =>
+    match feedLogEventToJson e, a with
+    | Json.obj kvs, some (p, b) => Json.obj (kvs.insert "expected" (Json.mkObj [
+        ("page", Json.arr (p.map feedLogRowToJson).toArray), ("bookmark", Json.num b)]))
+    | j, _ => j
+  Json.mkObj [
+    ("name", c.name),
+    ("description", c.description),
+    ("source", c.source),
+    ("steps", Json.arr steps.toArray)]
+
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"
   let splitDir := root / "split"
@@ -2169,6 +2196,13 @@ def main (args : List String) : IO Unit := do
   checkEstablishedCases
   for c in establishedCases do
     IO.FS.writeFile (establishedDir / s!"{c.name}.json") ((establishedVector c).pretty ++ "\n")
+  let feedLogDir := root / "feed-log"
+  IO.FS.createDirAll feedLogDir
+  match FeedLog.checkCases with
+  | .error msg => throw <| IO.userError msg
+  | .ok () => pure ()
+  for c in FeedLog.cases do
+    IO.FS.writeFile (feedLogDir / s!"{c.name}.json") ((feedLogVector c).pretty ++ "\n")
   let streamDir := root / "feed-stream"
   IO.FS.createDirAll streamDir
   checkStreamCases

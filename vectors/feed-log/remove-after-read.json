@@ -1,0 +1,20 @@
+{"steps":
+ [{"begin": {"writer": 1, "tuples": [1, 2]}},
+  {"commit": {"writer": 1}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}, {"tuple": 2, "position": 2}],
+    "bookmark": 2}},
+  {"remove": {"tuple": 1}},
+  {"begin": {"writer": 1, "tuples": [3]}},
+  {"commit": {"writer": 1}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected": {"page": [{"tuple": 3, "position": 3}], "bookmark": 3}},
+  {"read": {"reader": 1, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 2, "position": 2}, {"tuple": 3, "position": 3}],
+    "bookmark": 3}}],
+ "source": "jinaga-spec#158",
+ "name": "remove-after-read",
+ "description":
+ "A reader receives tuples 1 and 2; tuple 1 is then removed, and tuple 3 appended. The reader's next read returns tuple 3 only, and a new reader receives tuples 2 and 3: removal changes no position."}

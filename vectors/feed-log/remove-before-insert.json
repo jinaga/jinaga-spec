@@ -1,0 +1,10 @@
+{"steps":
+ [{"remove": {"tuple": 1}},
+  {"begin": {"writer": 1, "tuples": [1, 2]}},
+  {"commit": {"writer": 1}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected": {"page": [{"tuple": 2, "position": 2}], "bookmark": 2}}],
+ "source": "jinaga-spec#158",
+ "name": "remove-before-insert",
+ "description":
+ "A save that excludes tuple 1 removes it before the save that completes it appends it. The removal is recorded whether or not the row exists, so the row is inserted removed and no reader receives it; tuple 2 still takes position 2."}
