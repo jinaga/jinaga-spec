@@ -9395,10 +9395,29 @@ never initialized a log never listens, and so never caches.
    and let a listener drop every entry. Found by reading the code; the limit
    was confirmed against Postgres, the server's path was not run.
 
+**One process per database (jinaga-server `3fc146d`).** jinaga-server now
+assumes one process per database, as the replicator's image (which wraps
+the Postgres image) deploys it, and the cross-process code is removed: no
+commit notifies, no process listens, and the cache is invalidated only by
+the process's own appends, evictions and ready marks, after their commits
+(the token rule stays, since reads and commits run concurrently on pooled
+connections). Divergence 1 above no longer applies: the code that sent the
+payload is gone. The deployed configuration is the one-process case of the
+model: one process, listening from the start (`listen` once, never `deaf`:
+the server caches without a listener), every commit its own and followed by
+`done`. In the model a commit also queues a notification to its own
+process; the server never delivers one, which is an interleaving in which
+`deliver` does not occur. The theorems quantify over every interleaving, so
+they cover these: `stutters`, `refill_mono`, `offer_refused` and
+`answers_le` hold unchanged, and `done_fresh` is the liveness bound (a
+save's own return), as it was for a process's own writes. `deliver_fresh`
+and the listener's flush (`keepWhileDeaf`) have no counterpart in one
+process, and `stale_in_flight` says nothing there, since the ghost queue
+keeps the undelivered marks. The proofs are unchanged.
+
 **Not modelled.** Several instances (jinaga-server keeps one entry and an
-invalidation sequence per instance, and an epoch for the cache; with one
-instance they are one count); `prune` and `setEnabled`; the evicted and
-initializing states, in which reads go to the fallback; the fact-id bookmark
+invalidation sequence per instance; with one instance they are one count);
+`prune` and `setEnabled`; the evicted and initializing states, in which reads go to the fallback; the fact-id bookmark
 crossing to a log (its read offers like any other database read).
 
 ## Where the proof effort went

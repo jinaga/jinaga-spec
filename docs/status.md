@@ -595,7 +595,12 @@ last checked; check the issue before acting on one.
   One divergence at jinaga-server `1124cbc`: a `NOTIFY` payload over
   Postgres's 8000 bytes fails the append and the eviction that should
   recover it, leaving logs ready without the save's tuples
-  (`docs/findings.md`, "Feed log: the watermark cache"). Not filed.
+  (`docs/findings.md`, "Feed log: the watermark cache"). Not filed. It no
+  longer applies: jinaga-server (`3fc146d`) now assumes one process per
+  database and removed the notifications, the listener and its heartbeat,
+  so the deployed configuration is the model's one-process case: its own
+  commits, each followed by `done`, and no `deliver`. `done_fresh` is its
+  liveness bound; the proofs are unchanged.
 
 - jinaga-spec#165, the tiers of specifications, T1 (2026-12-08), on
   `claude/zealous-rubin-dxp9dk-t1-chain`. `isChain` (`Chain.lean`, ported to
