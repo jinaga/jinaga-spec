@@ -23,10 +23,12 @@ structure RCase where
   /-- Labels of the mutants (`recoveryMutants`) this case must catch. -/
   catches : List String
 
-/-- What is committed at the end: the rows, the removed tuples, and `m`. -/
-abbrev Outcome := List FeedLog.Row × List Nat × Nat
+/-- What is committed at the end: the rows, the removed tuples, and `m`;
+and reader 0's bookmark and every row served to it. -/
+abbrev Outcome := List FeedLog.Row × List Nat × Nat × Nat × List FeedLog.Row
 
-def State.outcome (s : State) : Outcome := (s.db.rows, s.db.removed, s.high)
+def State.outcome (s : State) : Outcome :=
+  (s.db.rows, s.db.removed, s.high, (s.readers 0).bookmark, (s.readers 0).got)
 
 /-- The tuples a reader may be served, in position order of first holding. -/
 def State.served (s : State) : List Nat :=
@@ -88,6 +90,11 @@ def recoveryCases : List RCase := [
     feed := [⟨[1], [[2]]⟩]
     events := saved 1 1 ++ [query 1] ++ saved 2 2 ++ work 2 ++ [reinit, remove 1, append 1, advance]
     catches := ["noGeneration"] },
+  { name := "reader-across-crash"
+    description := "Tuple 0 holds fact 1, tuple 1 fact 2. Fact 2's work completes first, so tuple 1 takes position 1, and reader 0 reads to bookmark 1. The process dies with fact 1's work undone. Recovery reruns fact 1: tuple 0 takes position 2, above the reader's bookmark though its fact id is lower, and the reader's next read serves it."
+    feed := [⟨[1], []⟩, ⟨[2], []⟩]
+    events := saved 1 1 ++ saved 2 2 ++ work 2 ++ [read 0 10, crash, recover] ++ work 1 ++ work 2 ++ [advance, read 0 10]
+    catches := ["noRecovery"] },
   { name := "evict-at-startup"
     description := "Facts 1 and 2 are saved; fact 1's work completes, and the process dies. At startup the log is evicted and initialized again, and recovery reruns fact 2 into the new generation, where its tuple is already in the backfill, and fact 1, which m = 0 does not cover."
     feed := [⟨[1], []⟩, ⟨[2], []⟩]

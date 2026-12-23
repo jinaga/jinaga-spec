@@ -337,8 +337,13 @@ vector's, in order. Each `vectors/feed-log-cache/` interleaving runs against
 `FeedLogCache` in `feed-log-cache.ts`, the port of
 `JinagaSpec/FeedLogCache.lean`, or in the module `CACHE_PORT` names:
 `answerOf(event)` answers a read or a statement as `[rows, bookmark,
-cached]` before `step(event)` applies it. The protocol's mutants run in Lean
-(`FeedLogMutants.lean`). Needs no jinaga.js checkout.
+cached]` before `step(event)` applies it. Each `vectors/feed-log-recovery/`
+case runs against `FeedLogRecovery` in `feed-log-recovery.ts`, the port of
+`JinagaSpec/FeedLogRecovery.lean`, or in the module `RECOVERY_PORT` names,
+constructed with the vector's feed: after its last step, the rows, removed
+tuples, `high`, `served()` and reader 0's bookmark and rows must equal the
+vector's. The protocol's mutants run in Lean (`FeedLogMutants.lean`). Needs
+no jinaga.js checkout.
 
 These vectors check the TypeScript port of the model, not jinaga-server. The
 server at `8fec256` appends in #158's three transactions and would fail

@@ -56,7 +56,8 @@ and remove the tuples whose facts are committed there with a witness holding
 
 `done` and `saved` are ghosts: the facts whose log work has committed in the
 current generation, each with the horizon of its removal, and the saves
-committed whose result has not come back. The port ignores them.
+committed whose result has not come back. The port keeps `saved`, which
+stands for the results in flight, and not `done`.
 -/
 namespace JinagaSpec.FeedLog.Recovery
 

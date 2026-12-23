@@ -615,6 +615,32 @@ last checked; check the issue before acting on one.
   commits, each followed by `done`, and no `deliver`. `done_fresh` is its
   liveness bound; the proofs are unchanged.
 
+- The feed log's crash recovery (2026-12-23), on
+  `claude/lucid-euler-834q9k`. The merged model has no crash between a
+  save's commit and its log work, which jinaga-server leaves unrecovered
+  (`feed-log.ts`, "Limits"). `FeedLogRecovery.lean` states a durable
+  high-water mark `m` (an outbox in effect): `m := GREATEST(m, bound)`,
+  `bound` the least of the largest fact id known committed, every
+  outstanding save's floor (that number when it was issued) and every
+  pending fact less one; at startup every committed fact above `m` reruns
+  through the same calls, each writing only the generation its inverses
+  read. `Proofs/FeedLogRecovery.lean` proves, over every interleaving of
+  saves, out-of-order results and completions, failed calls, crashes,
+  recoveries and re-initializations: `quiet_exact` (a quiet log serves
+  exactly the feed's results), `high_safe`, `pending_cover`,
+  `quiet_advance`, `reach_log` (every reachable log is the merged
+  model's, so `reach_inv` and `reach_dense` hold), `replay_above`,
+  `recovered_delivered` and `content_perm`. Evicting every log at startup is
+  a re-initialization, covered. Seven mutants, each caught by a vector
+  (`vectors/feed-log-recovery/`); ported to
+  `ports/typescript/feed-log-recovery.ts`. Three divergences at
+  jinaga-server `c75ee2b`: the crash gap; a call written into a generation
+  newer than its inverses read, which serves an excluded tuple after a
+  re-initialization (no crash needed); an initialization a crash interrupts
+  is never finished (`docs/findings.md`, "Feed log: crash recovery", with
+  the protocol and the eight assumptions the server must enforce). Not
+  filed.
+
 - jinaga-spec#165, the tiers of specifications, T1 (2026-12-08), on
   `claude/zealous-rubin-dxp9dk-t1-chain`. `isChain` (`Chain.lean`, ported to
   `ports/typescript/chain.ts`, vectors `vectors/chain/`) decides

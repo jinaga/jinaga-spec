@@ -9332,7 +9332,8 @@ own transaction with a tombstone, as `remove` is.
 leaves the log as it was, where jinaga-server evicts; a log rebuilt is a new log, and a
 bookmark of an old generation restarts at 0); the fact-id bookmark crossing to
 a log (`resumePosition`); crash recovery beyond rollback; the save and
-`afterSave`'s inverses (which tuples an append carries).
+`afterSave`'s inverses (which tuples an append carries). The last two, and
+generations, are in "Feed log: crash recovery", below.
 
 ## Feed log: the watermark cache
 
@@ -9479,6 +9480,226 @@ keeps the undelivered marks. The proofs are unchanged.
 invalidation sequence per instance; with one instance they are one count);
 `prune` and `setEnabled`; the evicted and initializing states, in which reads go to the fallback; the fact-id bookmark
 crossing to a log (its read offers like any other database read).
+
+## Feed log: crash recovery
+
+jinaga-server (branch `claude/lucid-euler-834q9k` at `c75ee2b`) appends to its
+feed logs after the save commits, on the save's connection: `afterSave` runs
+the inverses, then one call of `jinaga_feed_log_remove` and one of
+`jinaga_feed_log_append`, each its own transaction. Nothing reruns that work
+if the process dies between the save's commit and the calls' commits
+(`feed-log.ts`, "Limits", citing #210's outbox), and nothing reconciles at
+startup, so the log stays `ready` without the save's tuples, or serving a
+tuple a lost removal should have marked. A swallowed failure of the eviction
+that recovers a failed append (`keepLogs`' `catch`) leaves the same gap in a
+running process. `FeedLogRecovery.lean` states the fix, a durable high-water
+mark; `Proofs/FeedLogRecovery.lean` proves it. Established by proof, the
+vectors of `vectors/feed-log-recovery/`, and the mutants of
+`FeedLogMutants.lean` (`recoveryMutants`).
+
+**The merged model covers no crash.** `FeedLog.lean`'s steps are a writer's
+`begin` and `commit` (the call), `abort` (a rollback or a lost connection),
+a removal, and a reader's `snap` and `read`. An append is a list of tuples
+handed to `begin`; which tuples, and whether a save's tuples are ever
+appended, is outside the model ("Not modelled": crash recovery beyond
+rollback, the save and `afterSave`'s inverses). `abort_restores` is the only
+crash the model has: an uncommitted call rolled back. Its theorems hold of
+whatever appends occur, so they say nothing of an append that never runs.
+
+**The model.** One instance, over a feed given as a list of possible tuples,
+each the facts it holds and the witnesses that would exclude it (one
+unnested negative level, the shapes jinaga-server logs, so a removal is
+permanent). A save commits a fact with an id above every committed id (the
+save lock); its result comes back later, in any order with other saves'. A
+fact's log work is three steps: `query` (the inverses, at the committed
+graph, a prefix of the ids since ids commit in order, so a *horizon*, and
+the instance's generation), `remove` and `append` (the two calls, each
+writing only if the generation still holds). `fail` rolls a call back and
+starts the fact's work over. `crash` drops the process's memory and every
+uncommitted step; `recover` makes every committed fact above `m` pending.
+`reinit` evicts the instance and initializes it again over the committed
+facts, in a new generation, with its readers starting over (atomic: the
+order of `initialize`'s own steps is argued in `feed-log.ts`, not here).
+
+**The protocol jinaga-server must implement.**
+
+```
+durable: m, one row (feed_log_mark.high bigint), in the store's schema
+memory (lost in a crash): known; outstanding saves, each with a floor;
+                          pending facts, each with its work's phase
+
+issue a save:      record it outstanding with floor := known
+save returns ids:  drop it from outstanding; its facts become pending;
+                   known := max(known, its ids)
+a fact's work:     query its inverses (after its commit) and note the
+                   generation of every instance read, before the queries;
+                   call remove, then call append, each writing an instance
+                   only if its generation is the one noted;
+                   then the fact is no longer pending
+a call fails:      roll back; the fact stays pending and its work reruns
+                   from the queries (no eviction is needed)
+advance m:         m := GREATEST(m, bound), where
+                   bound = min(known, every outstanding floor,
+                               every pending fact id - 1)
+                   at any time: in its own transaction, or inside an append
+                   call (computed before it is sent, with that call's facts
+                   counted done)
+startup:           known := max(fact_id); every committed fact with
+                   fact_id > m is pending; then serve. The pending work
+                   runs through the same calls, in any order, concurrently
+                   with new saves; m advances as it clears, and reaches
+                   max(fact_id) once nothing is pending (quiet_advance).
+deployment:        no m row yet: evict every log, then m := max(fact_id)
+```
+
+Why each part is there:
+
+- *The floor.* Saves run on different connections, so save B's result can
+  come back before save A's although A committed first with the smaller id.
+  A rule that reads only the facts it knows of (`min(pending) - 1`, or the
+  largest known when none is pending) moves `m` past A's fact before the
+  process knows it exists; a crash then loses it (`out-of-order-return`,
+  mutant `noFloor`). An outstanding save's ids are above the floor, because
+  every id known when it was issued committed before it began.
+- *Done means committed.* A fact counts against `bound` until its append
+  call has committed. Counted done once queried, `m` passes a fact whose
+  calls die in the crash (`mark-before-commit`, mutant `earlyMark`). Writing
+  `m` inside the append call, or after it, are both safe; writing it before
+  is not. A lower `m` is always safe, so concurrent writes need only
+  `GREATEST`.
+- *Not the largest completed id.* Work completes out of fact-id order
+  (`out-of-order-completion`, mutant `maxCompleted`).
+- *Recovery reruns removals too.* A lost removal is never made otherwise
+  (`replay-removal`, mutant `noRemoveReplay`).
+- *Idempotence.* A rerun meets tuples its earlier run positioned; the unique
+  key, `DISTINCT ON`, the positioned `NOT EXISTS` and the tombstone rule
+  absorb them (`replay-dedupe`, mutant `noDedup`, which breaks `reach_log`).
+- *The generation.* See divergence 2 below (`stale-generation`, mutant
+  `noGeneration`).
+
+**Theorems** (`Proofs/FeedLogRecovery.lean`; every interleaving of saves,
+results in any order, work completing in any order, failed calls, crashes at
+any point, recoveries and re-initializations; none takes a hypothesis on the
+feed):
+
+| requirement | theorem |
+|---|---|
+| (a) Once the live process has nothing outstanding or pending, a reader may be served exactly the feed's results over the committed facts, what a fresh backfill holds | `quiet_exact` |
+| `m`'s meaning: every committed fact at or below `m` has had its work committed | `high_safe` |
+| The live process knows of every committed fact whose work is not committed | `pending_cover` |
+| Once quiet, the next advance sets `m` to the largest committed id | `quiet_advance` |
+| (b) Every reachable log and its readers is a state the merged append reaches from the empty log, so `reach_inv` (positions and tuples unique, every row at or below `W`, readers caught up) and `reach_dense` hold through crashes, recoveries and re-initializations | `reach_log`, `recovery_inv`, `recovery_dense` |
+| A replayed tuple lands above `W`, out of fact-id order, behind no bookmark | `replay_above` |
+| (c) No gap for any reader: after a crash and recovery, once quiet, every result tuple holds a row, and a reader that keeps reading from any bookmark is served it unless it is removed meanwhile | `recovered_delivered` |
+| (d) Removals and appends of the same tuples, replayed in any order, serve the same tuples | `content_perm` |
+
+`reach_log` is a simulation: each step but a re-initialization is a run of
+the merged model's events on the log (`step_log`), and a re-initialization is
+the merged model's backfill from the empty log. So "evict every log at
+startup" needs nothing new: it is a re-initialization, and every theorem
+above covers it (`evict-at-startup`); readers of an old generation start at
+0, which `delivered` covers from the empty log.
+
+The proof's invariant (`RInv`) carries two ghosts: the facts whose work
+committed in the current generation, each with the horizon its removal read
+(the backfill's horizon for the facts it covers), and the saves committed
+whose result has not come back. A positioned tuple was in the results at a
+horizon of this generation (`pos`); a removed tuple is excluded (`rem`); a
+tuple whose last fact's work is done holds a position or is excluded
+(`cover`); a done fact's removal is in the log unless the backfill covers it
+(`done`). Exactness at a quiet state is then a comparison of horizons: a
+positioned tuple excluded by a witness whose last fact `g` is done was added
+at a horizon `a`; if `g`'s removal read a horizon `r ≤ a` the witness was
+visible to the add, else `r > a` and the removal saw the tuple. Since every
+committed graph is a prefix of one commit order, any two horizons compare,
+which is all that a replay at a later graph, out of order, needs.
+
+**Mutants** (`recoveryMutants`; each changes the final rows, removed tuples,
+`m` or a reader's rows of the named vector):
+
+| mutant | breaks | caught by |
+|---|---|---|
+| `maxCompleted`: `m` := largest fact id whose work completed | `high_safe`, so `quiet_exact` | `out-of-order-completion`, `out-of-order-return` |
+| `noFloor`: `bound` ignores outstanding saves | `high_safe` | `out-of-order-return` |
+| `earlyMark`: a fact counts done once queried (`m` written before its calls commit) | `high_safe` | `mark-before-commit` |
+| `noRemoveReplay`: recovery reruns only appends | `quiet_exact` | `replay-removal` |
+| `noDedup`: an append inserts a tuple already positioned | `reach_log` (unique tuples) | `replay-dedupe` |
+| `noRecovery`: nothing reruns at startup (jinaga-server today) | `pending_cover`, so `quiet_exact` | `crash-before-work`, `mark-before-commit`, `reader-across-crash` |
+| `noGeneration`: a call writes whatever generation the instance is in (jinaga-server today) | `quiet_exact` | `stale-generation` |
+
+The generator also checks `quiet_exact` on every vector: each ends quiet,
+serving exactly the feed's results.
+
+**Assumptions the server must enforce** (each is a guard or a step of the
+model):
+
+1. One process per database: no save, call or advance from another process,
+   and none while this one is down (`issue` requires the process up;
+   `recover` runs only when it is down). Recovery must set `known` and the
+   pending facts before the first save is issued; its reruns may then
+   interleave with new saves.
+2. Fact ids commit in id order, above every committed id (`save` requires
+   `i > top`): the advisory save lock, with ids taken inside it. Ids are
+   positive and never reused.
+3. `known`, the floors and the pending set live in the process's memory and
+   change only as above: `known` rises only from a save's returned ids or
+   from recovery's `max(fact_id)`, never from a read of the fact table
+   while saves are outstanding.
+4. A fact's inverses run after its save commits, and each reads committed
+   state (read committed, one statement a snapshot). The model gives a
+   fact's queries one horizon; the proof reasons tuple by tuple, each
+   tuple's membership decided by one statement from one fact, so a
+   statement per inverse, each at its own snapshot, is covered by the
+   argument, not by the theorem's text.
+5. The removal call commits before the append call, and the fact is not done
+   until every call it needs has committed (none, if its inverses return
+   nothing or no logged shape pins its type). Every save is tracked
+   outstanding, whether or not a logged shape pins its types: its ids still
+   count against the floor.
+6. Both calls write an instance only in the generation it had before the
+   fact's inverse queries began.
+7. A failed call leaves the fact pending. Evicting instead is also safe if
+   the fact stays pending; marking it done is not.
+8. The logged feeds have at most one, unnested, negative level, so a removal
+   is permanent (already a shape restriction of `analyzeShape`).
+
+**Divergences in jinaga-server at `c75ee2b`** (by reading the code; not run,
+not filed):
+
+1. *The crash gap.* As described above: no durable record of which facts'
+   log work committed, and no reconciliation at startup (`noRecovery`).
+   Also, after a failed append, `keepLogs` evicts; if that eviction fails on
+   the save's connection, the retry on a pooled connection is swallowed
+   (`.catch(e => Trace.error(e))`), and the log stays ready without the
+   save's tuples for the life of the process and beyond.
+2. *A call can write into a newer generation.* `keepLogs` runs the inverses
+   first, then looks up the instances by key, then calls. An instance
+   evicted and initialized again in between keeps its `instance_id`
+   (`initialize`'s `ON CONFLICT (instance_key) DO UPDATE … generation + 1`),
+   and `jinaga_feed_log_append` locks every instance not `evicted`,
+   initializing included, and writes the instance row's current generation.
+   So an add queried before a witness committed lands in the new
+   generation, after the witness's removal went to the old one (or found no
+   live instance) and the backfill left the tuple out: the tuple is served
+   though the witness excludes it, until the next eviction
+   (`stale-generation`). The window is the time from a save's inverse
+   queries to its calls, across an eviction and a re-initialization, so it
+   is rare, and it needs no crash. Fix: assumption 6, e.g. read the live
+   instances' generations of the shapes concerned before the inverses (or
+   keep them in memory, which one process per database makes exact) and
+   lock `WHERE instance_id = ANY($2) AND generation = <noted>`.
+3. *An initialization interrupted by a crash is never finished.* Step 1
+   commits the instance `initializing`; a crash before step 4 leaves it so.
+   On the next run `initialize`'s insert updates only an `evicted` row, so
+   it returns `isReady` (false) and the instance is never logged again until
+   something evicts it. Not a safety problem (an initializing log serves no
+   reader). Recovery should evict every instance left `initializing`.
+
+**Not modelled.** Several instances (a call writes all of a save's
+instances in one transaction, so done-ness per fact is the same event for
+each); several facts per save (one floor and one result for all of them);
+`initialize`'s own steps; an instance evicted and not yet initialized again
+(its reads go to the fallback); the fact-id bookmark crossing to a log.
 
 ## Where the proof effort went
 

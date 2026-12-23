@@ -141,6 +141,17 @@ theorem setPhase_keys (p : Proc) (i : Nat) (ph : Phase) :
   simp only [Proc.setPhase, List.map_map]
   congr 1; funext e; simp only [Function.comp]; split <;> simp_all
 
+theorem setPhase_outstanding (p : Proc) (i : Nat) (ph : Phase) :
+    (p.setPhase i ph).outstanding = p.outstanding := rfl
+
+theorem keys_filter {work : List (Nat × Phase)} {i j : Nat} (hj : j ∈ work.map (·.1)) (hne : j ≠ i) :
+    j ∈ (work.filter (·.1 != i)).map (·.1) := by
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hj
+  exact List.mem_map.mpr ⟨e, List.mem_filter.mpr ⟨he, by simpa using hne⟩, rfl⟩
+
+theorem not_saved {saved : List (Nat × Nat)} {k : Nat} (hn : saved.any (·.1 == k) = false) (j : Nat) :
+    (k, j) ∉ saved := fun hj => by simp [List.any_eq_false] at hn; exact hn _ _ hj rfl
+
 theorem foldr_min_le {xs : List Nat} {k : Nat} : xs.foldr min k ≤ k ∧ ∀ y ∈ xs, xs.foldr min k ≤ y := by
   induction xs with
   | nil => simp
@@ -278,7 +289,7 @@ theorem inv_save {f : Feed} {s : State} (h : RInv f s) {k i : Nat} (hk : s.proc.
       fun _ h => h, fun _ h => h⟩
   simp only [List.any_eq_true, beq_iff_eq] at hk
   obtain ⟨⟨k, φ⟩, hkφ, rfl⟩ := hk
-  have hnk : ∀ j, (k, j) ∉ s.saved := fun j hj => by simp [List.any_eq_false] at hn; exact hn _ _ hj rfl
+  have hnk := not_saved hn
   refine ⟨fun j hj => ?_, ?_, ?_, fun t ht => ?_, fun t ht => ?_, fun t x hx hd hw => ?_, fun g r hd => (h.done g r hd).ext he,
     fun j ph hj => ⟨hsub _ (h.work j ph hj).1, (h.work j ph hj).2.ext he⟩, fun j hj hl => ?_, fun _ j hj => ?_, ?_,
     fun hu j hj => ?_, h.floor, fun k' j hj => ?_, fun k' a b ha hb => ?_⟩
@@ -327,7 +338,7 @@ theorem inv_save {f : Feed} {s : State} (h : RInv f s) {k i : Nat} (hk : s.proc.
 
 theorem inv_issue {f : Feed} {s : State} (h : RInv f s) {k : Nat} (hn : s.saved.any (·.1 == k) = false) :
     RInv f { s with proc := { s.proc with outstanding := s.proc.outstanding ++ [(k, s.proc.known)] } } := by
-  have hnk : ∀ j, (k, j) ∉ s.saved := fun j hj => by simp [List.any_eq_false] at hn; exact hn _ _ hj rfl
+  have hnk := not_saved hn
   refine { h with
     pending := fun hu j hj => ?_, floor := fun k' φ hk => ?_, saved := fun k' j hj => ?_,
     knows := fun hu j hj => (h.knows hu j hj).imp id fun ⟨k', φ, ha, hb⟩ => ⟨k', φ, List.mem_append_left _ ha, hb⟩ }
@@ -403,8 +414,7 @@ theorem inv_query {f : Feed} {s : State} (h : RInv f s) (i : Nat) : RInv f (s.st
       · cases he
         exact ⟨hi, le_top hi, Nat.le_refl _, Nat.le_refl _, fun _ => h.start_le, fun hg => absurd rfl hg⟩
       · exact h.work j ph hj
-    · have := h.pending hu j hj
-      rwa [show (s.proc.setPhase i _).work.map (·.1) = s.proc.work.map (·.1) from setPhase_keys ..]
+    · simpa only [setPhase_keys, setPhase_outstanding] using h.pending hu j hj
   · exact h
 
 theorem inv_fail {f : Feed} {s : State} (h : RInv f s) (i : Nat) : RInv f (s.step f (.fail i)) := by
@@ -413,8 +423,7 @@ theorem inv_fail {f : Feed} {s : State} (h : RInv f s) (i : Nat) : RInv f (s.ste
   · rcases mem_setPhase hj with ⟨he, ph', hi⟩ | hj
     · cases he; exact ⟨(h.work i ph' hi).1, trivial⟩
     · exact h.work j ph hj
-  · have := h.pending hu j hj
-    rwa [show (s.proc.setPhase i _).work.map (·.1) = s.proc.work.map (·.1) from setPhase_keys ..]
+  · simpa only [setPhase_keys, setPhase_outstanding] using h.pending hu j hj
 
 theorem inv_remove {f : Feed} {s : State} (h : RInv f s) (i : Nat) : RInv f (s.step f (.remove i)) := by
   simp only [State.step]
@@ -437,22 +446,19 @@ theorem inv_remove {f : Feed} {s : State} (h : RInv f s) (i : Nat) : RInv f (s.s
     refine { h with
       pos := fun t ht => h.pos t (by simpa [hrows] using ht),
       rem := fun t ht => ?_,
-      cover := fun t x hx hd hw => by
-        have := h.cover t x hx hd hw; simpa [hrows] using this,
+      cover := fun t x hx hd hw => by simpa [hrows] using h.cover t x hx hd hw,
       done := fun g' r hd => (h.done g' r hd).ext he,
       work := fun j ph hj => ?_,
       pending := fun hu j hj => ?_ }
     · rcases (hrem t).mp ht with ht | ⟨-, ht⟩
       · exact h.rem t ht
-      · obtain ⟨x, hx, hw, hex⟩ := by simpa [mem_select] using mem_select.mp ht
-        exact ⟨x, hx, excluded_mono (fun _ h => h) b (excluded_iff.mpr (by
-          obtain ⟨w, hw', -, hww⟩ := hex; exact ⟨w, hw', hww⟩))⟩
+      · obtain ⟨x, hx, -, w, hw', -, hww⟩ := by simpa using mem_select.mp ht
+        exact ⟨x, hx, excluded_mono (fun _ h => h) b (excluded_iff.mpr ⟨w, hw', hww⟩)⟩
     · rcases mem_setPhase hj with ⟨he', -⟩ | hj
       · cases he'
         exact ⟨hi, a, b, c, fun hg => ⟨d hg, fun t ht => (hrem t).mpr (.inr ⟨hg, ht⟩)⟩, e⟩
       · exact ⟨(h.work j ph hj).1, (h.work j ph hj).2.ext he⟩
-    · have := h.pending hu j hj
-      rwa [show (s.proc.setPhase i _).work.map (·.1) = s.proc.work.map (·.1) from setPhase_keys ..]
+    · simpa only [setPhase_keys, setPhase_outstanding] using h.pending hu j hj
   · exact h
 
 theorem inv_append {f : Feed} {s : State} (h : RInv f s) (i : Nat) : RInv f (s.step f (.append i)) := by
@@ -507,8 +513,7 @@ theorem inv_append {f : Feed} {s : State} (h : RInv f s) (i : Nat) : RInv f (s.s
         · exact .inl ((hdone j).mpr (.inl h'))
         · by_cases hj' : j = i
           · exact .inl ((hdone j).mpr (.inr hj'))
-          · obtain ⟨e', he', rfl⟩ := List.mem_map.mp h'
-            exact .inr (.inl (List.mem_map.mpr ⟨e', List.mem_filter.mpr ⟨he', by simpa using hj'⟩, rfl⟩))
+          · exact .inr (.inl (keys_filter h' hj'))
         · exact .inr (.inr h')
     · rename_i hg
       refine { h with
@@ -518,8 +523,7 @@ theorem inv_append {f : Feed} {s : State} (h : RInv f s) (i : Nat) : RInv f (s.s
       · exact .inl h'
       · by_cases hj' : j = i
         · exact .inl (hj' ▸ e hg)
-        · obtain ⟨e', he', rfl⟩ := List.mem_map.mp h'
-          exact .inr (.inl (List.mem_map.mpr ⟨e', List.mem_filter.mpr ⟨he', by simpa using hj'⟩, rfl⟩))
+        · exact .inr (.inl (keys_filter h' hj'))
       · exact .inr (.inr h')
   · exact h
 
@@ -701,7 +705,7 @@ theorem quiet_advance {f : Feed} {s : State} (hr : Reach f s) (hq : s.Quiet) :
     rcases h.knows hu i hi with a | ⟨k, φ, ha, -⟩
     · exact a
     · rw [ho] at ha; cases ha
-  simp only [State.step, hu, if_true, hb]
+  simp only [State.step, hu, ↓reduceIte, hb]
   have := h.high_le; have := h.known; omega
 
 /-! ## The log, as the merged model sees it -/
