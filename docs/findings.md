@@ -9079,6 +9079,30 @@ rows left out. The server's deadlock test ("evicts and removes overlapping
 tuples concurrently without a deadlock") now fails if the removal's instance
 lock is dropped.
 
+**jinaga-server now: each write one call (`8192b40`, 2026-12-23).** The
+append, the removal and the eviction were each a transaction of several
+statements sent one at a time (`BEGIN`, the instance lock, the insert or the
+update and delete, `COMMIT`), so the backend held the instance row locks idle
+for every round trip to its Node client. Each is now one call of a plpgsql
+function (`jinaga_feed_log_append`, `_remove`, `_evict` in `setup.sql`), sent
+outside a transaction block, so the call is its own transaction and commits
+as it completes. Inside it, one query takes the instance rows
+(`SELECT … ORDER BY instance_id FOR UPDATE`) and a second writes, touching
+only the instances the first locked. The function is `VOLATILE`, so under
+read committed the second query takes its snapshot after the locks are
+granted and reads `W` and the tuple rows as the previous holder committed
+them, which is what `State.step`'s `commit` computes from. The function
+returns nothing between the two queries, and its writes are invisible to
+other transactions until the call commits, so no state between the lock and
+the commit is observable: the call is the model's `begin` followed by
+`commit` (or `abort`, when the inserted-count check raises and the call rolls
+back), exactly as the multi-statement transaction was. The lock order and the
+argument under *Lock order* are unchanged. Two server tests show why the
+write cannot be folded into the locking statement: a statement that waited
+for the lock would read the tuples and `W` in a snapshot from before the
+wait, and its append raises (or, for an eviction, leaves the previous
+holder's rows behind).
+
 **The protocol.** One transaction per append, at read committed:
 
 ```

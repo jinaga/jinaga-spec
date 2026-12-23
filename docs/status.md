@@ -588,7 +588,12 @@ last checked; check the issue before acting on one.
   `reach_dense`, `delivered`, `no_late_publication`, …) cover what it does
   now; `merged_switch`, `inv158_reach` with reservations, the
   `feed-log-upgrade` vectors and the `unguarded` mutant describe a path it
-  lacks and stay as the model's history.
+  lacks and stay as the model's history. Since `8192b40` each append,
+  removal and eviction is one call of a plpgsql function that locks the
+  instance rows in one query and writes in a second, outside a transaction
+  block, so no lock is held while the server waits on Node; the call is
+  still one transaction with no observable intermediate state, the model's
+  `begin` then `commit` (`docs/findings.md`).
 
 - The feed log's watermark cache (2026-12-22), on
   `claude/lucid-euler-834q9k`. `FeedLogCache.lean` states jinaga-server's
