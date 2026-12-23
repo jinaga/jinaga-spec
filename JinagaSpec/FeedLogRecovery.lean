@@ -22,8 +22,19 @@ fact with id `≤ m` has had its log work committed.
   saves' results come back in.
 - **Return.** When the save's result comes back, its facts become *pending*
   work, and `known` rises to them.
-- **Log work.** Per pending fact: the inverses are queried (`query`, at the
-  graph committed then, and the instance's generation then), the removal call
+- **Lost reply.** A save that fails may have committed: the insert commits
+  and its reply is lost. So the process keeps the floor and looks the save's
+  facts up by hash; each found above the floor becomes pending, and only then
+  is the floor dropped (`lost`). Assumed: a save the process has learned
+  failed can no longer commit (the fence does not ensure it, for the save
+  carries the live epoch). A failed lookup keeps the floor, and is tried
+  again (or treated as a crash).
+- **Epoch fence.** A durable *epoch*: each insert carries its process's
+  epoch, and the insert function refuses a stale one, checking once it holds
+  the save lock. A save of a dead process can still commit until then.
+- **Log work.** Per pending fact: the instance's generation is noted
+  (`generation`), the inverses are queried (`query`, at the graph committed
+  then, which may be of a later generation), the removal call
   commits (`remove`), then the append call (`append`), each one transaction,
   each writing only if the instance is still of the generation the queries
   read. Then the fact is no longer pending. A call that fails (`fail`) rolls
@@ -31,16 +42,21 @@ fact with id `≤ m` has had its log work committed.
 - **Advance.** `m := max m bound`, where `bound` is the least of `known`, the
   floor of every outstanding save, and `i - 1` for every pending fact `i`
   (`Proc.bound`). It may run at any time, in its own transaction or in an
-  append's.
+  append's, with `bound` computed earlier: `bound` never falls but in a
+  crash or a recovery (`bound_mono`, `early_advance`).
 - **Crash.** Every uncommitted step and all of the process's memory are lost.
-  Committed facts, the log and `m` are not.
-- **Recovery.** At startup, before any save: `known :=` the largest committed
+  Committed facts, the log and `m` are not, and neither are its inserts in
+  flight: they may still commit, until the fence.
+- **Recovery.** At startup, before any save: the epoch is bumped under the
+  save lock (`fence`), and only then `known :=` the largest committed
   fact id, and every committed fact with id `> m` is pending, its log work
   rerun through the same steps. Duplicates are absorbed by the log's unique
   key and its tombstones.
 - **Re-initialization.** An instance evicted and initialized again (in one
   step here; `initialize`'s own argument is not modelled) holds the backfill
   of the committed facts, in a new generation, and its readers start over.
+- **Deployment.** With no `m` row yet: every log is evicted and initialized
+  again, then `m :=` the largest committed fact id (`deploy`).
 
 ## The model
 
@@ -54,10 +70,12 @@ committed id) append the tuples holding `i` that are in the results there,
 and remove the tuples whose facts are committed there with a witness holding
 `i` (`Feed.adds`, `Feed.removes`).
 
-`done` and `saved` are ghosts: the facts whose log work has committed in the
-current generation, each with the horizon of its removal, and the saves
-committed whose result has not come back. The port keeps `saved`, which
-stands for the results in flight, and not `done`.
+`done`, `saved` and `flight` are ghosts: the facts whose log work has
+committed in the current generation, each with the horizon of its removal;
+the saves committed whose result has not come back; and the saves issued
+that may still commit, each with the epoch it carries, a dead process's
+among them. The port keeps `saved` and `flight`, which stand for the results
+and the inserts in flight, and not `done`.
 -/
 namespace JinagaSpec.FeedLog.Recovery
 
@@ -117,7 +135,9 @@ def backfill (f : Feed) (G : List Nat) : Db := (({} : Db)).append (f.results G)
 /-- Where a pending fact's log work stands. -/
 inductive Phase where
   | fresh
-  /-- The inverses were queried at horizon `h`, generation `gen`. -/
+  /-- The instance's generation `gen` was noted, before the queries. -/
+  | noted (gen : Nat)
+  /-- The inverses were queried at horizon `h`, generation `gen` noted. -/
   | queried (h gen : Nat)
   /-- And the removal call has committed (or written nothing, if the
   generation moved). -/
@@ -132,6 +152,8 @@ structure Proc where
   outstanding : List (Nat × Nat) := []
   /-- The facts whose log work has not committed. -/
   work : List (Nat × Phase) := []
+  /-- The epoch the process's inserts carry: `0` until it has fenced. -/
+  epoch : Nat := 0
 
 /-- How far `m` may advance: below every pending fact and every outstanding
 save's ids, and no further than the facts known committed. -/
@@ -154,12 +176,16 @@ structure State where
   gen : Nat := 0
   start : Nat := 0
   up : Bool := true
-  proc : Proc := {}
+  /-- The durable epoch: an insert carrying another is refused. -/
+  epoch : Nat := 1
+  proc : Proc := { epoch := 1 }
   /-- Ghost: the facts whose log work committed in this generation, each with
   the horizon its removal read (the backfill's for those it covers). -/
   done : List (Nat × Nat) := []
   /-- Ghost: the saves committed whose result has not come back. -/
   saved : List (Nat × Nat) := []
+  /-- Ghost: the saves issued that may still commit, each with its epoch. -/
+  flight : List (Nat × Nat) := []
 
 /-- The steps of an interleaving. -/
 inductive Event where
@@ -167,39 +193,60 @@ inductive Event where
   | issue (k : Nat)
   /-- Save `k` commits fact `i`. -/
   | save (k i : Nat)
-  /-- Save `k`'s result comes back (or its failure). -/
+  /-- Save `k`'s result comes back. -/
   | ret (k : Nat)
+  /-- Save `k` fails, committed or not, and its facts are looked up. -/
+  | lost (k : Nat)
+  | generation (i : Nat)
   | query (i : Nat)
   | remove (i : Nat)
   | append (i : Nat)
   | fail (i : Nat)
   | advance
   | crash
+  | fence
   | recover
   | reinit
+  | deploy
   | snap (r : Nat)
   | read (r limit : Nat)
   deriving Repr
 
+/-- The process learns save `k`'s outcome: the fact it committed, if any,
+becomes pending, and only then is its floor dropped. -/
+def State.learn (s : State) (k : Nat) : State :=
+  let outstanding := s.proc.outstanding.filter (·.1 != k)
+  match s.saved.find? (·.1 == k) with
+  | some (_, i) =>
+    { s with saved := s.saved.filter (·.1 != k),
+             proc := { s.proc with known := max s.proc.known i, outstanding, work := s.proc.work ++ [(i, .fresh)] } }
+  | none => { s with proc := { s.proc with outstanding } }
+
+/-- Evicted and initialized again over the committed facts. -/
+def State.reinit (f : Feed) (s : State) : State :=
+  { s with db := backfill f s.facts, readers := fun _ => {}, gen := s.gen + 1, start := top s.facts,
+           done := s.facts.map (·, top s.facts) }
+
 def State.step (f : Feed) (s : State) : Event → State
   | .issue k =>
-    if s.up && !s.proc.outstanding.any (·.1 == k) && !s.saved.any (·.1 == k) then
-      { s with proc := { s.proc with outstanding := s.proc.outstanding ++ [(k, s.proc.known)] } }
+    if s.up && !s.proc.outstanding.any (·.1 == k) && !s.saved.any (·.1 == k) && !s.flight.any (·.1 == k) then
+      { s with proc := { s.proc with outstanding := s.proc.outstanding ++ [(k, s.proc.known)] },
+               flight := s.flight ++ [(k, s.proc.epoch)] }
     else s
   | .save k i =>
-    if s.proc.outstanding.any (·.1 == k) && !s.saved.any (·.1 == k) && top s.facts < i then
-      { s with facts := s.facts ++ [i], saved := s.saved ++ [(k, i)] }
+    if s.flight.contains (k, s.epoch) && top s.facts < i then
+      { s with facts := s.facts ++ [i], flight := s.flight.filter (·.1 != k),
+               saved := if s.proc.outstanding.any (·.1 == k) then s.saved ++ [(k, i)] else s.saved }
     else s
-  | .ret k =>
-    let outstanding := s.proc.outstanding.filter (·.1 != k)
-    match s.saved.find? (·.1 == k) with
-    | some (_, i) =>
-      { s with saved := s.saved.filter (·.1 != k),
-               proc := { known := max s.proc.known i, outstanding, work := s.proc.work ++ [(i, .fresh)] } }
-    | none => { s with proc := { s.proc with outstanding } }
+  | .ret k => if s.saved.any (·.1 == k) then s.learn k else s
+  | .lost k =>
+    if s.proc.outstanding.any (·.1 == k) then { s with flight := s.flight.filter (·.1 != k) }.learn k else s
+  | .generation i =>
+    if s.proc.phaseOf i = some .fresh then { s with proc := s.proc.setPhase i (.noted s.gen) } else s
   | .query i =>
-    if s.proc.phaseOf i = some .fresh then { s with proc := s.proc.setPhase i (.queried (top s.facts) s.gen) }
-    else s
+    match s.proc.phaseOf i with
+    | some (.noted g) => { s with proc := s.proc.setPhase i (.queried (top s.facts) g) }
+    | _ => s
   | .remove i =>
     match s.proc.phaseOf i with
     | some (.queried h g) =>
@@ -215,13 +262,15 @@ def State.step (f : Feed) (s : State) : Event → State
   | .fail i => { s with proc := s.proc.setPhase i .fresh }
   | .advance => if s.up then { s with high := max s.high s.proc.bound } else s
   | .crash => { s with up := false, proc := {}, saved := [] }
+  | .fence => if s.up then s else { s with epoch := s.epoch + 1, proc := { s.proc with epoch := s.epoch + 1 } }
   | .recover =>
-    if s.up then s
-    else { s with up := true,
-                  proc := { known := top s.facts, work := (s.facts.filter (s.high < ·)).map (·, .fresh) } }
-  | .reinit =>
-    { s with db := backfill f s.facts, readers := fun _ => {}, gen := s.gen + 1, start := top s.facts,
-             done := s.facts.map (·, top s.facts) }
+    if !s.up && s.proc.epoch == s.epoch then
+      { s with up := true,
+               proc := { known := top s.facts, work := (s.facts.filter (s.high < ·)).map (·, .fresh),
+                         epoch := s.epoch } }
+    else s
+  | .reinit => s.reinit f
+  | .deploy => { s.reinit f with high := top s.facts }
   | .snap r => { s with readers := setAt s.readers r { s.readers r with snap := some s.db } }
   | .read r limit => { s with readers := setAt s.readers r ((s.readers r).read s.db limit) }
 
@@ -243,7 +292,12 @@ def _root_.JinagaSpec.FeedLog.Db.content (d : Db) (t : Nat) : Prop := t ∈ d.ro
 def State.log (s : State) : FeedLog.State := { db := s.db, readers := s.readers }
 
 def Event.isReinit : Event → Bool
-  | .reinit => true
+  | .reinit | .deploy => true
+  | _ => false
+
+/-- A crash or a recovery: the only steps that may lower `bound`. -/
+def Event.restarts : Event → Bool
+  | .crash | .recover => true
   | _ => false
 
 /-- A read of reader `r` with a page of at least one row (`FeedLog.Reads`). -/

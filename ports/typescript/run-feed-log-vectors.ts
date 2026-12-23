@@ -15,7 +15,7 @@
 // answers what a read would return now, as `[rows, bookmark]` with each row
 // `{ pos, tup }`. Every read's page and bookmark must equal its `expected`, in
 // order. A recovery vector's expected is the state after its last step: the
-// rows, the removed tuples, m, the tuples served, and reader 0's bookmark and
+// committed facts, the rows, the removed tuples, m, the tuples served, and reader 0's bookmark and
 // the rows it was served. A cache vector's expected answer also has the bookmark's generation
 // and whether the cache answered; the cache port answers through
 // `answerOf(event)`, as `[rows, bookmark, cached]`, for a read or a statement.
@@ -90,6 +90,7 @@ for (const [kind, Log] of [["feed-log", FeedLog], ["feed-log-upgrade", FeedLog15
         v.steps.forEach((event: any) => log.step(event));
         const reader = log.reader(0);
         const actual = {
+            facts: log.facts,
             rows: rows(log.db.rows),
             removed: log.db.removed,
             high: log.high,

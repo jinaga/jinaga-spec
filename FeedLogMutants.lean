@@ -70,6 +70,20 @@ named for the theorem of `Proofs/FeedLogRecovery.lean` it breaks:
   jinaga-server's calls do today. Breaks `quiet_exact`: an add queried before
   a re-initialization lands in the new generation, after the removal that
   excludes it went to the old one.
+- `dropLost`: a failed save is dropped, floor and all, without looking its
+  facts up, as jinaga-server does today. Breaks `pending_cover`: a save
+  whose insert committed and whose reply was lost is never worked.
+- `noFence`: an insert is admitted whatever epoch it carries. Breaks
+  `admitted_awaited` and `pending_cover`: a dead process's save commits
+  after recovery read `known`.
+- `fenceAfterRead`: recovery reads `known` before the epoch is bumped.
+  Breaks `admitted_awaited` and `pending_cover`, through the same late
+  commit in the window between.
+- `failDone`: a failed call drops the fact from the pending work. Breaks
+  `pending_cover`: `m` passes a fact whose append never committed.
+- `deployNoEvict`: deployment sets `m` without evicting the logs. Breaks
+  `high_safe`: the facts below `m` written before `m` existed are counted
+  done.
 -/
 namespace JinagaSpec.FeedLog
 
@@ -273,15 +287,35 @@ structure Mutant where
   noDedup : Bool := false
   noRecovery : Bool := false
   noGeneration : Bool := false
+  dropLost : Bool := false
+  noFence : Bool := false
+  fenceAfterRead : Bool := false
+  failDone : Bool := false
+  deployNoEvict : Bool := false
 
 def Mutant.bound (m : Mutant) (s : State) : Nat :=
   if m.maxCompleted then top (s.done.map (·.1))
   else
     let outstanding := if m.noFloor then [] else s.proc.outstanding
-    let work := if m.earlyMark then s.proc.work.filter (·.2 == .fresh) else s.proc.work
+    let work := if m.earlyMark then s.proc.work.filter (·.2 matches .fresh | .noted _) else s.proc.work
     ({ s.proc with outstanding, work } : Proc).bound
 
 def Mutant.step (m : Mutant) (f : Feed) (s : State) : Event → State
+  | .save k i =>
+    if (s.flight.any (·.1 == k) && m.noFence || s.flight.contains (k, s.epoch)) && top s.facts < i then
+      { s with facts := s.facts ++ [i], flight := s.flight.filter (·.1 != k),
+               saved := if s.proc.outstanding.any (·.1 == k) then s.saved ++ [(k, i)] else s.saved }
+    else s
+  | .lost k =>
+    if m.dropLost && s.proc.outstanding.any (·.1 == k) then
+      { s with flight := s.flight.filter (·.1 != k), saved := s.saved.filter (·.1 != k),
+               proc := { s.proc with outstanding := s.proc.outstanding.filter (·.1 != k) } }
+    else s.step f (.lost k)
+  | .fail i => if m.failDone then { s with proc := { s.proc with work := s.proc.work.filter (·.1 != i) } } else s.step f (.fail i)
+  | .fence =>
+    if m.fenceAfterRead then { s with epoch := s.epoch + 1, proc := { s.proc with epoch := s.epoch + 1 } }
+    else s.step f .fence
+  | .deploy => if m.deployNoEvict then { s with high := top s.facts } else s.step f .deploy
   | .remove i =>
     match s.proc.phaseOf i with
     | some (.queried h g) =>
@@ -298,11 +332,11 @@ def Mutant.step (m : Mutant) (f : Feed) (s : State) : Event → State
     | _ => s
   | .advance => if s.up then { s with high := max s.high (m.bound s) } else s
   | .recover =>
-    if s.up then s
-    else
+    if !s.up && (s.proc.epoch == s.epoch || m.fenceAfterRead) then
       let phase := if m.noRemoveReplay then Phase.removed (top s.facts) s.gen else .fresh
       let work := if m.noRecovery then [] else (s.facts.filter (s.high < ·)).map (·, phase)
-      { s with up := true, proc := { known := top s.facts, work } }
+      { s with up := true, proc := { known := top s.facts, work, epoch := s.epoch } }
+    else s
   | e => s.step f e
 
 def mutantOutcome (m : Mutant) (c : RCase) : Outcome :=
@@ -315,7 +349,12 @@ def recoveryMutants : List (String × Mutant) := [
   ("noRemoveReplay", { noRemoveReplay := true }),
   ("noDedup", { noDedup := true }),
   ("noRecovery", { noRecovery := true }),
-  ("noGeneration", { noGeneration := true })
+  ("noGeneration", { noGeneration := true }),
+  ("dropLost", { dropLost := true }),
+  ("noFence", { noFence := true }),
+  ("fenceAfterRead", { fenceAfterRead := true }),
+  ("failDone", { failDone := true }),
+  ("deployNoEvict", { deployNoEvict := true })
 ]
 
 /-- Every case ends quiet, serving the feed's results (`quiet_exact`); the

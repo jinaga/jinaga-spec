@@ -340,8 +340,8 @@ vector's, in order. Each `vectors/feed-log-cache/` interleaving runs against
 cached]` before `step(event)` applies it. Each `vectors/feed-log-recovery/`
 case runs against `FeedLogRecovery` in `feed-log-recovery.ts`, the port of
 `JinagaSpec/FeedLogRecovery.lean`, or in the module `RECOVERY_PORT` names,
-constructed with the vector's feed: after its last step, the rows, removed
-tuples, `high`, `served()` and reader 0's bookmark and rows must equal the
+constructed with the vector's feed: after its last step, the committed
+facts, rows, removed tuples, `high`, `served()` and reader 0's bookmark and rows must equal the
 vector's. The protocol's mutants run in Lean (`FeedLogMutants.lean`). Needs
 no jinaga.js checkout.
 

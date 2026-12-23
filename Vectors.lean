@@ -2148,14 +2148,18 @@ def recoveryEventToJson : FeedLog.Recovery.Event → Json
   | .issue k => Json.mkObj [("issue", Json.mkObj [("save", Json.num k)])]
   | .save k i => Json.mkObj [("save", Json.mkObj [("save", Json.num k), ("fact", Json.num i)])]
   | .ret k => Json.mkObj [("ret", Json.mkObj [("save", Json.num k)])]
+  | .lost k => Json.mkObj [("lost", Json.mkObj [("save", Json.num k)])]
+  | .generation i => Json.mkObj [("generation", Json.mkObj [("fact", Json.num i)])]
   | .query i => Json.mkObj [("query", Json.mkObj [("fact", Json.num i)])]
   | .remove i => Json.mkObj [("remove", Json.mkObj [("fact", Json.num i)])]
   | .append i => Json.mkObj [("append", Json.mkObj [("fact", Json.num i)])]
   | .fail i => Json.mkObj [("fail", Json.mkObj [("fact", Json.num i)])]
   | .advance => Json.mkObj [("advance", Json.mkObj [])]
   | .crash => Json.mkObj [("crash", Json.mkObj [])]
+  | .fence => Json.mkObj [("fence", Json.mkObj [])]
   | .recover => Json.mkObj [("recover", Json.mkObj [])]
   | .reinit => Json.mkObj [("reinit", Json.mkObj [])]
+  | .deploy => Json.mkObj [("deploy", Json.mkObj [])]
   | .snap r => Json.mkObj [("snap", Json.mkObj [("reader", Json.num r)])]
   | .read r l => Json.mkObj [("read", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
 
@@ -2171,6 +2175,7 @@ def recoveryVector (c : FeedLog.Recovery.RCase) : Json :=
       ("witnesses", Json.arr (t.witnesses.map nats).toArray)]).toArray),
     ("steps", Json.arr (c.events.map recoveryEventToJson).toArray),
     ("expected", Json.mkObj [
+      ("facts", nats s.facts),
       ("rows", rows s.db.rows),
       ("removed", nats s.db.removed),
       ("high", Json.num s.high),
