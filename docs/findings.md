@@ -9744,15 +9744,21 @@ model):
     insert serializes with the bump: it commits before the bump, and
     recovery's `max(fact_id)` reads it, or it is refused.
 
-**Divergences in jinaga-server at `c75ee2b`** (by reading the code; not run,
-not filed; divergence 4 reproduced on the model):
+**Divergences in jinaga-server at `c75ee2b`** (found by reading the code,
+divergence 4 reproduced on the model; each confirmed by a test of
+`integration-test/jinaga-test/feed-log-recovery.test.js` that fails at
+`c75ee2b`, and all four fixed at `4753cd0` on the same branch, where those
+tests and the 17 vectors of `vectors/feed-log-recovery/` at `0bb970b` pass
+against the server):
 
 1. *The crash gap.* As described above: no durable record of which facts'
    log work committed, and no reconciliation at startup (`noRecovery`).
    Also, after a failed append, `keepLogs` evicts; if that eviction fails on
    the save's connection, the retry on a pooled connection is swallowed
    (`.catch(e => Trace.error(e))`), and the log stays ready without the
-   save's tuples for the life of the process and beyond.
+   save's tuples for the life of the process and beyond. Fixed at
+   `4753cd0`: `feed_log_mark`, startup recovery, and a failed call that
+   leaves its facts pending and reruns them.
 2. *A call can write into a newer generation.* `keepLogs` runs the inverses
    first, then looks up the instances by key, then calls. An instance
    evicted and initialized again in between keeps its `instance_id`
@@ -9768,13 +9774,15 @@ not filed; divergence 4 reproduced on the model):
    is rare, and it needs no crash. Fix: assumption 6, e.g. read the live
    instances' generations of the shapes concerned before the inverses (or
    keep them in memory, which one process per database makes exact) and
-   lock `WHERE instance_id = ANY($2) AND generation = <noted>`.
+   lock `WHERE instance_id = ANY($2) AND generation = <noted>`. Fixed at
+   `4753cd0`, with the generations kept in memory.
 3. *An initialization interrupted by a crash is never finished.* Step 1
    commits the instance `initializing`; a crash before step 4 leaves it so.
    On the next run `initialize`'s insert updates only an `evicted` row, so
    it returns `isReady` (false) and the instance is never logged again until
    something evicts it. Not a safety problem (an initializing log serves no
    reader). Recovery should evict every instance left `initializing`.
+   Fixed at `4753cd0`: startup evicts them.
 4. *A save whose reply is lost is never logged, with no crash.*
    `PostgresStore.save` runs `afterSave` in `withThen`'s second callback,
    which runs only once the first has resolved and committed. If
@@ -9788,7 +9796,22 @@ not filed; divergence 4 reproduced on the model):
    `[⟨[1],[]⟩, ⟨[2],[]⟩]` with save 1 lost and save 2 returned and worked
    ends quiet at `m = 2`, facts `[1, 2]`, serving only tuple 1: `high_safe`
    and `quiet_exact` both fail. Fix: the lookup step of the protocol, and
-   assumption 9.
+   assumption 9. Fixed at `4753cd0`: each save carries a token, and
+   `jinaga_revoke_save` revokes it and looks the save's facts up in one call
+   under the save lock, so the insert committed before and is found, or is
+   refused after (no `pg_terminate_backend`, no polling).
+
+How `4753cd0` meets the model where it is not literal: startup is `fence`
+and `recover` at once (one transaction under the save lock), and deployment
+(no `high`) evicts every log and leaves it to be initialized again on
+demand, served by the fallback meanwhile. Recovery and a failed call rerun
+pending facts in batches of up to 200, so one call carries several facts and
+several instances, the case "Not modelled" names. A call that fails three
+times in a row evicts the logs of its facts' types, which stay pending
+(assumption 7 allows it). More than 100,000 facts above `m` at startup are
+treated as deployment. A store meeting JF001 from another store of the same
+process on its schema (tests open several) recovers again and retries the
+save: assumption 1 is still the server's, not enforced across processes.
 
 **Not modelled.** Several instances (a call writes all of a save's
 instances in one transaction, so done-ness per fact is the same event for
