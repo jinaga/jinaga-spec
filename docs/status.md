@@ -631,15 +631,25 @@ last checked; check the issue before acting on one.
   `quiet_advance`, `reach_log` (every reachable log is the merged
   model's, so `reach_inv` and `reach_dense` hold), `replay_above`,
   `recovered_delivered` and `content_perm`. Evicting every log at startup is
-  a re-initialization, covered. Seven mutants, each caught by a vector
+  a re-initialization, covered. A review then found that a save can commit
+  with its reply lost, and a dead process's insert can commit after
+  recovery; the model now has both (`lost`, the ghost `flight`), with the
+  protocol's fixes: a failed save's facts are looked up before its floor is
+  dropped, and an epoch bumped at startup before `known` is read refuses
+  stale inserts (`fence`). The same theorems hold, plus `admitted_awaited`,
+  `bound_mono`/`early_advance` (an advance computed early) and `inv_deploy`;
+  the generation is noted before the queries as its own step. Twelve
+  mutants, each caught by a vector
   (`vectors/feed-log-recovery/`); ported to
-  `ports/typescript/feed-log-recovery.ts`. Three divergences at
-  jinaga-server `c75ee2b`: the crash gap; a call written into a generation
+  `ports/typescript/feed-log-recovery.ts`. Four divergences at
+  jinaga-server `c75ee2b`: the crash gap; a save whose reply is lost is
+  never logged (no crash needed); a call written into a generation
   newer than its inverses read, which serves an excluded tuple after a
   re-initialization (no crash needed); an initialization a crash interrupts
   is never finished (`docs/findings.md`, "Feed log: crash recovery", with
-  the protocol and the eight assumptions the server must enforce). Not
-  filed.
+  the protocol and the ten assumptions the server must enforce; assumption
+  9, that a failed save can no longer commit when it is looked up, is not
+  enforced by the fence). Not filed.
 
 - jinaga-spec#165, the tiers of specifications, T1 (2026-12-08), on
   `claude/zealous-rubin-dxp9dk-t1-chain`. `isChain` (`Chain.lean`, ported to

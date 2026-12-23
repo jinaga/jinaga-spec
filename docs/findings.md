@@ -9492,8 +9492,10 @@ if the process dies between the save's commit and the calls' commits
 startup, so the log stays `ready` without the save's tuples, or serving a
 tuple a lost removal should have marked. A swallowed failure of the eviction
 that recovers a failed append (`keepLogs`' `catch`) leaves the same gap in a
-running process. `FeedLogRecovery.lean` states the fix, a durable high-water
-mark; `Proofs/FeedLogRecovery.lean` proves it. Established by proof, the
+running process, and so does a save whose insert commits and whose reply is
+lost (divergence 4). `FeedLogRecovery.lean` states the fix, a durable
+high-water mark with a lookup of failed saves and an epoch fence;
+`Proofs/FeedLogRecovery.lean` proves it. Established by proof, the
 vectors of `vectors/feed-log-recovery/`, and the mutants of
 `FeedLogMutants.lean` (`recoveryMutants`).
 
@@ -9510,13 +9512,19 @@ whatever appends occur, so they say nothing of an append that never runs.
 each the facts it holds and the witnesses that would exclude it (one
 unnested negative level, the shapes jinaga-server logs, so a removal is
 permanent). A save commits a fact with an id above every committed id (the
-save lock); its result comes back later, in any order with other saves'. A
-fact's log work is three steps: `query` (the inverses, at the committed
-graph, a prefix of the ids since ids commit in order, so a *horizon*, and
-the instance's generation), `remove` and `append` (the two calls, each
-writing only if the generation still holds). `fail` rolls a call back and
-starts the fact's work over. `crash` drops the process's memory and every
-uncommitted step; `recover` makes every committed fact above `m` pending.
+save lock), if the epoch its insert carries is the durable one; its result
+comes back later (`ret`), in any order with other saves', or its failure
+does (`lost`), whether or not it committed, and the process looks its facts
+up. A fact's log work is four steps: `generation` (the instance's generation
+noted), `query` (the inverses, at the committed graph, a prefix of the ids
+since ids commit in order, so a *horizon*, perhaps of a later generation),
+`remove` and `append` (the two calls, each writing only if the generation
+noted still holds). `fail` rolls a call back and starts the fact's work
+over. `crash` drops the process's memory and every uncommitted step, but
+not its inserts in flight, which may still commit (the ghost `flight`, each
+with its epoch). `fence` bumps the epoch while the process is down;
+`recover`, only after it, makes every committed fact above `m` pending.
+`deploy` is a re-initialization followed by `m :=` the largest committed id.
 `reinit` evicts the instance and initializes it again over the committed
 facts, in a new generation, with its readers starting over (atomic: the
 order of `initialize`'s own steps is argued in `feed-log.ts`, not here).
@@ -9524,15 +9532,26 @@ order of `initialize`'s own steps is argued in `feed-log.ts`, not here).
 **The protocol jinaga-server must implement.**
 
 ```
-durable: m, one row (feed_log_mark.high bigint), in the store's schema
-memory (lost in a crash): known; outstanding saves, each with a floor;
+durable: m, one row (feed_log_mark.high bigint), in the store's schema;
+         epoch, one row, bumped only at startup
+memory (lost in a crash): known; the epoch this process holds;
+                          outstanding saves, each with a floor;
                           pending facts, each with its work's phase
 
-issue a save:      record it outstanding with floor := known
-save returns ids:  drop it from outstanding; its facts become pending;
-                   known := max(known, its ids)
-a fact's work:     query its inverses (after its commit) and note the
-                   generation of every instance read, before the queries;
+issue a save:      record it outstanding with floor := known; its insert
+                   carries this process's epoch, and
+                   jinaga_insert_under_save_lock refuses it, once it holds
+                   the save lock, unless that epoch is the durable one
+save returns ids:  its facts become pending; known := max(known, its ids);
+                   then drop it from outstanding
+a save fails:      keep it outstanding; look its facts up by hash; each
+                   found with an id above its floor becomes pending (known
+                   := max(known, its id)); only then drop it from
+                   outstanding. If the lookup fails, keep the floor and
+                   retry, or treat the failure as a crash. The failed save
+                   must no longer be able to commit (assumption 9)
+a fact's work:     note the generation of every instance the fact's
+                   shapes log; then query its inverses (after its commit);
                    call remove, then call append, each writing an instance
                    only if its generation is the one noted;
                    then the fact is no longer pending
@@ -9544,12 +9563,14 @@ advance m:         m := GREATEST(m, bound), where
                    at any time: in its own transaction, or inside an append
                    call (computed before it is sent, with that call's facts
                    counted done)
-startup:           known := max(fact_id); every committed fact with
-                   fact_id > m is pending; then serve. The pending work
+startup:           under the save lock, epoch := epoch + 1, and hold it;
+                   only then known := max(fact_id); every committed fact
+                   with fact_id > m is pending; then serve. The pending work
                    runs through the same calls, in any order, concurrently
                    with new saves; m advances as it clears, and reaches
                    max(fact_id) once nothing is pending (quiet_advance).
-deployment:        no m row yet: evict every log, then m := max(fact_id)
+deployment:        no m row yet: evict every log and initialize it again,
+                   then m := max(fact_id); then startup as above
 ```
 
 Why each part is there:
@@ -9575,12 +9596,46 @@ Why each part is there:
   key, `DISTINCT ON`, the positioned `NOT EXISTS` and the tombstone rule
   absorb them (`replay-dedupe`, mutant `noDedup`, which breaks `reach_log`).
 - *The generation.* See divergence 2 below (`stale-generation`, mutant
-  `noGeneration`).
+  `noGeneration`). Noted before the queries, it may be older than the graph
+  they read: a re-initialization in between leaves the fact's calls of an
+  older generation, so they write nothing, whatever horizon was read, and
+  the backfill covers the fact (`generation-noted-before-reinit`; the
+  model's `generation` and `query` are separate steps, so this is a case of
+  every theorem, not an argument beside them).
+- *The lookup of a failed save.* An insert can commit and its reply be lost.
+  Dropped with its floor, the save's facts are unknown to the process: `m`
+  passes them once a later save returns, and nothing works them, with no
+  crash (`lost-reply`, mutant `dropLost`, jinaga-server today). The facts
+  found are above the floor (every id at or below it committed before the
+  save began), so they are this save's; a fact the lookup finds at or below
+  the floor existed already and is another save's work.
+- *The epoch fence.* A dead process's insert can still be waiting for the
+  save lock when the new process starts, and commit after recovery has read
+  `max(fact_id)`: no live process knows of it, and `m` passes it
+  (`late-commit-fenced`, mutant `noFence`). Bumped after `known` is read,
+  the epoch leaves the same window between the read and the bump
+  (`late-commit-before-fence`, mutant `fenceAfterRead`). The refusal must
+  come after the insert takes the save lock: checked before, an insert
+  waiting on the lock passes the check and commits after the bump.
+  `admitted_awaited` states what the fence buys: while the process is live,
+  every insert that can still commit is one it issued and awaits.
+- *Advance computed early.* `bound` never falls but in a crash or a
+  recovery (`bound_mono`), so a value computed earlier (inside an append
+  call, before it is sent, with that call's facts counted done) is at or
+  below `bound` when it commits, and raising `m` to anything at or below
+  `bound` keeps the invariant (`inv_raise`); `early_advance` states the
+  two together. A crash between the computation and the commit loses the
+  uncommitted write.
+- *Deployment.* With every log re-initialized, every committed fact is done
+  in the new generation, so `m := max(fact_id)` keeps the invariant whatever
+  `m` was (`inv_deploy`; `deploy`, mutant `deployNoEvict`, which sets `m`
+  without the eviction).
 
 **Theorems** (`Proofs/FeedLogRecovery.lean`; every interleaving of saves,
 results in any order, work completing in any order, failed calls, crashes at
-any point, recoveries and re-initializations; none takes a hypothesis on the
-feed):
+any point, saves of a dead process committing after it until the fence,
+saves whose reply is lost, recoveries, re-initializations and deployment;
+none takes a hypothesis on the feed):
 
 | requirement | theorem |
 |---|---|
@@ -9592,6 +9647,9 @@ feed):
 | A replayed tuple lands above `W`, out of fact-id order, behind no bookmark | `replay_above` |
 | (c) No gap for any reader: after a crash and recovery, once quiet, every result tuple holds a row, and a reader that keeps reading from any bookmark is served it unless it is removed meanwhile | `recovered_delivered` |
 | (d) Removals and appends of the same tuples, replayed in any order, serve the same tuples | `content_perm` |
+| The fence: while the process is live, every insert that can still commit is one it issued and awaits | `admitted_awaited` |
+| `bound` never falls but in a crash or a recovery; `m` may be raised to a bound computed before any run without one | `bound_mono`, `inv_raise`, `early_advance` |
+| Deployment: after a re-initialization, `m :=` the largest committed id keeps the invariant | `inv_deploy` |
 
 `reach_log` is a simulation: each step but a re-initialization is a run of
 the merged model's events on the log (`step_log`), and a re-initialization is
@@ -9614,8 +9672,8 @@ visible to the add, else `r > a` and the removal saw the tuple. Since every
 committed graph is a prefix of one commit order, any two horizons compare,
 which is all that a replay at a later graph, out of order, needs.
 
-**Mutants** (`recoveryMutants`; each changes the final rows, removed tuples,
-`m` or a reader's rows of the named vector):
+**Mutants** (`recoveryMutants`; each changes the final committed facts,
+rows, removed tuples, `m` or a reader's rows of the named vector):
 
 | mutant | breaks | caught by |
 |---|---|---|
@@ -9626,6 +9684,11 @@ which is all that a replay at a later graph, out of order, needs.
 | `noDedup`: an append inserts a tuple already positioned | `reach_log` (unique tuples) | `replay-dedupe` |
 | `noRecovery`: nothing reruns at startup (jinaga-server today) | `pending_cover`, so `quiet_exact` | `crash-before-work`, `mark-before-commit`, `reader-across-crash` |
 | `noGeneration`: a call writes whatever generation the instance is in (jinaga-server today) | `quiet_exact` | `stale-generation` |
+| `dropLost`: a failed save is dropped, floor and all, without the lookup (jinaga-server today) | `pending_cover`, so `quiet_exact` | `lost-reply` |
+| `noFence`: an insert is admitted whatever its epoch | `admitted_awaited`, `pending_cover` | `late-commit-fenced` |
+| `fenceAfterRead`: recovery reads `known` before the epoch is bumped | `admitted_awaited`, `pending_cover` | `late-commit-before-fence` |
+| `failDone`: a failed call drops the fact from the pending work | `pending_cover`, so `high_safe` | `failed-call-retried` |
+| `deployNoEvict`: deployment sets `m` without evicting the logs | `high_safe` | `deploy` |
 
 The generator also checks `quiet_exact` on every vector: each ends quiet,
 serving exactly the feed's results.
@@ -9633,11 +9696,15 @@ serving exactly the feed's results.
 **Assumptions the server must enforce** (each is a guard or a step of the
 model):
 
-1. One process per database: no save, call or advance from another process,
-   and none while this one is down (`issue` requires the process up;
-   `recover` runs only when it is down). Recovery must set `known` and the
-   pending facts before the first save is issued; its reruns may then
-   interleave with new saves.
+1. One process per database: no save, call or advance from another live
+   process (`issue` requires the process up; `recover` runs only when it is
+   down). A dead process's inserts in flight may still commit until the
+   fence, and the fence refuses them after (`save` requires the durable
+   epoch); its calls and advances are each one transaction, so one in
+   flight commits before the fence or not at all, and either is a step the
+   model already allows a live process. Recovery must bump the epoch, then
+   set `known` and the pending facts, before the first save is issued; its
+   reruns may then interleave with new saves.
 2. Fact ids commit in id order, above every committed id (`save` requires
    `i > top`): the advisory save lock, with ids taken inside it. Ids are
    positive and never reused.
@@ -9662,9 +9729,23 @@ model):
    the fact stays pending; marking it done is not.
 8. The logged feeds have at most one, unnested, negative level, so a removal
    is permanent (already a shape restriction of `analyzeShape`).
+9. A save the live process has learned failed can no longer commit (`lost`
+   removes it from `flight`) before its lookup runs. The fence does not
+   cover this: the save carries the live epoch. A failed reply whose
+   backend may still be waiting for the save lock, or still running the
+   insert, must be settled first: for instance, by terminating that backend
+   (`pg_terminate_backend`) and waiting for it to exit before the lookup, or
+   by treating the failure as a crash (a restart bumps the epoch). Without
+   it, the lookup finds nothing, the floor is dropped, the insert commits
+   after, and `m` passes its facts: the gap `dropLost` shows, reached
+   through a late commit instead of a lost reply.
+10. The epoch check is inside `jinaga_insert_under_save_lock`, after it
+    acquires the lock, and the startup bump takes the same lock, so every
+    insert serializes with the bump: it commits before the bump, and
+    recovery's `max(fact_id)` reads it, or it is refused.
 
 **Divergences in jinaga-server at `c75ee2b`** (by reading the code; not run,
-not filed):
+not filed; divergence 4 reproduced on the model):
 
 1. *The crash gap.* As described above: no durable record of which facts'
    log work committed, and no reconciliation at startup (`noRecovery`).
@@ -9694,6 +9775,20 @@ not filed):
    it returns `isReady` (false) and the instance is never logged again until
    something evicts it. Not a safety problem (an initializing log serves no
    reader). Recovery should evict every instance left `initializing`.
+4. *A save whose reply is lost is never logged, with no crash.*
+   `PostgresStore.save` runs `afterSave` in `withThen`'s second callback,
+   which runs only once the first has resolved and committed. If
+   `jinaga_insert_under_save_lock` commits and its reply is lost (a dropped
+   connection, a timeout that fires after the commit), `save` rejects and
+   `afterSave` never runs. The client's retry finds the facts already
+   stored (`findExistingFacts`), so it has no new facts and runs no
+   `afterSave` either. The log stays ready without the save's tuples, or
+   serving a tuple its removal should have marked, for the life of the
+   process and beyond (`lost-reply`, mutant `dropLost`). On the model,
+   `[⟨[1],[]⟩, ⟨[2],[]⟩]` with save 1 lost and save 2 returned and worked
+   ends quiet at `m = 2`, facts `[1, 2]`, serving only tuple 1: `high_safe`
+   and `quiet_exact` both fail. Fix: the lookup step of the protocol, and
+   assumption 9.
 
 **Not modelled.** Several instances (a call writes all of a save's
 instances in one transaction, so done-ness per fact is the same event for
