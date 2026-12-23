@@ -177,3 +177,6 @@ import JinagaSpec.FeedLogCache
 import JinagaSpec.FeedLogCases
 import JinagaSpec.Proofs.FeedLog
 import JinagaSpec.Proofs.FeedLogCache
+import JinagaSpec.FeedLogRecovery
+import JinagaSpec.FeedLogRecoveryCases
+import JinagaSpec.Proofs.FeedLogRecovery

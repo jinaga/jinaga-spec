@@ -1,4 +1,5 @@
 import JinagaSpec.FeedLogCases
+import JinagaSpec.FeedLogRecoveryCases
 
 /-!
 # Mutants of the merged feed-log append (jinaga-spec#158)
@@ -47,6 +48,28 @@ the theorem of `Proofs/FeedLogCache.lean` it breaks:
   its watermark, with the watermark as the bookmark. Breaks `stutters`.
 - `lowerOnRefill`: an offer replaces the entry even with a lower watermark of
   its generation. Breaks `refill_mono`.
+
+And of `Recovery.State.step`, the crash recovery (`recoveryMutants`), each
+named for the theorem of `Proofs/FeedLogRecovery.lean` it breaks:
+
+- `maxCompleted`: `m` advances to the largest fact id whose log work has
+  completed. Breaks `high_safe`, so `quiet_exact`: a fact completed out of
+  order passes one still pending, and recovery skips it.
+- `noFloor`: `m`'s bound ignores the saves whose result has not come back.
+  Breaks `high_safe`: a save's result can come back after a later save's.
+- `earlyMark`: a fact counts as done once its inverses are queried, before
+  its calls commit (`m` written before the log work). Breaks `high_safe`.
+- `noRemoveReplay`: recovery reruns only the appends. Breaks `quiet_exact`:
+  a removal lost in the crash is never made.
+- `noDedup`: the append inserts a tuple already holding a position. Breaks
+  `reach_log` (so `reach_inv`'s unique tuples): a replay delivers a tuple
+  twice.
+- `noRecovery`: nothing is rerun at startup, as jinaga-server is today.
+  Breaks `pending_cover`, so `quiet_exact`.
+- `noGeneration`: a call writes whatever generation the instance is in, as
+  jinaga-server's calls do today. Breaks `quiet_exact`: an add queried before
+  a re-initialization lands in the new generation, after the removal that
+  excludes it went to the old one.
 -/
 namespace JinagaSpec.FeedLog
 
@@ -239,5 +262,84 @@ def checkCases : Except String Unit := do
     unless mutantCacheAnswers {} c.events == cacheAnswers c.events do
       throw s!"feed log cache case {c.name}: the mutant family differs from CState.step"
   checkFamily cacheCases cacheAnswers cacheMutants mutantCacheAnswers
+
+namespace Recovery
+
+structure Mutant where
+  maxCompleted : Bool := false
+  noFloor : Bool := false
+  earlyMark : Bool := false
+  noRemoveReplay : Bool := false
+  noDedup : Bool := false
+  noRecovery : Bool := false
+  noGeneration : Bool := false
+
+def Mutant.bound (m : Mutant) (s : State) : Nat :=
+  if m.maxCompleted then top (s.done.map (·.1))
+  else
+    let outstanding := if m.noFloor then [] else s.proc.outstanding
+    let work := if m.earlyMark then s.proc.work.filter (·.2 == .fresh) else s.proc.work
+    ({ s.proc with outstanding, work } : Proc).bound
+
+def Mutant.step (m : Mutant) (f : Feed) (s : State) : Event → State
+  | .remove i =>
+    match s.proc.phaseOf i with
+    | some (.queried h g) =>
+      { s with proc := s.proc.setPhase i (.removed h g),
+               db := if g = s.gen || m.noGeneration then s.db.removeAll (f.removes s.facts i h) else s.db }
+    | _ => s
+  | .append i =>
+    match s.proc.phaseOf i with
+    | some (.removed h g) =>
+      let s' := { s with proc := { s.proc with work := s.proc.work.filter (·.1 != i) } }
+      let ts := f.adds s.facts i h
+      let db := if m.noDedup then FeedLog.appendNoDedup s.db ts else s.db.append ts
+      if g = s.gen || m.noGeneration then { s' with db, done := s.done ++ [(i, h)] } else s'
+    | _ => s
+  | .advance => if s.up then { s with high := max s.high (m.bound s) } else s
+  | .recover =>
+    if s.up then s
+    else
+      let phase := if m.noRemoveReplay then Phase.removed (top s.facts) s.gen else .fresh
+      let work := if m.noRecovery then [] else (s.facts.filter (s.high < ·)).map (·, phase)
+      { s with up := true, proc := { known := top s.facts, work } }
+  | e => s.step f e
+
+def mutantOutcome (m : Mutant) (c : RCase) : Outcome :=
+  (c.events.foldl (m.step c.feed) (init c.feed)).outcome
+
+def recoveryMutants : List (String × Mutant) := [
+  ("maxCompleted", { maxCompleted := true }),
+  ("noFloor", { noFloor := true }),
+  ("earlyMark", { earlyMark := true }),
+  ("noRemoveReplay", { noRemoveReplay := true }),
+  ("noDedup", { noDedup := true }),
+  ("noRecovery", { noRecovery := true }),
+  ("noGeneration", { noGeneration := true })
+]
+
+/-- Every case ends quiet, serving the feed's results (`quiet_exact`); the
+mutant family with no flag set ends each case as `State.step` does; each case
+catches the mutants it names, and every mutant is caught. -/
+def checkCases : Except String Unit := do
+  for c in recoveryCases do
+    let s := (init c.feed).run c.feed c.events
+    unless s.up && s.proc.outstanding.isEmpty && s.proc.work.isEmpty do
+      throw s!"recovery case {c.name} does not end quiet"
+    unless s.served.mergeSort (· ≤ ·) == c.feed.results s.facts do
+      throw s!"recovery case {c.name} serves {s.served}, not the results {c.feed.results s.facts}"
+    unless mutantOutcome {} c == outcome c do
+      throw s!"recovery case {c.name}: the mutant family differs from State.step"
+    for label in c.catches do
+      match recoveryMutants.find? (·.1 == label) with
+      | none => throw s!"recovery case {c.name}: no mutant named {label}"
+      | some (_, m) =>
+        unless mutantOutcome m c != outcome c do
+          throw s!"recovery case {c.name} does not catch the mutant \"{label}\""
+  for (label, _) in recoveryMutants do
+    unless recoveryCases.any (·.catches.contains label) do
+      throw s!"no recovery vector catches the mutant \"{label}\""
+
+end Recovery
 
 end JinagaSpec.FeedLog
