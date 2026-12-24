@@ -649,7 +649,9 @@ last checked; check the issue before acting on one.
   is never finished (`docs/findings.md`, "Feed log: crash recovery", with
   the protocol and the ten assumptions the server must enforce; assumption
   9, that a failed save can no longer commit when it is looked up, is not
-  enforced by the fence). Not filed.
+  enforced by the fence). All four were found in jinaga-server branch work,
+  not its `main`, and fixed in that same work at `4753cd0`, so none is
+  filed.
 
 - jinaga-spec#165, the tiers of specifications, T1 (2026-12-08), on
   `claude/zealous-rubin-dxp9dk-t1-chain`. `isChain` (`Chain.lean`, ported to

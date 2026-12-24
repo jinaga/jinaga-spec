@@ -9605,7 +9605,7 @@ Why each part is there:
 - *The lookup of a failed save.* An insert can commit and its reply be lost.
   Dropped with its floor, the save's facts are unknown to the process: `m`
   passes them once a later save returns, and nothing works them, with no
-  crash (`lost-reply`, mutant `dropLost`, jinaga-server today). The facts
+  crash (`lost-reply`, mutant `dropLost`, jinaga-server at `c75ee2b`). The facts
   found are above the floor (every id at or below it committed before the
   save began), so they are this save's; a fact the lookup finds at or below
   the floor existed already and is another save's work.
@@ -9682,9 +9682,9 @@ rows, removed tuples, `m` or a reader's rows of the named vector):
 | `earlyMark`: a fact counts done once queried (`m` written before its calls commit) | `high_safe` | `mark-before-commit` |
 | `noRemoveReplay`: recovery reruns only appends | `quiet_exact` | `replay-removal` |
 | `noDedup`: an append inserts a tuple already positioned | `reach_log` (unique tuples) | `replay-dedupe` |
-| `noRecovery`: nothing reruns at startup (jinaga-server today) | `pending_cover`, so `quiet_exact` | `crash-before-work`, `mark-before-commit`, `reader-across-crash` |
-| `noGeneration`: a call writes whatever generation the instance is in (jinaga-server today) | `quiet_exact` | `stale-generation` |
-| `dropLost`: a failed save is dropped, floor and all, without the lookup (jinaga-server today) | `pending_cover`, so `quiet_exact` | `lost-reply` |
+| `noRecovery`: nothing reruns at startup (jinaga-server at `c75ee2b`) | `pending_cover`, so `quiet_exact` | `crash-before-work`, `mark-before-commit`, `reader-across-crash` |
+| `noGeneration`: a call writes whatever generation the instance is in (jinaga-server at `c75ee2b`) | `quiet_exact` | `stale-generation` |
+| `dropLost`: a failed save is dropped, floor and all, without the lookup (jinaga-server at `c75ee2b`) | `pending_cover`, so `quiet_exact` | `lost-reply` |
 | `noFence`: an insert is admitted whatever its epoch | `admitted_awaited`, `pending_cover` | `late-commit-fenced` |
 | `fenceAfterRead`: recovery reads `known` before the epoch is bumped | `admitted_awaited`, `pending_cover` | `late-commit-before-fence` |
 | `failDone`: a failed call drops the fact from the pending work | `pending_cover`, so `high_safe` | `failed-call-retried` |
@@ -9749,7 +9749,9 @@ divergence 4 reproduced on the model; each confirmed by a test of
 `integration-test/jinaga-test/feed-log-recovery.test.js` that fails at
 `c75ee2b`, and all four fixed at `4753cd0` on the same branch, where those
 tests and the 17 vectors of `vectors/feed-log-recovery/` at `0bb970b` pass
-against the server):
+against the server). Both commits are jinaga-server branch work on the feed
+log, not on its `main`: the divergences were found in code that had not
+merged, and fixed in the same work before it did, so no issue is filed.
 
 1. *The crash gap.* As described above: no durable record of which facts'
    log work committed, and no reconciliation at startup (`noRecovery`).
