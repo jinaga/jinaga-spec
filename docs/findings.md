@@ -9812,6 +9812,9 @@ times in a row evicts the logs of its facts' types, which stay pending
 treated as deployment. A store meeting JF001 from another store of the same
 process on its schema (tests open several) recovers again and retries the
 save: assumption 1 is still the server's, not enforced across processes.
+jinaga-server `b2b8798` measures it (`integration-test/load/RESULTS.md`,
+"Crash recovery"): no measurable save-path cost, `m` 5–42 facts behind
+`max(fact_id)` at 90–530 writes/s, and reruns at about 0.2 ms per fact.
 
 **Not modelled.** Several instances (a call writes all of a save's
 instances in one transaction, so done-ness per fact is the same event for
