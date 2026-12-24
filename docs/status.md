@@ -566,6 +566,93 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-08)
 
+- jinaga-spec#158, the feed log's append in one transaction (2026-12-22), on
+  `claude/lucid-euler-834q9k`. `FeedLog.lean` states the merged append (lock
+  the instance row to commit, insert the new tuples at `W + 1, …`, set `W`)
+  and `Proofs/FeedLog.lean` proves it over every interleaving: `reach_dense`,
+  `no_late_publication`, `caught`, `delivered`, `merged_refines` (a
+  behavior of #158's three transactions, one way) and `ordered_no_cycle`.
+  The rolling upgrade (#158's writers and the merged writer on one instance,
+  the merged writer appending only when `N = W + 1`) keeps #158's invariant
+  (`inv158_reach`), and a state with `N = W + 1` is one the merged theorems
+  hold from (`merged_switch`). Seven mutants, each caught by a vector
+  (`vectors/feed-log/`, `vectors/feed-log-upgrade/`); ported to
+  `ports/typescript/feed-log.ts`. The pseudocode, the switch procedure, the
+  lock order over instance and tuple rows and six divergences at `8fec256`
+  are in `docs/findings.md`, "Feed log: the append in one transaction". Not
+  filed. jinaga-server (`535681a`) now runs the merged writer alone: one
+  process per database and no #158 writer, so it dropped the upgrade path,
+  the `next_position ≠ W + 1` guard, the reservation table and the
+  eviction's ordered tuple lock (its removal locks the instance rows
+  first). The merged model's theorems from the empty log (`reach_inv`,
+  `reach_dense`, `delivered`, `no_late_publication`, …) cover what it does
+  now; `merged_switch`, `inv158_reach` with reservations, the
+  `feed-log-upgrade` vectors and the `unguarded` mutant describe a path it
+  lacks and stay as the model's history. Since `8192b40` each append,
+  removal and eviction is one call of a plpgsql function that locks the
+  instance rows in one query and writes in a second, outside a transaction
+  block, so no lock is held while the server waits on Node; the call is
+  still one transaction with no observable intermediate state, the model's
+  `begin` then `commit` (`docs/findings.md`).
+
+- The feed log's watermark cache (2026-12-22), on
+  `claude/lucid-euler-834q9k`. `FeedLogCache.lean` states jinaga-server's
+  per-process watermark cache (`watermark-cache.ts`) over one instance with
+  generations, several processes, tokens, notifications with delay and
+  listener failures; `Proofs/FeedLogCache.lean` proves `stutters` (the
+  readers end as without the cache, the answered reads left out),
+  `refill_mono`, `offer_refused`, `answers_le`, and liveness bounded by the
+  save's return or the notification's delivery (`done_fresh`,
+  `deliver_fresh`, `stale_in_flight`). Six mutants, each caught by a vector
+  (`vectors/feed-log-cache/`); ported to `ports/typescript/feed-log-cache.ts`.
+  One divergence at jinaga-server `1124cbc`: a `NOTIFY` payload over
+  Postgres's 8000 bytes fails the append and the eviction that should
+  recover it, leaving logs ready without the save's tuples
+  (`docs/findings.md`, "Feed log: the watermark cache"). Not filed. It no
+  longer applies: jinaga-server (`3fc146d`) now assumes one process per
+  database and removed the notifications, the listener and its heartbeat,
+  so the deployed configuration is the model's one-process case: its own
+  commits, each followed by `done`, and no `deliver`. `done_fresh` is its
+  liveness bound; the proofs are unchanged.
+
+- The feed log's crash recovery (2026-12-23), on
+  `claude/lucid-euler-834q9k`. The merged model has no crash between a
+  save's commit and its log work, which jinaga-server leaves unrecovered
+  (`feed-log.ts`, "Limits"). `FeedLogRecovery.lean` states a durable
+  high-water mark `m` (an outbox in effect): `m := GREATEST(m, bound)`,
+  `bound` the least of the largest fact id known committed, every
+  outstanding save's floor (that number when it was issued) and every
+  pending fact less one; at startup every committed fact above `m` reruns
+  through the same calls, each writing only the generation its inverses
+  read. `Proofs/FeedLogRecovery.lean` proves, over every interleaving of
+  saves, out-of-order results and completions, failed calls, crashes,
+  recoveries and re-initializations: `quiet_exact` (a quiet log serves
+  exactly the feed's results), `high_safe`, `pending_cover`,
+  `quiet_advance`, `reach_log` (every reachable log is the merged
+  model's, so `reach_inv` and `reach_dense` hold), `replay_above`,
+  `recovered_delivered` and `content_perm`. Evicting every log at startup is
+  a re-initialization, covered. A review then found that a save can commit
+  with its reply lost, and a dead process's insert can commit after
+  recovery; the model now has both (`lost`, the ghost `flight`), with the
+  protocol's fixes: a failed save's facts are looked up before its floor is
+  dropped, and an epoch bumped at startup before `known` is read refuses
+  stale inserts (`fence`). The same theorems hold, plus `admitted_awaited`,
+  `bound_mono`/`early_advance` (an advance computed early) and `inv_deploy`;
+  the generation is noted before the queries as its own step. Twelve
+  mutants, each caught by a vector
+  (`vectors/feed-log-recovery/`); ported to
+  `ports/typescript/feed-log-recovery.ts`. Four divergences at
+  jinaga-server `c75ee2b`: the crash gap; a save whose reply is lost is
+  never logged (no crash needed); a call written into a generation
+  newer than its inverses read, which serves an excluded tuple after a
+  re-initialization (no crash needed); an initialization a crash interrupts
+  is never finished (`docs/findings.md`, "Feed log: crash recovery", with
+  the protocol and the ten assumptions the server must enforce; assumption
+  9, that a failed save can no longer commit when it is looked up, is not
+  enforced by the fence). All four were found in jinaga-server branch work,
+  not its `main`, and fixed in that same work at `4753cd0`, so none is
+  filed.
+
 - jinaga-spec#165, the tiers of specifications, T1 (2026-12-08), on
   `claude/zealous-rubin-dxp9dk-t1-chain`. `isChain` (`Chain.lean`, ported to
   `ports/typescript/chain.ts`, vectors `vectors/chain/`) decides

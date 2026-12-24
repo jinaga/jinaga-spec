@@ -1,0 +1,32 @@
+{"steps":
+ [{"listen": {"process": 0}},
+  {"begin": {"tuples": [1, 2], "process": 1}},
+  {"commit": {"process": 1}},
+  {"done": {"process": 1}},
+  {"deliver": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}, {"tuple": 2, "position": 2}],
+    "cached": false,
+    "bookmark": {"position": 2, "generation": 0}}},
+  {"evict": {"process": 1}},
+  {"done": {"process": 1}},
+  {"begin": {"tuples": [5], "process": 1}},
+  {"commit": {"process": 1}},
+  {"done": {"process": 1}},
+  {"deliver": {"process": 0}},
+  {"deliver": {"process": 0}},
+  {"read": {"reader": 1, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 5, "position": 1}],
+    "cached": false,
+    "bookmark": {"position": 1, "generation": 1}}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 5, "position": 1}],
+    "cached": false,
+    "bookmark": {"position": 1, "generation": 1}}}],
+ "source": "jinaga-server watermark-cache.ts",
+ "name": "generation",
+ "description":
+ "Reader 0 reads tuples 1 and 2 of generation 0. Process 1 evicts and re-initializes the log, which appends tuple 5 at generation 1, position 1, and both notifications reach process 0. Reader 1 reads from generation 0's start, restarts at generation 1, receives tuple 5, and process 0 caches generation 1, watermark 1. Reader 0's bookmark, generation 0 at 2, is past that watermark, but of another generation: the cache does not answer it, and the reader restarts and receives tuple 5."}

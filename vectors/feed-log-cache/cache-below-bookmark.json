@@ -1,0 +1,20 @@
+{"steps":
+ [{"listen": {"process": 0}},
+  {"begin": {"tuples": [1, 2], "process": 1}},
+  {"commit": {"process": 1}},
+  {"done": {"process": 1}},
+  {"deliver": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}, {"tuple": 2, "position": 2}],
+    "cached": false,
+    "bookmark": {"position": 2, "generation": 0}}},
+  {"read": {"reader": 1, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}, {"tuple": 2, "position": 2}],
+    "cached": false,
+    "bookmark": {"position": 2, "generation": 0}}}],
+ "source": "jinaga-server watermark-cache.ts",
+ "name": "cache-below-bookmark",
+ "description":
+ "Reader 0 reads tuples 1 and 2, and process 0 caches watermark 2. Reader 1, at the start of the log, reads: the cache does not answer a bookmark below its watermark, and the reader receives tuples 1 and 2. A cache that answered with its watermark as the bookmark would move reader 1 past both."}

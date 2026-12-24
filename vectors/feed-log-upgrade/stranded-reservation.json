@@ -1,0 +1,28 @@
+{"steps":
+ [{"reserve": {"count": 4}},
+  {"insert": {"tuples": [1, 2, 3, 4], "first": 1}},
+  {"complete": {"first": 1}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected":
+   {"page":
+    [{"tuple": 1, "position": 1},
+     {"tuple": 2, "position": 2},
+     {"tuple": 3, "position": 3},
+     {"tuple": 4, "position": 4}],
+    "bookmark": 4}},
+  {"reserve": {"count": 2}},
+  {"insert": {"tuples": [5, 6], "first": 5}},
+  {"append": {"tuples": [9]}},
+  {"read": {"reader": 0, "limit": 1}, "expected": {"page": [], "bookmark": 4}},
+  {"complete": {"first": 5}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 5, "position": 5}, {"tuple": 6, "position": 6}],
+    "bookmark": 6}},
+  {"append": {"tuples": [9]}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected": {"page": [{"tuple": 9, "position": 7}], "bookmark": 7}}],
+ "source": "jinaga-spec#158",
+ "name": "stranded-reservation",
+ "description":
+ "Tuples 1 to 4 are reserved, inserted and completed, so W = 4, and a reader reads them. Tuples 5 and 6 are reserved and inserted, and the writer dies before it resolves: N = 7, and positions 5 and 6 hold committed rows above W. The merged writer, asked to append tuple 9, finds N ≠ W + 1 and refuses (jinaga-server evicts). Appended at W + 1 instead, tuple 9 would take position 5 beside tuple 5, and a reader reading one row would move its bookmark to 5 past tuple 9 for good. Completing the stranded reservation drains it: W = 6 = N - 1, and the merged writer appends tuple 9 at 7."}

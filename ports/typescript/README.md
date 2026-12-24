@@ -321,6 +321,37 @@ written; let a rule with a user query name an anonymous reader; refuse an
 anonymous subscriber 403; refuse a user 401; refuse an anonymous subscriber
 401 a feed no rule has) must each fail some vector. Needs no jinaga.js checkout.
 
+## Feed log vectors
+
+```
+npm run feed-log
+PORT=./my-feed-log.ts npm run feed-log
+```
+
+Runs each `vectors/feed-log/` interleaving against `FeedLog` and each
+`vectors/feed-log-upgrade/` interleaving against `FeedLog158`, in
+`feed-log.ts`, the port of `JinagaSpec/FeedLog.lean`, or in the module `PORT`
+names: `step(event)` applies one event, and `pageOf(reader, limit)` answers
+what a read would return now. Every read's page and bookmark must equal the
+vector's, in order. Each `vectors/feed-log-cache/` interleaving runs against
+`FeedLogCache` in `feed-log-cache.ts`, the port of
+`JinagaSpec/FeedLogCache.lean`, or in the module `CACHE_PORT` names:
+`answerOf(event)` answers a read or a statement as `[rows, bookmark,
+cached]` before `step(event)` applies it. Each `vectors/feed-log-recovery/`
+case runs against `FeedLogRecovery` in `feed-log-recovery.ts`, the port of
+`JinagaSpec/FeedLogRecovery.lean`, or in the module `RECOVERY_PORT` names,
+constructed with the vector's feed: after its last step, the committed
+facts, rows, removed tuples, `high`, `served()` and reader 0's bookmark and rows must equal the
+vector's. The protocol's mutants run in Lean (`FeedLogMutants.lean`). Needs
+no jinaga.js checkout.
+
+These vectors check the TypeScript port of the model, not jinaga-server. The
+server at `8fec256` appends in #158's three transactions and would fail
+`appended-twice`: a tuple already in the log leaves its reserved position
+empty, so the next tuple's position differs (`docs/findings.md`, "Feed log",
+divergence 2). A runner against the server would have to drive its
+transactions and read its pages.
+
 ## Established feed vectors
 
 ```

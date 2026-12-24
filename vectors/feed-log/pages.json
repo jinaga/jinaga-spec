@@ -1,0 +1,23 @@
+{"steps":
+ [{"begin": {"writer": 1, "tuples": [1, 2, 3]}},
+  {"commit": {"writer": 1}},
+  {"begin": {"writer": 2, "tuples": [4, 5]}},
+  {"commit": {"writer": 2}},
+  {"begin": {"writer": 3, "tuples": [6]}},
+  {"read": {"reader": 0, "limit": 2},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}, {"tuple": 2, "position": 2}],
+    "bookmark": 2}},
+  {"read": {"reader": 0, "limit": 2},
+   "expected":
+   {"page": [{"tuple": 3, "position": 3}, {"tuple": 4, "position": 4}],
+    "bookmark": 4}},
+  {"read": {"reader": 0, "limit": 2},
+   "expected": {"page": [{"tuple": 5, "position": 5}], "bookmark": 5}},
+  {"commit": {"writer": 3}},
+  {"read": {"reader": 0, "limit": 2},
+   "expected": {"page": [{"tuple": 6, "position": 6}], "bookmark": 6}}],
+ "source": "jinaga-spec#158",
+ "name": "pages",
+ "description":
+ "Five tuples appended by two writers in turn, read two at a time while a third writer's transaction is open. A full page moves the bookmark to its last position, a short one to the watermark."}

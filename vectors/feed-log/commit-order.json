@@ -1,0 +1,16 @@
+{"steps":
+ [{"begin": {"writer": 1, "tuples": [1]}},
+  {"begin": {"writer": 2, "tuples": [2]}},
+  {"commit": {"writer": 2}},
+  {"read": {"reader": 0, "limit": 10}, "expected": {"page": [], "bookmark": 0}},
+  {"commit": {"writer": 1}},
+  {"begin": {"writer": 2, "tuples": [2]}},
+  {"commit": {"writer": 2}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}, {"tuple": 2, "position": 2}],
+    "bookmark": 2}}],
+ "source": "jinaga-spec#158",
+ "name": "commit-order",
+ "description":
+ "Writer 1 locks to append tuple 1, writer 2 tries to append tuple 2 and waits, and its commit does nothing. A reader reads, writer 1 commits, writer 2 locks and commits, and the reader reads both, in commit order. With positions allocated outside the lock, writer 2's tuple commits first, above writer 1's position, and the reader's bookmark passes writer 1's tuple before it commits (jinaga-server#203)."}

@@ -9030,6 +9030,800 @@ be guarded (`Specification.isGuardedRead`). Write-up: `docs/tiers.md`, T19b.
   `purge-in-negative` and the five `purge-guard-root-*`. It does not check that
   purge conditions are unchained. Not filed.
 
+## Feed log: the append in one transaction (jinaga-spec#158)
+
+jinaga-server's feed log (branch `claude/lucid-euler-834q9k` at `8fec256`,
+`src/postgres/feed-log.ts`, `src/feeds/feed-log/reservations.ts`) appends to
+a logged feed instance in #158's three transactions: reserve positions under
+the instance row's lock, insert the tuples without it, then resolve the
+reservation and move `W`. Its load test (`integration-test/load/RESULTS.md`,
+"fix 3") finds those three transactions, about 16 statements, the main write
+cost left, and proposes one transaction. `FeedLog.lean` states that protocol
+and `Proofs/FeedLog.lean` proves it safe. Established by proof, the vectors
+of `vectors/feed-log/` and `vectors/feed-log-upgrade/`, and the mutants of
+`FeedLogMutants.lean`.
+
+**jinaga-server now: the merged writer alone (`535681a`, 2026-12-22).**
+The feed log never reached jinaga-server's main, and the server now assumes
+one process per database, so it has no #158 writer to upgrade from. It
+dropped the upgrade path: the `feed_log_reservation` table and the
+`next_position` column, the per-append guard (`next_position ≠ W + 1`
+evicts instead of appending), the eviction's delete of reservations and the
+`(instance_id, hashes)`-ordered tuple lock it took before its `DELETE`. Its
+append is the merged writer with no guard, which is the merged model itself:
+`State.step`'s `begin`, `commit` and `abort` read no `N` and check nothing.
+So what the server does now is covered from the empty log by `reach_inv`,
+`reach_dense`, `no_late_publication`, `committed_visible`, `caught`,
+`got_sorted`, `tup_nodup`, `delivered`, `remove_stable` and
+`abort_restores` (a log is always created empty, at a new generation, by
+`initialize`). Seen from #158's model, a run of `State158` from `{}` with
+only `.append`, `.remove`, `.snap` and `.read` never reserves, so
+`pending = []` throughout, and `Inv158.idle` (one direction of `idle_iff`)
+gives `N = W + 1` before every append: the guard is vacuous there. That is
+read off the invariant, not stated as a theorem of its own; `merged_refines`
+states the related direction (every merged run is a #158 run with nothing
+pending and `N = W + 1`). `merged_switch`, `inv158_reach` over interleavings
+with reservations, the vectors of `vectors/feed-log-upgrade/` and the
+`unguarded` mutant now describe a path the server lacks; they are kept as
+the model's history, and the proofs are unchanged.
+
+The lock order holds without the tuple lock. The server's removal now takes
+its instance rows with `SELECT … ORDER BY instance_id FOR UPDATE` before it
+writes tombstones, the alternative *Lock order* below names, so every
+transaction that writes a tuple row (append, removal, eviction) holds that
+instance's row first. An eviction's `DELETE` takes tuple rows in scan order,
+but no other transaction can hold a tuple row of an instance whose row the
+eviction holds, so the only locks anyone waits for are instance rows, taken
+in `instance_id` order: `ordered_no_cycle`'s hypothesis holds with tuple
+rows left out. The server's deadlock test ("evicts and removes overlapping
+tuples concurrently without a deadlock") now fails if the removal's instance
+lock is dropped.
+
+**jinaga-server now: each write one call (`8192b40`, 2026-12-23).** The
+append, the removal and the eviction were each a transaction of several
+statements sent one at a time (`BEGIN`, the instance lock, the insert or the
+update and delete, `COMMIT`), so the backend held the instance row locks idle
+for every round trip to its Node client. Each is now one call of a plpgsql
+function (`jinaga_feed_log_append`, `_remove`, `_evict` in `setup.sql`), sent
+outside a transaction block, so the call is its own transaction and commits
+as it completes. Inside it, one query takes the instance rows
+(`SELECT … ORDER BY instance_id FOR UPDATE`) and a second writes, touching
+only the instances the first locked. The function is `VOLATILE`, so under
+read committed the second query takes its snapshot after the locks are
+granted and reads `W` and the tuple rows as the previous holder committed
+them, which is what `State.step`'s `commit` computes from. The function
+returns nothing between the two queries, and its writes are invisible to
+other transactions until the call commits, so no state between the lock and
+the commit is observable: the call is the model's `begin` followed by
+`commit` (or `abort`, when the inserted-count check raises and the call rolls
+back), exactly as the multi-statement transaction was. The lock order and the
+argument under *Lock order* are unchanged. Two server tests show why the
+write cannot be folded into the locking statement: a statement that waited
+for the lock would read the tuples and `W` in a snapshot from before the
+wait, and its append raises (or, for an eviction, leaves the previous
+holder's rows behind).
+
+**The protocol.** One transaction per append, at read committed:
+
+```
+append(batches):                          -- one transaction
+  lock each instance row the batches name, in instance_id order,
+    SELECT … FOR UPDATE                   -- held until COMMIT or ROLLBACK
+  for each locked instance i:
+    fresh := its tuples with no positioned row in i's log, each once
+    insert fresh[k] at position W_i + 1 + k
+      ON CONFLICT (instance_id, hashes)   -- a tombstone: take the position,
+      DO UPDATE SET position = EXCLUDED.position WHERE position IS NULL
+    W_i := W_i + |fresh|
+  COMMIT                                  -- on any error: ROLLBACK
+```
+
+Readers do not change: one statement returns the rows with
+`bookmark < position ≤ W` not removed, and the next bookmark. Removal does not
+change: its own transaction, a tombstone when the row is not there yet. Every
+positioned insert holds the instance's lock, so `fresh` is exact; only a
+tombstone can meet the insert on the unique key, and it then takes the
+position and stays removed (`Db.push` with `removed`). With the server's
+`DO NOTHING` instead the position stays empty, which is safe but leaves a gap.
+
+**The counter is one, not two.** Every writer on this path keeps the
+positions `1 … W` with no gap, so `N = W + 1`, and nothing is ever pending to
+observers: a transaction's insert and its `W` commit together, and nothing
+another transaction sees is reserved. `FeedLog.lean` keeps only `W`
+(`Db.mark`). The pending reservations, their statuses, the fence and the
+`next_position` column are not needed once every writer takes this path.
+
+**What is proved.** Over every interleaving of writers (`begin`, `commit`,
+`abort`), removals and readers (`snap` then `read`), from any state
+satisfying `Inv`: no two rows share a position or a tuple, every row is at or
+below `W`, and every reader is caught up (below). The states the merged
+protocol reaches from the empty log satisfy it (`reach_inv`), and so does a
+state of the rolling upgrade once `N = W + 1` (`merged_switch`).
+
+| requirement (#158 comment) | theorem | hypotheses |
+|---|---|---|
+| Unique, monotonic allocation; no hole from a rollback | `reach_dense`: positions are `1 … W` in commit order | reached from the empty log |
+| Watermark monotonicity | `run_mark_mono` | none |
+| No late publication | `no_late_publication`: a row of any later state at or below `W` is a row now | none |
+| Watermark safety and maximality | `committed_visible`: every committed row is at or below `W`, and `reach_dense`: `W` is the last position | `Inv` |
+| Read completeness | `caught`: every row at or below a reader's bookmark was served to it, unless removed | `Inv` |
+| No row twice; a tuple once | `got_sorted`, `tup_nodup` | `Inv` |
+| Deletion stability | `remove_stable`, `page_not_removed` | none |
+| Rollback | `abort_restores` | none |
+| The fundamental theorem | `delivered`: a reader that reads `x.pos` times with a positive limit receives committed row `x`, unless removed | `Inv`; `x` committed; the reader's open snapshot, if any, holds `x` at or below its `W` |
+| Refinement of #158 (one way) | `merged_refines` | none |
+| The rolling upgrade is safe | `inv158_reach`, `step158_grows` | none |
+| The switch | `idle_iff`: `N = W + 1` exactly when nothing is reserved; `merged_switch`: from such a state, every row above holds | #158's invariant (`inv158_reach`); `N = W + 1` |
+| Deadlock freedom | `ordered_no_cycle` | every transaction locks in one order |
+
+A page is in position order (the statement's `ORDER BY position`), not commit
+order: under #158 the two differ, and a log switched to the merged protocol
+keeps #158's rows.
+
+`delivered`'s bound is crude, one read per position, because the proof uses
+only that every read of at least one row moves the bookmark: a full page to its
+last position, a short one to `W`. Eventual publication needs no hypothesis
+on other writers: a row is at or below `W` from the commit that inserts it,
+so a writer that never finishes holds back no one's publication, only other
+appends to the same instance, which wait for its lock. Writer independence
+(#158's "a writer can complete without waiting for earlier writers") is given
+up on purpose: appends to one instance are serialized.
+
+**Refinement, one way.** `merged_refines`: every interleaving of the merged
+protocol leaves the readers, their bookmarks and every page they were served,
+as some interleaving of #158's three transactions (`State158.step`) does,
+with nothing pending and `N = W + 1`. Each tuple the merged transaction
+inserts is #158's `reserve 1`, `insert`, `complete` run back to back
+(`push_refines`); the merged commit hides the states between them, which
+only removes observations. The converse does not hold: #158 has interleavings
+(a reservation pending while a later one commits) the merged protocol does
+not. So what holds of every #158 reader holds of every merged reader. Of
+#158, what is proved is `inv158_reach`: positions and tuples unique, no row
+published below `W` late (`step158_grows`), and every reader served every row
+at or below its bookmark, in position order, unless removed. Liveness of
+#158 is not proved, and does not hold: a stranded reservation holds `W` back
+until it is drained or the instance evicted.
+
+**The switch, and a rolling upgrade.** The first statement of this section
+said that after an upgrade "`W := W + |fresh|` is the same rule". It is only
+when `N = W + 1` and nothing is reserved. jinaga-server at `8fec256` can
+leave rows above `W` (the unique key on `feed_log_tuple` is on
+`(instance_id, hashes)` only, not on the position): a reservation whose insert
+committed and whose resolve never ran. Counterexample (`stranded-reservation`
+in `vectors/feed-log-upgrade/`): `W = 4`, `N = 7`, stranded committed rows
+`t5 @ 5`, `t6 @ 6`. A merged append of `t9` at `W + 1` inserts `t9 @ 5` and
+sets `W = 5`; a reader at `4` reading one row gets `[t5]` and bookmark `5`,
+and never receives `t9`. The mutant `unguarded` is that writer, and the
+vector catches it.
+
+The procedure proved safe (`State158.step`, `.append`):
+
+```
+merged append, during or after a rolling upgrade:  -- one transaction
+  lock the instance rows, in instance_id order, FOR UPDATE
+  for each locked instance i:
+    if N_i ≠ W_i + 1: refuse (evict i)            -- something is reserved
+    else: insert fresh at W_i + 1, …; W_i := W_i + |fresh|; N_i := W_i + 1
+  COMMIT
+draining a reservation left by a #158 writer:     -- #158's own resolve
+  complete it if its insert committed, abort it if not
+```
+
+The check is made under the lock on every append, not once: while a #158
+writer can still run it can reserve after any merged append, and the merged
+append must keep `N = W + 1` so that the reservation starts above its rows.
+`idle_iff` shows that `N = W + 1` holds exactly when no reservation is
+pending, so reading the instance row is the whole check; a check of the
+reservation table as well is redundant but harmless. Once every reservation is
+drained, `N = W + 1` (the resolve that empties the pending list sets
+`W = N - 1`), and `merged_switch` shows the state then satisfies `Inv`, so
+every merged theorem above holds from it, gaps that #158 left included.
+`inv158_reach` covers the whole upgrade: any interleaving of #158's four
+steps, merged appends, removals and readers keeps #158's invariant. Instead
+of refusing, a merged writer that finds a reservation may also append as
+#158 does (insert at `N`, `W` by #158's resolve): that is #158's reserve,
+insert and complete in one transaction, which `inv158_reach` covers too.
+
+**Mutants** (`FeedLogMutants.lean`; each is caught by the named vector, and
+`lake exe vectors` refuses a set that leaves one uncaught):
+
+| mutant | breaks | caught by |
+|---|---|---|
+| `unlockBeforeCommit`: the lock released once `W` is read (an advisory lock released early); the next writer reads the committed `W` | `reach_dense` (two rows at one position), `delivered` | `unlock-before-commit` |
+| `publishAtBegin`: `W` committed when positions are allocated | `no_late_publication`, `delivered` | `publish-at-begin` |
+| `sequence`: positions from a sequence, outside the lock, not rolled back; `W` moved to the committer's last position (jinaga-server#203's hole) | `no_late_publication`, `reach_dense` | `commit-order`, `abort-leaves-no-gap` |
+| `twoStatements`: a reader reads rows, then `W` in a later statement | `caught` | `snapshot` |
+| `noDedup`: no unique key | `tup_nodup` | `appended-twice` |
+| `noTombstone`: a removal marks only an inserted row | `remove_stable` | `remove-before-insert` |
+| `unguarded`: the merged writer appends at `W + 1` and sets `N = W + 1` whatever is reserved | `inv158_reach` (two rows at one position) | `stranded-reservation` |
+
+The lock must be held to commit: `unlockBeforeCommit` and `sequence` are the
+two ways of letting a later allocation commit first, and both fail.
+
+**Initialization.** The backfill (`initialize`, step 3) appends through the
+same `append`, so through the same lock. A tuple both the backfill and a
+writer append is appended once (`appended-twice`), and with the merged
+protocol, with no gap. The argument that one of the two appends it (step 1
+commits the instance row and its shape's count before the backfill snapshot;
+a save committing after the snapshot finds the shape) reads only the order of
+commits and statements, and does not change.
+
+**Several instances.** A save that appends to several instances locks their
+rows in `instance_id` order and holds them to commit. Readers read one
+instance per statement, so the per-instance argument applies to each
+instance unchanged (#158's comment, "feed non-atomicity"); the save's
+transaction makes its instances' appends commit together, which no reader can
+observe and no theorem needs.
+
+*Lock order.* `ordered_no_cycle` gives deadlock freedom when every
+transaction waits for a lock only while holding locks before it in one order.
+The order must cover every row two transactions can both lock: instance rows
+by `instance_id`, then tuple rows by `(instance_id, hashes)`. The theorem
+takes locks as numbers, the ranks of that order; it does not model which
+statement takes which lock, so each transaction's conformance is argued from
+its SQL:
+
+| transaction | instance rows | tuple rows | ordered |
+|---|---|---|---|
+| merged append | `SELECT … ORDER BY instance_id FOR UPDATE` | insert `ORDER BY instance_id, hashes` | yes |
+| removal (`remove`) | none (reads them unlocked) | insert `ORDER BY instance_id, hashes` | yes |
+| eviction (`evictWhere`) | one `UPDATE`, scan order | one `DELETE … WHERE instance_id = ANY(…)`, scan order | no (divergences 5 and 6) |
+
+Locking instance rows in order is not enough: a removal holds tuple rows and
+no instance row, so an eviction deleting tuples in scan order can wait for a
+removal that waits for it. The eviction must lock its tuple rows with
+`SELECT 1 FROM feed_log_tuple WHERE instance_id = ANY(…) ORDER BY
+instance_id, hashes FOR UPDATE` before its `DELETE` (or the removal take the
+instance rows in order first, `FOR SHARE`, which serializes it with
+appends). #158's own writers lock reservation rows too, which the merged
+protocol has none of; their order is not argued here.
+
+**Divergences in jinaga-server at `8fec256`** (confirmed by reading the
+code, and the sixth against Postgres in review; nothing is filed):
+
+1. *The load test's reason for fix 3.* `RESULTS.md` says the reservation
+   transaction can go "since saves are already serialized by the save lock".
+   `afterSave` runs after the save commits (`postgres-store.ts`, the
+   `committed` callback), when the save's advisory lock is released, so log
+   appends are not serialized by it. The merged protocol is safe because of
+   the instance row's lock, held to commit, and it serializes appends to one
+   instance; its cost is contention on a hot instance, which the matrix's
+   `W = 16` cells should show.
+2. *Gaps.* The insert reserves `tuples.length` positions and inserts with
+   `ON CONFLICT (instance_id, hashes) DO NOTHING`, so a tuple already logged
+   (the backfill race) or already tombstoned leaves its position empty. Safe:
+   a resolved gap. `reach_dense` does not hold of the server; with the
+   protocol above it does.
+3. *Stranded reservations.* A crash between reserve and resolve leaves a
+   pending reservation that holds `W` until the instance is evicted (the
+   module's own "Limits"). With one transaction, a crash rolls back and
+   nothing is stranded; the reservation table, its fence and the abort path
+   go once no #158 writer can run. Until then a stranded reservation makes
+   `N ≠ W + 1`, and the merged writer must refuse (*The switch*).
+4. *"Positions are never reused within a generation."* True of the three
+   transactions. With one, a rolled-back append's positions are taken by the
+   next, by design: they were above `W`, so no bookmark ever named them. The
+   invariant to document becomes "never reused once published".
+5. *Eviction's lock order.* `evictWhere` marks instances evicted with one
+   `UPDATE … WHERE instance_id = ANY(…)` (or `fact_types && …`), which locks
+   the rows in scan order, not `instance_id` order, while reserve and resolve
+   lock with `ORDER BY instance_id FOR UPDATE`. So `ordered_no_cycle`'s
+   hypothesis fails for an eviction of several instances against an append to
+   two of them, and Postgres can abort one of them as a deadlock. Not a safety
+   problem (a failed append evicts; a failed eviction is retried), but the
+   merged protocol holds the locks across the insert, so the window grows. A
+   `SELECT … ORDER BY instance_id FOR UPDATE` before the `UPDATE` closes it.
+6. *Eviction's tuple delete.* The same `evictWhere` then runs `DELETE FROM
+   feed_log_tuple WHERE instance_id = ANY(…)`, which locks tuple rows in scan
+   order, while `remove()` takes tuple rows in `(instance_id, hashes)` order
+   and no instance row. An eviction and a removal on the same instance can
+   each hold a tuple row the other waits for; a review reproduced the
+   deadlock against Postgres. The fix is above (*Lock order*). The previous
+   version of this section, and the docstring of `FeedLog.lean`, said that
+   locking instance rows in order sufficed; it does not.
+
+Not divergent: `resolve` computes `max(W, min(P) - 1 or N - 1)` from the
+reservations of the instance's generation under the lock, as
+`Db158.resolve`; reads take `W` and the rows in one statement, or in one
+`REPEATABLE READ` transaction when mapping a fact-id bookmark; removal is its
+own transaction with a tombstone, as `remove` is.
+
+**Not modelled.** Eviction and generations (so a refused merged append
+leaves the log as it was, where jinaga-server evicts; a log rebuilt is a new log, and a
+bookmark of an old generation restarts at 0); the fact-id bookmark crossing to
+a log (`resumePosition`); crash recovery beyond rollback; the save and
+`afterSave`'s inverses (which tuples an append carries). The last two, and
+generations, are in "Feed log: crash recovery", below.
+
+## Feed log: the watermark cache
+
+jinaga-server (branch `claude/lucid-euler-834q9k` at `1124cbc`,
+`src/feeds/feed-log/watermark-cache.ts`, `src/postgres/feed-log.ts`) answers
+a caught-up read of a log from a per-process cache of the log's watermark,
+without a database connection. `FeedLogCache.lean` states the protocol over
+one instance, with generations and several processes, and
+`Proofs/FeedLogCache.lean` proves it. Established by proof, the vectors of
+`vectors/feed-log-cache/`, and the mutants of `FeedLogMutants.lean`.
+
+**The protocol.**
+
+```
+read(process P, bookmark (g, p)):
+  if P listens and its entry is (g, w) with p >= w:
+    return no tuples, bookmark (g, p)          -- no database access
+  t := P.seq                                   -- the token, before the statement
+  page, (g', W) := one statement               -- from 0 if the log is not of generation g
+  offer(P, t, (g', W)) when it returns:
+    refused unless P listens and P.seq = t
+    an entry of generation g' with a higher watermark is kept
+invalidate(P): P.seq += 1; drop P's entry
+  after each commit of P's own append or eviction, before its save returns
+  on each notification delivered to P's listener (sent by every commit that
+    moves a watermark or a generation, in its transaction; delivered in
+    commit order, after any delay)
+  when P's listener comes up, and when it drops (no entry is kept while it
+    is down; the notifications sent meanwhile are lost)
+```
+
+**Safety needs none of the invalidation protocol.** `stutters`: after any
+interleaving, the log and every reader are exactly as after the same events
+without the cache, the reads the cache answered left out (`Skips`). A read
+the cache answers changes nothing (`cached_read`), so it cannot skip or
+repeat a tuple, whatever the entry holds; every theorem of the log without
+the cache holds with it. An entry above the true watermark would answer no
+reader at all (no bookmark passes the watermark); an entry below it delays
+readers. So `watermark-cache.ts`'s "Safety" paragraph argues a property
+that holds for a simpler reason, and the tokens, the invalidations and the
+listener's flush are all for liveness. Requirement 1 ("the cached path never
+advances a bookmark past an unreceived tuple") is `stutters`.
+
+**Liveness is bounded by the save's return or the notification's
+delivery, nothing stronger.**
+
+| requirement | theorem | hypotheses |
+|---|---|---|
+| No skip: the tuples a reader receives are those it receives without the cache, up to delay | `stutters`, `cached_read` | none |
+| A refill never lowers a cached `W` within a generation | `refill_mono` | none |
+| A stale refill after an invalidation is impossible (token rule) | `offer_refused`; with `done_fresh`, `deliver_fresh` | none; reached |
+| Own commit: once the save returns, the cache answers no bookmark below the mark it left | `done_fresh` | reached from the empty log |
+| Other process: once its notification is delivered, the same | `deliver_fresh` | reached |
+| The cache is stale only while a notification of the current mark is on its way | `stale_in_flight` | reached |
+| An entry of generation `g` answers only a bookmark of generation `g` | `answers_le` | none |
+
+`done_fresh` and `deliver_fresh` hold whatever happens after the save's
+return or the delivery (`∀ es`), so the next read of a reader that has not
+passed every position that commit published goes to the database, which reads
+a state that includes the commit; a reader that has passed them has been
+served every row of the commit, unless removed. That last step is `caught`
+of `FeedLog.lean`'s log, which `Base` is within a generation; it is argued
+here, not proved of `Base`, whose generations `FeedLog.lean` does not have. `stale_in_flight`
+is the statement the listener's flush is for: with a notification lost and the
+entry kept, the cache is stale with none on its way, for good.
+
+The proofs carry two ghosts, a process's floor (the committed mark at its
+latest invalidation) and each notification's mark (jinaga-server's payload
+names the instance). The invariant `CInv`: the floor and every queued mark
+are committed; an entry is live, at or past the floor, and the current mark
+unless the current mark is queued last; and a read whose token is still the
+process's count read at or past the floor, the current mark unless queued.
+The floor never falls (`floor_mono`), and `done` and `deliver` move it to the
+committed mark.
+
+**Mutants** (`cacheMutants`; each caught by the named vector, which answers
+differently in a page, not only in whether the cache answered):
+
+| mutant | breaks | caught by |
+|---|---|---|
+| `noToken`: an offer is taken whatever invalidated since its token | `deliver_fresh`, `done_fresh` | `refill-after-notification` |
+| `invalidateBeforeCommit`: a process invalidates when its append takes the lock | `done_fresh` | `invalidate-after-commit` |
+| `keepWhileDeaf`: the entry is kept while the listener is down and when it returns | `stale_in_flight` | `listener-down` |
+| `answerAcrossGeneration`: an entry answers a bookmark of any generation | `answers_le` | `generation` |
+| `advanceBookmark`: an entry answers a bookmark of its generation below it, with its watermark | `stutters` | `cache-below-bookmark` |
+| `lowerOnRefill`: an offer replaces the entry with a lower watermark of its generation | `refill_mono` | `refill-keeps-higher` |
+
+`lowerOnRefill` breaks no liveness theorem: a lower watermark from a fresh
+read is as fresh by `CInv`, and only answers more reads from the cache that
+the database would have served. It is a requirement because those readers
+would wait for a notification for no reason.
+
+**Divergences in jinaga-server at `1124cbc`.** The cache follows the
+protocol: the token is taken before the statement (`readLog`), every offer
+checks it and the epoch, every own commit invalidates after its transaction
+in a `finally` (`append`) or after it (`evictWhere`, `initialize`), every
+transaction that moves a watermark or evicts notifies inside it, the listener
+flushes on `listening()` and `deaf()`, and `answersEmpty` checks the
+generation and returns the bookmark unchanged. Not divergent: the transition
+to `ready` and the re-initialization of an evicted row do not notify, since
+an entry comes only from a ready page and every re-initialization follows an
+eviction that notified; `prune` refuses only more offers; a process that has
+never initialized a log never listens, and so never caches.
+
+1. *The notification can make the transaction that sends it fail.* Postgres
+   refuses a `NOTIFY` payload of 8000 bytes or more ("payload string too
+   long", confirmed against Postgres 16). `append` notifies
+   `string_agg(instance_id::text, ',')` over every instance whose watermark
+   it moves, and `evictLocked` the ids of every instance it evicts. A save
+   that appends to roughly a thousand instances or more (seven-digit ids,
+   about 8 bytes each) fails its append; `keepLogs` then evicts the same
+   instances, whose notification is as long, so the eviction fails, and so
+   does its retry on a pooled connection. The logs stay ready without the
+   save's tuples, which no reader then receives: a violation of the log's
+   own `delivered`, caused by the cache's notification. `evictAll` fails the
+   same way past about a thousand live instances. The model assumes a commit
+   can always notify. Fix: notify in chunks under the limit (several
+   `pg_notify` calls in the same transaction are delivered together, in
+   order), or notify a fixed token such as the empty payload or the shape
+   and let a listener drop every entry. Found by reading the code; the limit
+   was confirmed against Postgres, the server's path was not run.
+
+**One process per database (jinaga-server `3fc146d`).** jinaga-server now
+assumes one process per database, as the replicator's image (which wraps
+the Postgres image) deploys it, and the cross-process code is removed: no
+commit notifies, no process listens, and the cache is invalidated only by
+the process's own appends, evictions and ready marks, after their commits
+(the token rule stays, since reads and commits run concurrently on pooled
+connections). Divergence 1 above no longer applies: the code that sent the
+payload is gone. The deployed configuration is the one-process case of the
+model: one process, listening from the start (`listen` once, never `deaf`:
+the server caches without a listener), every commit its own and followed by
+`done`. In the model a commit also queues a notification to its own
+process; the server never delivers one, which is an interleaving in which
+`deliver` does not occur. The theorems quantify over every interleaving, so
+they cover these: `stutters`, `refill_mono`, `offer_refused` and
+`answers_le` hold unchanged, and `done_fresh` is the liveness bound (a
+save's own return), as it was for a process's own writes. `deliver_fresh`
+and the listener's flush (`keepWhileDeaf`) have no counterpart in one
+process, and `stale_in_flight` says nothing there, since the ghost queue
+keeps the undelivered marks. The proofs are unchanged.
+
+**Not modelled.** Several instances (jinaga-server keeps one entry and an
+invalidation sequence per instance; with one instance they are one count);
+`prune` and `setEnabled`; the evicted and initializing states, in which reads go to the fallback; the fact-id bookmark
+crossing to a log (its read offers like any other database read).
+
+## Feed log: crash recovery
+
+jinaga-server (branch `claude/lucid-euler-834q9k` at `c75ee2b`) appends to its
+feed logs after the save commits, on the save's connection: `afterSave` runs
+the inverses, then one call of `jinaga_feed_log_remove` and one of
+`jinaga_feed_log_append`, each its own transaction. Nothing reruns that work
+if the process dies between the save's commit and the calls' commits
+(`feed-log.ts`, "Limits", citing #210's outbox), and nothing reconciles at
+startup, so the log stays `ready` without the save's tuples, or serving a
+tuple a lost removal should have marked. A swallowed failure of the eviction
+that recovers a failed append (`keepLogs`' `catch`) leaves the same gap in a
+running process, and so does a save whose insert commits and whose reply is
+lost (divergence 4). `FeedLogRecovery.lean` states the fix, a durable
+high-water mark with a lookup of failed saves and an epoch fence;
+`Proofs/FeedLogRecovery.lean` proves it. Established by proof, the
+vectors of `vectors/feed-log-recovery/`, and the mutants of
+`FeedLogMutants.lean` (`recoveryMutants`).
+
+**The merged model covers no crash.** `FeedLog.lean`'s steps are a writer's
+`begin` and `commit` (the call), `abort` (a rollback or a lost connection),
+a removal, and a reader's `snap` and `read`. An append is a list of tuples
+handed to `begin`; which tuples, and whether a save's tuples are ever
+appended, is outside the model ("Not modelled": crash recovery beyond
+rollback, the save and `afterSave`'s inverses). `abort_restores` is the only
+crash the model has: an uncommitted call rolled back. Its theorems hold of
+whatever appends occur, so they say nothing of an append that never runs.
+
+**The model.** One instance, over a feed given as a list of possible tuples,
+each the facts it holds and the witnesses that would exclude it (one
+unnested negative level, the shapes jinaga-server logs, so a removal is
+permanent). A save commits a fact with an id above every committed id (the
+save lock), if the epoch its insert carries is the durable one; its result
+comes back later (`ret`), in any order with other saves', or its failure
+does (`lost`), whether or not it committed, and the process looks its facts
+up. A fact's log work is four steps: `generation` (the instance's generation
+noted), `query` (the inverses, at the committed graph, a prefix of the ids
+since ids commit in order, so a *horizon*, perhaps of a later generation),
+`remove` and `append` (the two calls, each writing only if the generation
+noted still holds). `fail` rolls a call back and starts the fact's work
+over. `crash` drops the process's memory and every uncommitted step, but
+not its inserts in flight, which may still commit (the ghost `flight`, each
+with its epoch). `fence` bumps the epoch while the process is down;
+`recover`, only after it, makes every committed fact above `m` pending.
+`deploy` is a re-initialization followed by `m :=` the largest committed id.
+`reinit` evicts the instance and initializes it again over the committed
+facts, in a new generation, with its readers starting over (atomic: the
+order of `initialize`'s own steps is argued in `feed-log.ts`, not here).
+
+**The protocol jinaga-server must implement.**
+
+```
+durable: m, one row (feed_log_mark.high bigint), in the store's schema;
+         epoch, one row, bumped only at startup
+memory (lost in a crash): known; the epoch this process holds;
+                          outstanding saves, each with a floor;
+                          pending facts, each with its work's phase
+
+issue a save:      record it outstanding with floor := known; its insert
+                   carries this process's epoch, and
+                   jinaga_insert_under_save_lock refuses it, once it holds
+                   the save lock, unless that epoch is the durable one
+save returns ids:  its facts become pending; known := max(known, its ids);
+                   then drop it from outstanding
+a save fails:      keep it outstanding; look its facts up by hash; each
+                   found with an id above its floor becomes pending (known
+                   := max(known, its id)); only then drop it from
+                   outstanding. If the lookup fails, keep the floor and
+                   retry, or treat the failure as a crash. The failed save
+                   must no longer be able to commit (assumption 9)
+a fact's work:     note the generation of every instance the fact's
+                   shapes log; then query its inverses (after its commit);
+                   call remove, then call append, each writing an instance
+                   only if its generation is the one noted;
+                   then the fact is no longer pending
+a call fails:      roll back; the fact stays pending and its work reruns
+                   from the queries (no eviction is needed)
+advance m:         m := GREATEST(m, bound), where
+                   bound = min(known, every outstanding floor,
+                               every pending fact id - 1)
+                   at any time: in its own transaction, or inside an append
+                   call (computed before it is sent, with that call's facts
+                   counted done)
+startup:           under the save lock, epoch := epoch + 1, and hold it;
+                   only then known := max(fact_id); every committed fact
+                   with fact_id > m is pending; then serve. The pending work
+                   runs through the same calls, in any order, concurrently
+                   with new saves; m advances as it clears, and reaches
+                   max(fact_id) once nothing is pending (quiet_advance).
+deployment:        no m row yet: evict every log and initialize it again,
+                   then m := max(fact_id); then startup as above
+```
+
+Why each part is there:
+
+- *The floor.* Saves run on different connections, so save B's result can
+  come back before save A's although A committed first with the smaller id.
+  A rule that reads only the facts it knows of (`min(pending) - 1`, or the
+  largest known when none is pending) moves `m` past A's fact before the
+  process knows it exists; a crash then loses it (`out-of-order-return`,
+  mutant `noFloor`). An outstanding save's ids are above the floor, because
+  every id known when it was issued committed before it began.
+- *Done means committed.* A fact counts against `bound` until its append
+  call has committed. Counted done once queried, `m` passes a fact whose
+  calls die in the crash (`mark-before-commit`, mutant `earlyMark`). Writing
+  `m` inside the append call, or after it, are both safe; writing it before
+  is not. A lower `m` is always safe, so concurrent writes need only
+  `GREATEST`.
+- *Not the largest completed id.* Work completes out of fact-id order
+  (`out-of-order-completion`, mutant `maxCompleted`).
+- *Recovery reruns removals too.* A lost removal is never made otherwise
+  (`replay-removal`, mutant `noRemoveReplay`).
+- *Idempotence.* A rerun meets tuples its earlier run positioned; the unique
+  key, `DISTINCT ON`, the positioned `NOT EXISTS` and the tombstone rule
+  absorb them (`replay-dedupe`, mutant `noDedup`, which breaks `reach_log`).
+- *The generation.* See divergence 2 below (`stale-generation`, mutant
+  `noGeneration`). Noted before the queries, it may be older than the graph
+  they read: a re-initialization in between leaves the fact's calls of an
+  older generation, so they write nothing, whatever horizon was read, and
+  the backfill covers the fact (`generation-noted-before-reinit`; the
+  model's `generation` and `query` are separate steps, so this is a case of
+  every theorem, not an argument beside them).
+- *The lookup of a failed save.* An insert can commit and its reply be lost.
+  Dropped with its floor, the save's facts are unknown to the process: `m`
+  passes them once a later save returns, and nothing works them, with no
+  crash (`lost-reply`, mutant `dropLost`, jinaga-server at `c75ee2b`). The facts
+  found are above the floor (every id at or below it committed before the
+  save began), so they are this save's; a fact the lookup finds at or below
+  the floor existed already and is another save's work.
+- *The epoch fence.* A dead process's insert can still be waiting for the
+  save lock when the new process starts, and commit after recovery has read
+  `max(fact_id)`: no live process knows of it, and `m` passes it
+  (`late-commit-fenced`, mutant `noFence`). Bumped after `known` is read,
+  the epoch leaves the same window between the read and the bump
+  (`late-commit-before-fence`, mutant `fenceAfterRead`). The refusal must
+  come after the insert takes the save lock: checked before, an insert
+  waiting on the lock passes the check and commits after the bump.
+  `admitted_awaited` states what the fence buys: while the process is live,
+  every insert that can still commit is one it issued and awaits.
+- *Advance computed early.* `bound` never falls but in a crash or a
+  recovery (`bound_mono`), so a value computed earlier (inside an append
+  call, before it is sent, with that call's facts counted done) is at or
+  below `bound` when it commits, and raising `m` to anything at or below
+  `bound` keeps the invariant (`inv_raise`); `early_advance` states the
+  two together. A crash between the computation and the commit loses the
+  uncommitted write.
+- *Deployment.* With every log re-initialized, every committed fact is done
+  in the new generation, so `m := max(fact_id)` keeps the invariant whatever
+  `m` was (`inv_deploy`; `deploy`, mutant `deployNoEvict`, which sets `m`
+  without the eviction).
+
+**Theorems** (`Proofs/FeedLogRecovery.lean`; every interleaving of saves,
+results in any order, work completing in any order, failed calls, crashes at
+any point, saves of a dead process committing after it until the fence,
+saves whose reply is lost, recoveries, re-initializations and deployment;
+none takes a hypothesis on the feed):
+
+| requirement | theorem |
+|---|---|
+| (a) Once the live process has nothing outstanding or pending, a reader may be served exactly the feed's results over the committed facts, what a fresh backfill holds | `quiet_exact` |
+| `m`'s meaning: every committed fact at or below `m` has had its work committed | `high_safe` |
+| The live process knows of every committed fact whose work is not committed | `pending_cover` |
+| Once quiet, the next advance sets `m` to the largest committed id | `quiet_advance` |
+| (b) Every reachable log and its readers is a state the merged append reaches from the empty log, so `reach_inv` (positions and tuples unique, every row at or below `W`, readers caught up) and `reach_dense` hold through crashes, recoveries and re-initializations | `reach_log`, `recovery_inv`, `recovery_dense` |
+| A replayed tuple lands above `W`, out of fact-id order, behind no bookmark | `replay_above` |
+| (c) No gap for any reader: after a crash and recovery, once quiet, every result tuple holds a row, and a reader that keeps reading from any bookmark is served it unless it is removed meanwhile | `recovered_delivered` |
+| (d) Removals and appends of the same tuples, replayed in any order, serve the same tuples | `content_perm` |
+| The fence: while the process is live, every insert that can still commit is one it issued and awaits | `admitted_awaited` |
+| `bound` never falls but in a crash or a recovery; `m` may be raised to a bound computed before any run without one | `bound_mono`, `inv_raise`, `early_advance` |
+| Deployment: after a re-initialization, `m :=` the largest committed id keeps the invariant | `inv_deploy` |
+
+`reach_log` is a simulation: each step but a re-initialization is a run of
+the merged model's events on the log (`step_log`), and a re-initialization is
+the merged model's backfill from the empty log. So "evict every log at
+startup" needs nothing new: it is a re-initialization, and every theorem
+above covers it (`evict-at-startup`); readers of an old generation start at
+0, which `delivered` covers from the empty log.
+
+The proof's invariant (`RInv`) carries two ghosts: the facts whose work
+committed in the current generation, each with the horizon its removal read
+(the backfill's horizon for the facts it covers), and the saves committed
+whose result has not come back. A positioned tuple was in the results at a
+horizon of this generation (`pos`); a removed tuple is excluded (`rem`); a
+tuple whose last fact's work is done holds a position or is excluded
+(`cover`); a done fact's removal is in the log unless the backfill covers it
+(`done`). Exactness at a quiet state is then a comparison of horizons: a
+positioned tuple excluded by a witness whose last fact `g` is done was added
+at a horizon `a`; if `g`'s removal read a horizon `r ≤ a` the witness was
+visible to the add, else `r > a` and the removal saw the tuple. Since every
+committed graph is a prefix of one commit order, any two horizons compare,
+which is all that a replay at a later graph, out of order, needs.
+
+**Mutants** (`recoveryMutants`; each changes the final committed facts,
+rows, removed tuples, `m` or a reader's rows of the named vector):
+
+| mutant | breaks | caught by |
+|---|---|---|
+| `maxCompleted`: `m` := largest fact id whose work completed | `high_safe`, so `quiet_exact` | `out-of-order-completion`, `out-of-order-return` |
+| `noFloor`: `bound` ignores outstanding saves | `high_safe` | `out-of-order-return` |
+| `earlyMark`: a fact counts done once queried (`m` written before its calls commit) | `high_safe` | `mark-before-commit` |
+| `noRemoveReplay`: recovery reruns only appends | `quiet_exact` | `replay-removal` |
+| `noDedup`: an append inserts a tuple already positioned | `reach_log` (unique tuples) | `replay-dedupe` |
+| `noRecovery`: nothing reruns at startup (jinaga-server at `c75ee2b`) | `pending_cover`, so `quiet_exact` | `crash-before-work`, `mark-before-commit`, `reader-across-crash` |
+| `noGeneration`: a call writes whatever generation the instance is in (jinaga-server at `c75ee2b`) | `quiet_exact` | `stale-generation` |
+| `dropLost`: a failed save is dropped, floor and all, without the lookup (jinaga-server at `c75ee2b`) | `pending_cover`, so `quiet_exact` | `lost-reply` |
+| `noFence`: an insert is admitted whatever its epoch | `admitted_awaited`, `pending_cover` | `late-commit-fenced` |
+| `fenceAfterRead`: recovery reads `known` before the epoch is bumped | `admitted_awaited`, `pending_cover` | `late-commit-before-fence` |
+| `failDone`: a failed call drops the fact from the pending work | `pending_cover`, so `high_safe` | `failed-call-retried` |
+| `deployNoEvict`: deployment sets `m` without evicting the logs | `high_safe` | `deploy` |
+
+The generator also checks `quiet_exact` on every vector: each ends quiet,
+serving exactly the feed's results.
+
+**Assumptions the server must enforce** (each is a guard or a step of the
+model):
+
+1. One process per database: no save, call or advance from another live
+   process (`issue` requires the process up; `recover` runs only when it is
+   down). A dead process's inserts in flight may still commit until the
+   fence, and the fence refuses them after (`save` requires the durable
+   epoch); its calls and advances are each one transaction, so one in
+   flight commits before the fence or not at all, and either is a step the
+   model already allows a live process. Recovery must bump the epoch, then
+   set `known` and the pending facts, before the first save is issued; its
+   reruns may then interleave with new saves.
+2. Fact ids commit in id order, above every committed id (`save` requires
+   `i > top`): the advisory save lock, with ids taken inside it. Ids are
+   positive and never reused.
+3. `known`, the floors and the pending set live in the process's memory and
+   change only as above: `known` rises only from a save's returned ids or
+   from recovery's `max(fact_id)`, never from a read of the fact table
+   while saves are outstanding.
+4. A fact's inverses run after its save commits, and each reads committed
+   state (read committed, one statement a snapshot). The model gives a
+   fact's queries one horizon; the proof reasons tuple by tuple, each
+   tuple's membership decided by one statement from one fact, so a
+   statement per inverse, each at its own snapshot, is covered by the
+   argument, not by the theorem's text.
+5. The removal call commits before the append call, and the fact is not done
+   until every call it needs has committed (none, if its inverses return
+   nothing or no logged shape pins its type). Every save is tracked
+   outstanding, whether or not a logged shape pins its types: its ids still
+   count against the floor.
+6. Both calls write an instance only in the generation it had before the
+   fact's inverse queries began.
+7. A failed call leaves the fact pending. Evicting instead is also safe if
+   the fact stays pending; marking it done is not.
+8. The logged feeds have at most one, unnested, negative level, so a removal
+   is permanent (already a shape restriction of `analyzeShape`).
+9. A save the live process has learned failed can no longer commit (`lost`
+   removes it from `flight`) before its lookup runs. The fence does not
+   cover this: the save carries the live epoch. A failed reply whose
+   backend may still be waiting for the save lock, or still running the
+   insert, must be settled first: for instance, by terminating that backend
+   (`pg_terminate_backend`) and waiting for it to exit before the lookup, or
+   by treating the failure as a crash (a restart bumps the epoch). Without
+   it, the lookup finds nothing, the floor is dropped, the insert commits
+   after, and `m` passes its facts: the gap `dropLost` shows, reached
+   through a late commit instead of a lost reply.
+10. The epoch check is inside `jinaga_insert_under_save_lock`, after it
+    acquires the lock, and the startup bump takes the same lock, so every
+    insert serializes with the bump: it commits before the bump, and
+    recovery's `max(fact_id)` reads it, or it is refused.
+
+**Divergences in jinaga-server at `c75ee2b`** (found by reading the code,
+divergence 4 reproduced on the model; each confirmed by a test of
+`integration-test/jinaga-test/feed-log-recovery.test.js` that fails at
+`c75ee2b`, and all four fixed at `4753cd0` on the same branch, where those
+tests and the 17 vectors of `vectors/feed-log-recovery/` at `0bb970b` pass
+against the server). Both commits are jinaga-server branch work on the feed
+log, not on its `main`: the divergences were found in code that had not
+merged, and fixed in the same work before it did, so no issue is filed.
+
+1. *The crash gap.* As described above: no durable record of which facts'
+   log work committed, and no reconciliation at startup (`noRecovery`).
+   Also, after a failed append, `keepLogs` evicts; if that eviction fails on
+   the save's connection, the retry on a pooled connection is swallowed
+   (`.catch(e => Trace.error(e))`), and the log stays ready without the
+   save's tuples for the life of the process and beyond. Fixed at
+   `4753cd0`: `feed_log_mark`, startup recovery, and a failed call that
+   leaves its facts pending and reruns them.
+2. *A call can write into a newer generation.* `keepLogs` runs the inverses
+   first, then looks up the instances by key, then calls. An instance
+   evicted and initialized again in between keeps its `instance_id`
+   (`initialize`'s `ON CONFLICT (instance_key) DO UPDATE … generation + 1`),
+   and `jinaga_feed_log_append` locks every instance not `evicted`,
+   initializing included, and writes the instance row's current generation.
+   So an add queried before a witness committed lands in the new
+   generation, after the witness's removal went to the old one (or found no
+   live instance) and the backfill left the tuple out: the tuple is served
+   though the witness excludes it, until the next eviction
+   (`stale-generation`). The window is the time from a save's inverse
+   queries to its calls, across an eviction and a re-initialization, so it
+   is rare, and it needs no crash. Fix: assumption 6, e.g. read the live
+   instances' generations of the shapes concerned before the inverses (or
+   keep them in memory, which one process per database makes exact) and
+   lock `WHERE instance_id = ANY($2) AND generation = <noted>`. Fixed at
+   `4753cd0`, with the generations kept in memory.
+3. *An initialization interrupted by a crash is never finished.* Step 1
+   commits the instance `initializing`; a crash before step 4 leaves it so.
+   On the next run `initialize`'s insert updates only an `evicted` row, so
+   it returns `isReady` (false) and the instance is never logged again until
+   something evicts it. Not a safety problem (an initializing log serves no
+   reader). Recovery should evict every instance left `initializing`.
+   Fixed at `4753cd0`: startup evicts them.
+4. *A save whose reply is lost is never logged, with no crash.*
+   `PostgresStore.save` runs `afterSave` in `withThen`'s second callback,
+   which runs only once the first has resolved and committed. If
+   `jinaga_insert_under_save_lock` commits and its reply is lost (a dropped
+   connection, a timeout that fires after the commit), `save` rejects and
+   `afterSave` never runs. The client's retry finds the facts already
+   stored (`findExistingFacts`), so it has no new facts and runs no
+   `afterSave` either. The log stays ready without the save's tuples, or
+   serving a tuple its removal should have marked, for the life of the
+   process and beyond (`lost-reply`, mutant `dropLost`). On the model,
+   `[⟨[1],[]⟩, ⟨[2],[]⟩]` with save 1 lost and save 2 returned and worked
+   ends quiet at `m = 2`, facts `[1, 2]`, serving only tuple 1: `high_safe`
+   and `quiet_exact` both fail. Fix: the lookup step of the protocol, and
+   assumption 9. Fixed at `4753cd0`: each save carries a token, and
+   `jinaga_revoke_save` revokes it and looks the save's facts up in one call
+   under the save lock, so the insert committed before and is found, or is
+   refused after (no `pg_terminate_backend`, no polling).
+
+How `4753cd0` meets the model where it is not literal: startup is `fence`
+and `recover` at once (one transaction under the save lock), and deployment
+(no `high`) evicts every log and leaves it to be initialized again on
+demand, served by the fallback meanwhile. Recovery and a failed call rerun
+pending facts in batches of up to 200, so one call carries several facts and
+several instances, the case "Not modelled" names. A call that fails three
+times in a row evicts the logs of its facts' types, which stay pending
+(assumption 7 allows it). More than 100,000 facts above `m` at startup are
+treated as deployment. A store meeting JF001 from another store of the same
+process on its schema (tests open several) recovers again and retries the
+save: assumption 1 is still the server's, not enforced across processes.
+jinaga-server `b2b8798` measures it (`integration-test/load/RESULTS.md`,
+"Crash recovery"): no measurable save-path cost, `m` 5–42 facts behind
+`max(fact_id)` at 90–530 writes/s, and reruns at about 0.2 ms per fact.
+
+**Not modelled.** Several instances (a call writes all of a save's
+instances in one transaction, so done-ness per fact is the same event for
+each); several facts per save (one floor and one result for all of them);
+`initialize`'s own steps; an instance evicted and not yet initialized again
+(its reads go to the fallback); the fact-id bookmark crossing to a log.
+
 ## Where the proof effort went
 
 | file | what it proves |
@@ -9070,6 +9864,7 @@ be guarded (`Specification.isGuardedRead`). Write-up: `docs/tiers.md`, T19b.
 | `Proofs/Cascade/Pipeline.lean` | A five-step pipeline is correct and independent of arrival order, from the steps' theorems alone. |
 | `Proofs/Feeds.lean` | A feed has only path conditions, so a tuple new to a feed binds a new fact. |
 | `Proofs/Cursor.lean` | Paging by bookmark keeps a replica caught up from the first page to an empty one while the graph grows. |
+| `Proofs/FeedLog.lean` | The feed log appended in one transaction: positions `1 … W` with no gap, no late publication, every row at or below a bookmark served, a reader that keeps reading receives every committed row, refinement of #158's three transactions, and no lock cycle under one lock order. |
 | `Proofs/Cover.lean` | A flat level, then any level, agrees on a replica holding what its feeds deliver; every flat feed is scoped and binds each label once; a replica holding what the flat feeds deliver finds the replicator's solutions. |
 | `Proofs/Content.lean` | The content store's read and write meet SEC-1 to SEC-5 for every policy, after any history of saves and uploads; an admitted reader is served and an authorized upload stored. |
 | `Proofs/ContentCache.lean` | A cache of read decisions that drops an entry on every fresh batch whose inverse candidates name its key or user never changes an answer, so SEC-1 holds at every read (SEC-7, pointwise). |

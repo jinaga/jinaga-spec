@@ -1,0 +1,25 @@
+{"steps":
+ [{"listen": {"process": 0}},
+  {"begin": {"tuples": [1], "process": 1}},
+  {"commit": {"process": 1}},
+  {"done": {"process": 1}},
+  {"deliver": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 1, "position": 1}],
+    "cached": false,
+    "bookmark": {"position": 1, "generation": 0}}},
+  {"deaf": {"process": 0}},
+  {"begin": {"tuples": [2], "process": 1}},
+  {"commit": {"process": 1}},
+  {"done": {"process": 1}},
+  {"listen": {"process": 0}},
+  {"read": {"reader": 0, "process": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 2, "position": 2}],
+    "cached": false,
+    "bookmark": {"position": 2, "generation": 0}}}],
+ "source": "jinaga-server watermark-cache.ts",
+ "name": "listener-down",
+ "description":
+ "Process 0 caches watermark 1. Its listening connection drops, process 1 appends tuple 2, and the notification is lost; the connection comes back. The cache was dropped with the connection, so reader 0's next read goes to the database and returns tuple 2. A cache kept while the listener was down answers that read empty, and keeps answering until some unrelated notification."}

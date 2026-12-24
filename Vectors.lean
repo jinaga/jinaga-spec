@@ -3,6 +3,7 @@ import JinagaSpec
 import CheckGen
 import ContentMutants
 import LabelMutants
+import FeedLogMutants
 
 /-!
 # Conformance vectors
@@ -2093,6 +2094,106 @@ def purgeVector (c : PurgeCase) : Json :=
       ("unchained", Json.bool (isUnchained c.pcs)),
       ("purgedRoots", ids ((g.purgeRoots c.pcs).map (·.id)))])]
 
+/-! ## Feed log vectors (jinaga-spec#158) -/
+
+def feedLogRowToJson (r : FeedLog.Row) : Json :=
+  Json.mkObj [("position", Json.num r.pos), ("tuple", Json.num r.tup)]
+
+def feedLogEventToJson : FeedLog.Event → Json
+  | .begin w ts => Json.mkObj [("begin", Json.mkObj [("writer", Json.num w),
+      ("tuples", Json.arr (ts.map fun (t : Nat) => Json.num t).toArray)])]
+  | .commit w => Json.mkObj [("commit", Json.mkObj [("writer", Json.num w)])]
+  | .abort w => Json.mkObj [("abort", Json.mkObj [("writer", Json.num w)])]
+  | .remove t => Json.mkObj [("remove", Json.mkObj [("tuple", Json.num t)])]
+  | .snap r => Json.mkObj [("snap", Json.mkObj [("reader", Json.num r)])]
+  | .read r l => Json.mkObj [("read", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
+
+def feedLog158EventToJson : FeedLog.Event158 → Json
+  | .reserve c => Json.mkObj [("reserve", Json.mkObj [("count", Json.num c)])]
+  | .insert f ts => Json.mkObj [("insert", Json.mkObj [("first", Json.num f),
+      ("tuples", Json.arr (ts.map fun (t : Nat) => Json.num t).toArray)])]
+  | .complete f => Json.mkObj [("complete", Json.mkObj [("first", Json.num f)])]
+  | .abort f => Json.mkObj [("abort", Json.mkObj [("first", Json.num f)])]
+  | .append ts => Json.mkObj [("append", Json.mkObj [("tuples", Json.arr (ts.map fun (t : Nat) => Json.num t).toArray)])]
+  | .remove t => Json.mkObj [("remove", Json.mkObj [("tuple", Json.num t)])]
+  | .snap r => Json.mkObj [("snap", Json.mkObj [("reader", Json.num r)])]
+  | .read r l => Json.mkObj [("read", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
+
+def feedLogCacheEventToJson : FeedLog.CEvent → Json
+  | .begin p ts => Json.mkObj [("begin", Json.mkObj [("process", Json.num p),
+      ("tuples", Json.arr (ts.map fun (t : Nat) => Json.num t).toArray)])]
+  | .commit p => Json.mkObj [("commit", Json.mkObj [("process", Json.num p)])]
+  | .abort p => Json.mkObj [("abort", Json.mkObj [("process", Json.num p)])]
+  | .evict p => Json.mkObj [("evict", Json.mkObj [("process", Json.num p)])]
+  | .remove t => Json.mkObj [("remove", Json.mkObj [("tuple", Json.num t)])]
+  | .done p => Json.mkObj [("done", Json.mkObj [("process", Json.num p)])]
+  | .deliver p => Json.mkObj [("deliver", Json.mkObj [("process", Json.num p)])]
+  | .listen p => Json.mkObj [("listen", Json.mkObj [("process", Json.num p)])]
+  | .deaf p => Json.mkObj [("deaf", Json.mkObj [("process", Json.num p)])]
+  | .token p r => Json.mkObj [("token", Json.mkObj [("process", Json.num p), ("reader", Json.num r)])]
+  | .stmt r l => Json.mkObj [("stmt", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
+  | .offer r => Json.mkObj [("offer", Json.mkObj [("reader", Json.num r)])]
+  | .read p r l => Json.mkObj [("read", Json.mkObj [("process", Json.num p), ("reader", Json.num r),
+      ("limit", Json.num l)])]
+
+def feedLogPage (a : List FeedLog.Row × Nat) : Json :=
+  Json.mkObj [("page", Json.arr (a.1.map feedLogRowToJson).toArray), ("bookmark", Json.num a.2)]
+
+def feedLogCachePage (a : List FeedLog.Row × FeedLog.Bookmark × Bool) : Json :=
+  Json.mkObj [("page", Json.arr (a.1.map feedLogRowToJson).toArray),
+    ("bookmark", Json.mkObj [("generation", Json.num a.2.1.gen), ("position", Json.num a.2.1.pos)]),
+    ("cached", Json.bool a.2.2)]
+
+def recoveryEventToJson : FeedLog.Recovery.Event → Json
+  | .issue k => Json.mkObj [("issue", Json.mkObj [("save", Json.num k)])]
+  | .save k i => Json.mkObj [("save", Json.mkObj [("save", Json.num k), ("fact", Json.num i)])]
+  | .ret k => Json.mkObj [("ret", Json.mkObj [("save", Json.num k)])]
+  | .lost k => Json.mkObj [("lost", Json.mkObj [("save", Json.num k)])]
+  | .generation i => Json.mkObj [("generation", Json.mkObj [("fact", Json.num i)])]
+  | .query i => Json.mkObj [("query", Json.mkObj [("fact", Json.num i)])]
+  | .remove i => Json.mkObj [("remove", Json.mkObj [("fact", Json.num i)])]
+  | .append i => Json.mkObj [("append", Json.mkObj [("fact", Json.num i)])]
+  | .fail i => Json.mkObj [("fail", Json.mkObj [("fact", Json.num i)])]
+  | .advance => Json.mkObj [("advance", Json.mkObj [])]
+  | .crash => Json.mkObj [("crash", Json.mkObj [])]
+  | .fence => Json.mkObj [("fence", Json.mkObj [])]
+  | .recover => Json.mkObj [("recover", Json.mkObj [])]
+  | .reinit => Json.mkObj [("reinit", Json.mkObj [])]
+  | .deploy => Json.mkObj [("deploy", Json.mkObj [])]
+  | .snap r => Json.mkObj [("snap", Json.mkObj [("reader", Json.num r)])]
+  | .read r l => Json.mkObj [("read", Json.mkObj [("reader", Json.num r), ("limit", Json.num l)])]
+
+def recoveryVector (c : FeedLog.Recovery.RCase) : Json :=
+  let nats (xs : List Nat) : Json := Json.arr (xs.map fun (x : Nat) => Json.num x).toArray
+  let rows (rs : List FeedLog.Row) : Json := Json.arr (rs.map feedLogRowToJson).toArray
+  let s := (FeedLog.Recovery.init c.feed).run c.feed c.events
+  Json.mkObj [
+    ("name", c.name),
+    ("description", c.description),
+    ("source", "jinaga-spec FeedLogRecovery.lean"),
+    ("feed", Json.arr (c.feed.map fun t => Json.mkObj [("facts", nats t.facts),
+      ("witnesses", Json.arr (t.witnesses.map nats).toArray)]).toArray),
+    ("steps", Json.arr (c.events.map recoveryEventToJson).toArray),
+    ("expected", Json.mkObj [
+      ("facts", nats s.facts),
+      ("rows", rows s.db.rows),
+      ("removed", nats s.db.removed),
+      ("high", Json.num s.high),
+      ("served", nats s.served),
+      ("reader", Json.mkObj [("bookmark", Json.num (s.readers 0).bookmark), ("got", rows (s.readers 0).got)])])]
+
+def feedLogVector {ε α : Type} (toJson : ε → Json) (expected : α → Json) (answers : List ε → List (Option α))
+    (c : FeedLog.Case ε) : Json :=
+  let steps := (c.events.zip (answers c.events)).map fun (e, a) =>
+    match toJson e, a with
+    | Json.obj kvs, some a => Json.obj (kvs.insert "expected" (expected a))
+    | j, _ => j
+  Json.mkObj [
+    ("name", c.name),
+    ("description", c.description),
+    ("source", c.source),
+    ("steps", Json.arr steps.toArray)]
+
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"
   let splitDir := root / "split"
@@ -2169,6 +2270,31 @@ def main (args : List String) : IO Unit := do
   checkEstablishedCases
   for c in establishedCases do
     IO.FS.writeFile (establishedDir / s!"{c.name}.json") ((establishedVector c).pretty ++ "\n")
+  let feedLogDir := root / "feed-log"
+  IO.FS.createDirAll feedLogDir
+  match FeedLog.checkCases with
+  | .error msg => throw <| IO.userError msg
+  | .ok () => pure ()
+  for c in FeedLog.cases do
+    IO.FS.writeFile (feedLogDir / s!"{c.name}.json")
+      ((feedLogVector feedLogEventToJson feedLogPage FeedLog.answers c).pretty ++ "\n")
+  let upgradeDir := root / "feed-log-upgrade"
+  IO.FS.createDirAll upgradeDir
+  for c in FeedLog.upgradeCases do
+    IO.FS.writeFile (upgradeDir / s!"{c.name}.json")
+      ((feedLogVector feedLog158EventToJson feedLogPage FeedLog.answers158 c).pretty ++ "\n")
+  let cacheDir := root / "feed-log-cache"
+  IO.FS.createDirAll cacheDir
+  for c in FeedLog.cacheCases do
+    IO.FS.writeFile (cacheDir / s!"{c.name}.json")
+      ((feedLogVector feedLogCacheEventToJson feedLogCachePage FeedLog.cacheAnswers c).pretty ++ "\n")
+  let recoveryDir := root / "feed-log-recovery"
+  IO.FS.createDirAll recoveryDir
+  match FeedLog.Recovery.checkCases with
+  | .error msg => throw <| IO.userError msg
+  | .ok () => pure ()
+  for c in FeedLog.Recovery.recoveryCases do
+    IO.FS.writeFile (recoveryDir / s!"{c.name}.json") ((recoveryVector c).pretty ++ "\n")
   let streamDir := root / "feed-stream"
   IO.FS.createDirAll streamDir
   checkStreamCases

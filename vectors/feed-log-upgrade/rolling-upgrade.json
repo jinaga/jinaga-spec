@@ -1,0 +1,25 @@
+{"steps":
+ [{"append": {"tuples": [1, 2]}},
+  {"reserve": {"count": 2}},
+  {"append": {"tuples": [3]}},
+  {"abort": {"first": 3}},
+  {"append": {"tuples": [3]}},
+  {"reserve": {"count": 1}},
+  {"insert": {"tuples": [4], "first": 6}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected":
+   {"page":
+    [{"tuple": 1, "position": 1},
+     {"tuple": 2, "position": 2},
+     {"tuple": 3, "position": 5}],
+    "bookmark": 5}},
+  {"complete": {"first": 6}},
+  {"append": {"tuples": [4, 5]}},
+  {"read": {"reader": 0, "limit": 10},
+   "expected":
+   {"page": [{"tuple": 4, "position": 6}, {"tuple": 5, "position": 7}],
+    "bookmark": 7}}],
+ "source": "jinaga-spec#158",
+ "name": "rolling-upgrade",
+ "description":
+ "The merged writer appends tuples 1 and 2. A writer of #158 reserves positions 3 and 4, so the merged writer refuses tuple 3; the reservation is aborted, leaving positions 3 and 4 empty below W = 4, and the merged writer appends tuple 3 at 5. Another writer of #158 reserves position 6 and inserts tuple 4; a reader reads to W = 5; the reservation completes, and the merged writer appends tuples 4 and 5, of which only 5 is new, at 7."}

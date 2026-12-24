@@ -1326,6 +1326,100 @@ refused 403 alike, with no challenge).
 `ports/typescript/run-feed-stream-vectors.ts` (`npm run feed-stream`) runs
 them.
 
+## `feed-log/<name>.json`
+
+A feed instance's log appended in one transaction (`JinagaSpec/FeedLog.lean`,
+jinaga-spec#158): an interleaving of writers, removals and readers, with the
+page and next bookmark each read returns. Generated from
+`JinagaSpec/FeedLogCases.lean`; each case names the mutants of
+`FeedLogMutants.lean` it catches, and `lake exe vectors` refuses a set of
+cases that leaves one uncaught.
+
+```jsonc
+{
+  "name": "publish-at-begin",
+  "description": "...",
+  "source": "jinaga-spec#158",
+  "steps": [
+    { "begin": { "writer": 1, "tuples": [1] } },   // lock the row to append these
+    { "read": { "reader": 0, "limit": 10 },
+      "expected": { "page": [], "bookmark": 0 } },
+    { "commit": { "writer": 1 } },
+    { "read": { "reader": 0, "limit": 10 },
+      "expected": { "page": [ { "position": 1, "tuple": 1 } ], "bookmark": 1 } }
+  ]
+}
+```
+
+Events: `begin` (a writer locks the instance's row to append the tuples; it
+does nothing while another writer holds the lock), `commit` (the holder's
+tuples not already in the log take the next positions, and `W` moves to the
+last), `abort` (the holder rolls back), `remove` (a tuple is recorded removed,
+whether or not it is in the log yet), `snap` (a reader's snapshot is taken)
+and `read` (a page from the reader's snapshot, or from the log as committed
+when it has none). A page is the rows after the bookmark, at or below `W`,
+not removed, in position order, at most `limit` of them; a full page moves
+the bookmark to its last position, a short one to `W`. `expected` is the page
+and bookmark of the read, before it is applied. Tuples, writers and readers
+are numbers. The cases: `commit-order`, `publish-at-begin`,
+`unlock-before-commit`, `abort-leaves-no-gap`, `snapshot`, `appended-twice`,
+`remove-before-insert`, `remove-after-read` and `pages`.
+`ports/typescript/run-feed-log-vectors.ts` (`npm run feed-log`) runs them
+against the TypeScript port of the model; jinaga-server's log, which appends
+in #158's three transactions and leaves a position empty for a tuple already
+logged, would fail `appended-twice`.
+
+## `feed-log-upgrade/<name>.json`
+
+The rolling upgrade (`State158.step`, jinaga-spec#158): #158's three
+transactions and the merged writer on one instance, with the page and next
+bookmark each read returns. Generated from `upgradeCases` in
+`JinagaSpec/FeedLogCases.lean`; `lake exe vectors` refuses a set that leaves
+a mutant of `upgradeMutants` (`FeedLogMutants.lean`) uncaught. The format is
+`feed-log/`'s, with these events: `reserve` (`count` positions from `N`,
+pending), `insert` (a pending, uncommitted reservation's `tuples` at `first,
+first + 1, …`, skipping a tuple already logged, and the reservation marked
+committed), `complete` and `abort` (resolve the reservation at `first`, if
+committed or not, and move `W` to `min(P) - 1`, or `N - 1` with nothing
+pending), `append` (the merged writer: when `N = W + 1`, the new `tuples` at
+`W + 1, …`, and `N` kept at `W + 1`; otherwise nothing), `remove`, `snap` and
+`read`. The cases: `stranded-reservation` (the counterexample to appending at
+`W + 1` with a reservation stranded, and its drain) and `rolling-upgrade`.
+`npm run feed-log` runs them against `FeedLog158`.
+
+## `feed-log-cache/<name>.json`
+
+A feed log with a watermark cache in each process (`CState.step`,
+`JinagaSpec/FeedLogCache.lean`; jinaga-server's `watermark-cache.ts`).
+Generated from `cacheCases` in `JinagaSpec/FeedLogCases.lean`; `lake exe
+vectors` refuses a set that leaves a mutant of `cacheMutants`
+(`FeedLogMutants.lean`) uncaught. Each `read` and `stmt` step's `expected`
+is its page, its next bookmark (`generation` and `position`) and whether the
+cache answered it (`cached`), before it is applied.
+
+Events, each naming the process (`process`) or reader (`reader`) it is of:
+`begin` (the process's append locks the instance's row, if free), `commit`
+(the holder's new tuples take the next positions; if that changed the
+instance, every listening process is sent a notification), `abort`, `evict`
+(when the lock is free: the generation moves on and the log starts empty;
+notifies), `remove`, `done` (the process's save returns: it invalidates),
+`deliver` (the oldest notification sent to the process arrives: it
+invalidates), `listen` and `deaf` (the listener comes up or drops: the entry
+is dropped and the notifications on their way are lost), `token` (a reader's
+read in the process takes the count of invalidations), `stmt` (its statement
+reads the database), `offer` (it returns and offers the generation and
+watermark it read) and `read` (a whole read: answered from the cache when the
+process listens and has an entry of the bookmark's generation at or below its
+position, with no tuples and the bookmark unchanged; else a token, a
+statement and an offer at once). To invalidate is to drop the entry and count
+one invalidation; an offer is refused unless the process listens and its
+count is the token, and keeps an entry of its generation with a higher
+watermark. A read from a bookmark of another generation reads from position
+0. The cases: `delayed-until-delivered`, `own-write`,
+`cache-below-bookmark`, `refill-after-notification`,
+`invalidate-after-commit`, `listener-down`, `generation` and
+`refill-keeps-higher`. `npm run feed-log` runs them against `FeedLogCache`.
+
 ## `purge/<name>.json`
 
 A read, the purge conditions of its model (jinaga-spec#20), a graph and a
