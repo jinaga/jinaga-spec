@@ -187,8 +187,11 @@ specification means on the graph that holds the given (`store_correct`). See
 `AuthorizationRuleSpecification`'s constructor throws `AuthorizationRuleError`
 when the tail is given the rule's own given
 ([jinaga/jinaga.js#324](https://github.com/jinaga/jinaga.js/pull/324)). The
-TypeScript port checks that it throws exactly when `tailReadsGiven` is true of
-the split it runs.
+constructor must also refuse a rule that projects any type but `Jinaga.User` or
+`Jinaga.Device`, the facts that stand for a caller's public key
+(`docs/contracts.md`; jinaga/jinaga.js#525). The TypeScript port checks that it
+throws exactly when `tailReadsGiven` is true of the split it runs or the
+projected type is neither of those two.
 
 Reaching into existential conditions at any depth, rather than only the
 pivot's own top level, is what admits formulation D of jinaga/jinaga.js#231,
