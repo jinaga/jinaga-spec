@@ -33,7 +33,12 @@ own first given (`given[0]`): the shape `AuthorizationRuleSpecification`'s
 constructor in `jinaga.js` refuses, because that given is the fact under
 authorization, absent from the store when the rule runs (`docs/contracts.md`,
 `Store.lean`). A port that builds an authorization rule (not just a split) should
-throw exactly when this is `true`.
+throw exactly when this is `true` or the rule projects a type other than
+`Jinaga.User` or `Jinaga.Device`. The projected type is read from the vector's
+`specification`, and several vectors project another type. Both vectors where
+`tailReadsGiven` is `true` do, so a port should also load each vector with its
+projected type replaced by one of those two, to test the tail check on its own
+(`ports/typescript/run-vectors.ts`).
 
 `tailReadsGiven` stays `true` for a rule that walks the given's predecessors
 inside a negative existential condition, or seeks the given's successors. It is
