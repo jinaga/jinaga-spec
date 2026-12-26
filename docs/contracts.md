@@ -87,6 +87,22 @@ jinaga/jinaga.js#231, which walks the given's predecessors inside a positive
 existential condition, is admitted. See `docs/findings.md` for the
 commutation argument the proof turns on.
 
+A fourth rule-level condition belongs at the same boundary: the rule projects a
+`Jinaga.User` or a `Jinaga.Device`. A rule admits a caller by public key, and
+those are the facts that stand for one. A rule that projects any other type
+could never name a caller, so its author should learn of the mistake where the
+rule is written, not when saves are refused. The split does not need this
+condition: it is defined for any projected type, and its vectors project
+several. `jinaga.js` does not check it yet
+([#525](https://github.com/jinaga/jinaga.js/issues/525)).
+
+`ports/typescript/run-vectors.ts` holds the constructor to the third and fourth
+conditions together: on each split vector with one given and a fact projection,
+it throws exactly when `tailReadsGiven` is true or the projected type is
+neither of the two. The runner also loads each of those vectors with the
+projected type replaced by `Jinaga.User` and by `Jinaga.Device`, so that neither
+check can stand in for the other.
+
 ## Who can hand the split a specification
 
 Traced in `jinaga.js` and the local `jinaga.net` checkout:

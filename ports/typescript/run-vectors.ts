@@ -69,28 +69,51 @@ for (const file of files) {
 }
 console.log(`\n${files.length - failed} of ${files.length} split vectors pass against ${jinagaJs}`);
 
-// The rule-level check: a rule with one given and a fact projection is what
+// The rule-level checks: a rule with one given and a fact projection is what
 // `AuthorizationRuleSpecification`'s constructor accepts. It throws exactly
 // when the tail is given the rule's own given, which the store cannot supply
-// while the fact is under authorization (`docs/contracts.md`, `Store.lean`).
-let tailReadsGivenChecked = 0;
-let tailReadsGivenFailed = 0;
+// while the fact is under authorization (`Store.lean`), or the projected label
+// is neither a user nor a device, the facts that stand for a public key
+// (`docs/contracts.md`).
+const principalTypes = ["Jinaga.User", "Jinaga.Device"];
+const projectedType = (specification: any): string =>
+    [...specification.given.map((g: any) => g.label), ...specification.matches.map((m: any) => m.unknown)]
+        .find(label => label.name === specification.projection.label).type;
+// The specification with one fact type renamed throughout. The split decides
+// nothing by type, so `tailReadsGiven` is unchanged.
+const withType = (specification: any, from: string, to: string) =>
+    JSON.parse(JSON.stringify(specification), (key, value) => (key === "type" || key === "predecessorType") && value === from ? to : value);
+const constructorThrows = (ruleText: string): boolean => {
+    try { AuthorizationRules.loadFromDescription("authorization {\n" + ruleText + "}\n"); return false; }
+    catch { return true; }
+};
+let rulesChecked = 0;
+let rulesFailed = 0;
 for (const file of files) {
     const vector = JSON.parse(readFileSync(join(vectorsDir, file), "utf8"));
     if (vector.specification.given.length !== 1 || vector.specification.projection.type !== "fact") continue;
-    tailReadsGivenChecked++;
-    let threw = false;
-    try {
-        AuthorizationRules.loadFromDescription("authorization {\n" + vector.text + "}\n");
-    } catch {
-        threw = true;
-    }
-    if (threw !== vector.expected.tailReadsGiven) {
-        tailReadsGivenFailed++;
-        console.log(`  FAIL  ${vector.name}   (${vector.source}): tailReadsGiven=${vector.expected.tailReadsGiven}, constructor ${threw ? "threw" : "did not throw"}`);
+    rulesChecked++;
+    const { tailReadsGiven } = vector.expected;
+    const written = projectedType(vector.specification);
+    // As written, and then projecting each type a rule may project. Every vector
+    // whose tail reads the given projects another type, so only the second
+    // holds the constructor to the tail check on its own.
+    const cases: [string, string][] = [
+        [written, vector.text],
+        ...principalTypes.filter(type => type !== written)
+            .map((type): [string, string] => [type, describeSpecification(withType(vector.specification, written, type), 0)]),
+    ];
+    const problems = cases.flatMap(([type, ruleText]) => {
+        const threw = constructorThrows(ruleText);
+        return threw === (tailReadsGiven || !principalTypes.includes(type)) ? []
+            : [`tailReadsGiven=${tailReadsGiven}, projecting ${type}, constructor ${threw ? "threw" : "did not throw"}`];
+    });
+    if (problems.length > 0) {
+        rulesFailed++;
+        console.log(`  FAIL  ${vector.name}   (${vector.source}): ${problems.join("; ")}`);
     }
 }
-console.log(`\n${tailReadsGivenChecked - tailReadsGivenFailed} of ${tailReadsGivenChecked} tailReadsGiven vectors agree with the constructor's check`);
+console.log(`\n${rulesChecked - rulesFailed} of ${rulesChecked} rule vectors agree with the constructor's checks (tailReadsGiven, projected type)`);
 
 function refusesAsDisconnected(specification: any): boolean {
     try { buildFeeds(structuredClone(specification)); return false; }
@@ -191,4 +214,4 @@ for (const file of distinctLabelsFiles) {
     }
 }
 console.log(`\n${distinctLabelsFiles.length - distinctLabelsFailed} of ${distinctLabelsFiles.length} renaming vectors pass (reference withDistinctLabels, jinaga.js withDistinctLabels)`);
-process.exit(failed === 0 && tailReadsGivenFailed === 0 && wellFormedFailed === 0 && distinctLabelsFailed === 0 ? 0 : 1);
+process.exit(failed === 0 && rulesFailed === 0 && wellFormedFailed === 0 && distinctLabelsFailed === 0 ? 0 : 1);

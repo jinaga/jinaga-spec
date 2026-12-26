@@ -185,7 +185,7 @@ jinaga-spec#134 phase 2 no rule is refused for its size.
 | A3 | rooted at every depth; unrooted proof 400 | partial (stricter) | partial | complies |
 | A4 | reused labels renamed (`withDistinctLabels`) | partial | partial | **diverges** |
 | A5 | given conditions reduced before feeds | partial | **diverges** | complies |
-| B1 | split, `tailReadsGiven` | complies | n/a | complies |
+| B1 | split; a rule refused for `tailReadsGiven` or its projected type | partial | n/a | partial |
 | B2 | exact inverses | partial | n/a | complies |
 | B3 | feeds (`buildFeeds`) | partial | n/a | partial |
 | B4 | content hash | absent (primitives agree) | complies | complies |
@@ -244,10 +244,10 @@ Paths are relative to each library.
 
 ### B. Algorithms
 
-**B1. Split** (`splitBeforeFirstSuccessor`, `tailReadsGiven`). vectors/split.
-- jinaga.js, complies: split 18/18, `tailReadsGiven` 14/14 (`authorizationRules.ts:266`). jinaga.js#308, #311 (merged).
+**B1. Split** (`splitBeforeFirstSuccessor`), and the rule checks made beside it: a rule is refused exactly when `tailReadsGiven` is true or it projects a type other than `Jinaga.User` or `Jinaga.Device` (`docs/contracts.md`; the projected type added by jinaga-spec#210). vectors/split.
+- jinaga.js, partial: split 18/18, `tailReadsGiven` 14/14 (`authorizationRules.ts:266`). jinaga.js#308, #311 (merged). It accepts any projected type, so 8/14 rule vectors agree on both conditions (measured at `af6f6f9`, 7.0.2, 2026-12-26). jinaga.js#525 (open).
 - jinaga-server: n/a, it uses jinaga.js.
-- jinaga.net, complies: `WellFormedSpecification.cs:199`, `AuthorizationRuleSpecification.cs:66-77`; 18/18 re-pinned (needs the loader fix, see "Vector pins"). The pivot differs from Lean's `matchIsDeterministic` on a match with no conditions (`(p: Post) { u: Jinaga.User [ ] } => u`). Only the head and tail text differ, and no difference in authorization was shown.
+- jinaga.net, partial: `WellFormedSpecification.cs:199`, `AuthorizationRuleSpecification.cs:66-77`; 18/18 re-pinned (needs the loader fix, see "Vector pins"). Whether it refuses a rule for its projected type has not been checked. The pivot differs from Lean's `matchIsDeterministic` on a match with no conditions (`(p: Post) { u: Jinaga.User [ ] } => u`). Only the head and tail text differ, and no difference in authorization was shown.
 
 **B2. Exact inverses.** vectors/inverse.
 - jinaga.js, partial: the port (`inverse-candidates.ts`) passes 43/43 and the observer uses it. The legacy `invertSpecification` misses changes on 13/43 and is still used by `managers/PurgeManager.ts:11` and `ws/authorization-websocket-handler.ts:164`. jinaga.js#471, #450 (open).
@@ -281,7 +281,7 @@ Paths are relative to each library.
 ### D. Authorization, distribution and endpoints
 
 **D1. Store authorization** (`store_correct`, `store_denies`).
-- jinaga.js, complies: `authorizationRules.ts:242-272` (well formed, one given, a fact projection, the split, a tail that reads the given refused).
+- jinaga.js, complies: `authorizationRules.ts:242-272` (well formed, one given, a fact projection, the split, a tail that reads the given refused). The projected type is under B1.
 - jinaga-server: n/a. It authorizes whole batches through jinaga.js (`authorization-keystore.ts:264-312`); `mayCreate` re-asks the rules on the current store.
 - jinaga.net, complies: `Jinaga/Authorization/AuthorizationEngine.cs:39`, `AuthorizationRuleSpecification.cs`. This is the local engine in `Jinaga.UnitTest`; the production client no longer authorizes saves (jinaga.net#392).
 
@@ -405,6 +405,9 @@ issue was found for it.
    from "the first condition is a path condition" to `isRootedDeep` (some
    path condition, at every depth), at the parser and at distribution-rule load
    (A3, D3; decided 2026-12-05).
+10. Refuse an authorization rule that projects a type other than `Jinaga.User`
+    or `Jinaga.Device`, and move the jinaga-spec pin in the same pull request
+    (B1). jinaga.js#525.
 
 ### jinaga-server
 
@@ -445,6 +448,8 @@ issue was found for it.
    Pin normal-form vectors then.
 5. **New:** key listeners and the `/feeds` cache by the canonical form, not by
    the descriptive text (C2). Today this causes only duplicate work.
+6. Check whether an authorization rule that projects a type other than
+   `Jinaga.User` or `Jinaga.Device` is refused where it is written (B1).
 
 ## Vector pins
 
